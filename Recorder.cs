@@ -1,0 +1,237 @@
+using System.Drawing;
+using System.Runtime.InteropServices;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+
+namespace HistoryRecorder;
+
+/// <summary>
+/// 記録の本体。マウス／キーボードのフック、クリップボードの監視、
+/// 前面アプリの切り替え検知をまとめて、HistoryEvent を流す。
+/// キーボードは「貼り付けの組み合わせ（Ctrl+V / Shift+Insert）」だけを見て、
+/// それ以外の入力内容は一切記録しない。
+/// </summary>
+public sealed class Recorder : IDisposable
+{
+    private readonly IClipboard _clipboard;
+    private IntPtr _mouseHook = IntPtr.Zero;
+    private IntPtr _keyboardHook = IntPtr.Zero;
+    // フックのコールバックは GC されないようフィールドで保持する
+    private Native.HookProc? _mouseProc;
+    private Native.HookProc? _keyboardProc;
+    private DispatcherTimer? _clipTimer;
+    private DispatcherTimer? _appTimer;
+    private uint _lastClipSeq;
+    private string _lastAppKey = "";
+    private string _lastCopiedSummary = "";
+    private DateTime _lastClickShot = DateTime.MinValue;
+
+    public bool IsRecording { get; private set; }
+    public event Action<HistoryEvent>? OnEvent;
+
+    private static readonly string[] PasswordManagers =
+    {
+        "1password", "keepass", "bitwarden", "lastpass",
+        "dashlane", "enpass", "roboform", "nordpass", "keeper"
+    };
+
+    private const string OwnProcess = "HistoryRecorder";
+
+    public Recorder(IClipboard clipboard) => _clipboard = clipboard;
+
+    private static bool IsPasswordManager(string processName)
+    {
+        var p = processName.ToLowerInvariant();
+        return PasswordManagers.Any(m => p.Contains(m));
+    }
+
+    private static bool IsExcluded(ForegroundInfo fg) =>
+        fg.ProcessName == OwnProcess || IsPasswordManager(fg.ProcessName);
+
+    public void Start()
+    {
+        if (IsRecording) return;
+        IsRecording = true;
+        _lastClipSeq = Native.GetClipboardSequenceNumber();
+
+        _mouseProc = MouseHookCallback;
+        _keyboardProc = KeyboardHookCallback;
+        var hMod = Native.GetModuleHandle(null);
+        _mouseHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, _mouseProc, hMod, 0);
+        _keyboardHook = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, _keyboardProc, hMod, 0);
+
+        _clipTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _clipTimer.Tick += async (_, _) => await CheckClipboardAsync();
+        _clipTimer.Start();
+
+        _appTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+        _appTimer.Tick += (_, _) => CheckForegroundApp();
+        _appTimer.Start();
+    }
+
+    public void Stop()
+    {
+        if (!IsRecording) return;
+        IsRecording = false;
+        _clipTimer?.Stop();
+        _appTimer?.Stop();
+        if (_mouseHook != IntPtr.Zero) Native.UnhookWindowsHookEx(_mouseHook);
+        if (_keyboardHook != IntPtr.Zero) Native.UnhookWindowsHookEx(_keyboardHook);
+        _mouseHook = _keyboardHook = IntPtr.Zero;
+    }
+
+    public void Dispose() => Stop();
+
+    private void Emit(HistoryEvent ev) => OnEvent?.Invoke(ev);
+
+    // ---------- 前面アプリの切り替え ----------
+    private void CheckForegroundApp()
+    {
+        var fg = Native.GetForeground();
+        if (string.IsNullOrEmpty(fg.ProcessName) || IsExcluded(fg)) return;
+        var key = fg.ProcessName + "|" + fg.WindowTitle;
+        if (key == _lastAppKey) return;
+        _lastAppKey = key;
+        Emit(new HistoryEvent
+        {
+            Time = DateTime.Now,
+            Kind = EventKind.AppSwitch,
+            AppName = fg.ProcessName,
+            WindowTitle = fg.WindowTitle,
+            Summary = fg.WindowTitle
+        });
+    }
+
+    // ---------- クリップボード（コピー） ----------
+    private async Task CheckClipboardAsync()
+    {
+        var seq = Native.GetClipboardSequenceNumber();
+        if (seq == _lastClipSeq) return;
+        _lastClipSeq = seq;
+
+        var fg = Native.GetForeground();
+        if (IsExcluded(fg)) return; // パスワード管理アプリでのコピーは記録しない
+
+        try
+        {
+            var text = await _clipboard.GetTextAsync();
+            if (!string.IsNullOrEmpty(text))
+            {
+                var firstLine = text.Replace("\r\n", "\n").Split('\n')[0];
+                var summary = firstLine.Length > 60 ? firstLine[..60] + "…" : firstLine;
+                _lastCopiedSummary = summary;
+                Emit(new HistoryEvent
+                {
+                    Time = DateTime.Now,
+                    Kind = EventKind.Copy,
+                    AppName = fg.ProcessName,
+                    WindowTitle = fg.WindowTitle,
+                    Summary = summary,
+                    Detail = text.Length > 4000 ? text[..4000] + "\n…（以下省略）" : text
+                });
+                return;
+            }
+            var files = await _clipboard.GetDataAsync(DataFormats.Files);
+            if (files is IEnumerable<IStorageItem> items)
+            {
+                var paths = items.Select(i => i.Path.LocalPath).Where(p => !string.IsNullOrEmpty(p)).ToList();
+                if (paths.Count > 0)
+                {
+                    _lastCopiedSummary = string.Join(", ", paths.Select(Path.GetFileName));
+                    Emit(new HistoryEvent
+                    {
+                        Time = DateTime.Now,
+                        Kind = EventKind.Copy,
+                        AppName = fg.ProcessName,
+                        WindowTitle = fg.WindowTitle,
+                        Summary = paths.Count == 1
+                            ? $"ファイル：{Path.GetFileName(paths[0])}"
+                            : $"ファイル {paths.Count} 件",
+                        Detail = string.Join("\n", paths)
+                    });
+                }
+            }
+        }
+        catch { /* クリップボードが他アプリに掴まれている時などは読み飛ばす */ }
+    }
+
+    // ---------- クリック ----------
+    private IntPtr MouseHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode >= 0 && wParam == (IntPtr)Native.WM_LBUTTONDOWN)
+        {
+            try
+            {
+                var data = Marshal.PtrToStructure<Native.MsLlHookStruct>(lParam);
+                var pt = data.Pt;
+                var fg = Native.GetForeground();
+                if (!IsExcluded(fg))
+                {
+                    var now = DateTime.Now;
+                    var doShot = now - _lastClickShot > TimeSpan.FromMilliseconds(350);
+                    if (doShot) _lastClickShot = now;
+                    Task.Run(() =>
+                    {
+                        var element = Native.ElementAtPoint(pt);
+                        string? image = null;
+                        if (doShot) image = Native.CaptureWithTarget(pt, element);
+                        var ev = new HistoryEvent
+                        {
+                            Time = now,
+                            Kind = EventKind.Click,
+                            AppName = fg.ProcessName,
+                            WindowTitle = fg.WindowTitle,
+                            Summary = !string.IsNullOrWhiteSpace(element?.Name)
+                                ? $"「{element!.Name}」をクリック"
+                                : "クリック",
+                            Detail = element?.Name ?? "",
+                            ElementName = element?.Name,
+                            ImageFile = image
+                        };
+                        Dispatcher.UIThread.Post(() => Emit(ev));
+                    });
+                }
+            }
+            catch { /* フック内で例外を出さない */ }
+        }
+        return Native.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
+    }
+
+    // ---------- 貼り付け（キーの組み合わせだけを見る） ----------
+    private IntPtr KeyboardHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode >= 0 && (wParam == (IntPtr)Native.WM_KEYDOWN || wParam == (IntPtr)Native.WM_SYSKEYDOWN))
+        {
+            try
+            {
+                var data = Marshal.PtrToStructure<Native.KbLlHookStruct>(lParam);
+                var isPaste =
+                    (data.VkCode == Native.VK_V && Native.IsKeyDown(Native.VK_CONTROL)) ||
+                    (data.VkCode == Native.VK_INSERT && Native.IsKeyDown(Native.VK_SHIFT));
+                if (isPaste)
+                {
+                    var fg = Native.GetForeground();
+                    if (!IsExcluded(fg))
+                    {
+                        Emit(new HistoryEvent
+                        {
+                            Time = DateTime.Now,
+                            Kind = EventKind.Paste,
+                            AppName = fg.ProcessName,
+                            WindowTitle = fg.WindowTitle,
+                            Summary = string.IsNullOrEmpty(_lastCopiedSummary)
+                                ? "貼り付け"
+                                : $"貼り付け：{_lastCopiedSummary}",
+                            Detail = _lastCopiedSummary
+                        });
+                    }
+                }
+            }
+            catch { }
+        }
+        return Native.CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+    }
+}

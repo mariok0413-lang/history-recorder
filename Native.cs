@@ -1,0 +1,171 @@
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using Interop.UIAutomationClient;
+
+namespace HistoryRecorder;
+
+public sealed class ForegroundInfo
+{
+    public string ProcessName { get; init; } = "";
+    public int ProcessId { get; init; }
+    public string WindowTitle { get; init; } = "";
+}
+
+public sealed class ElementInfo
+{
+    public string Name { get; init; } = "";
+    public Rectangle Bounds { get; init; }
+    public bool HasBounds { get; init; }
+}
+
+public static class Native
+{
+    // ---------- 前面ウィンドウ ----------
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, char[] text, int count);
+
+    public static ForegroundInfo GetForeground()
+    {
+        var info = new ForegroundInfo();
+        try
+        {
+            var hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero) return info;
+            GetWindowThreadProcessId(hwnd, out var pid);
+            var buf = new char[512];
+            var len = GetWindowText(hwnd, buf, buf.Length);
+            var title = len > 0 ? new string(buf, 0, len) : "";
+            var procName = "";
+            try { procName = Process.GetProcessById((int)pid).ProcessName; } catch { }
+            return new ForegroundInfo { ProcessName = procName, ProcessId = (int)pid, WindowTitle = title };
+        }
+        catch { return info; }
+    }
+
+    // ---------- クリップボード ----------
+    [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+
+    // ---------- 仮想画面（全モニタの範囲） ----------
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+    public static Rectangle VirtualScreen => Rectangle.FromLTRB(
+        GetSystemMetrics(76), GetSystemMetrics(77),
+        GetSystemMetrics(76) + GetSystemMetrics(78),
+        GetSystemMetrics(77) + GetSystemMetrics(79));
+
+    // ---------- フック ----------
+    public const int WH_MOUSE_LL = 14;
+    public const int WH_KEYBOARD_LL = 13;
+    public const int WM_LBUTTONDOWN = 0x0201;
+    public const int WM_KEYDOWN = 0x0100;
+    public const int WM_SYSKEYDOWN = 0x0104;
+
+    public delegate IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr SetWindowsHookEx(int idHook, HookProc proc, IntPtr hMod, uint threadId);
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool UnhookWindowsHookEx(IntPtr hook);
+    [DllImport("user32.dll")]
+    public static extern IntPtr CallNextHookEx(IntPtr hook, int nCode, IntPtr wParam, IntPtr lParam);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr GetModuleHandle(string? name);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
+
+    public const int VK_CONTROL = 0x11;
+    public const int VK_SHIFT = 0x10;
+    public const int VK_INSERT = 0x2D;
+    public const int VK_V = 0x56;
+
+    public static bool IsKeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MsLlHookStruct
+    {
+        public Point Pt;
+        public uint MouseData;
+        public uint Flags;
+        public uint Time;
+        public IntPtr ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct KbLlHookStruct
+    {
+        public uint VkCode;
+        public uint ScanCode;
+        public uint Flags;
+        public uint Time;
+        public IntPtr ExtraInfo;
+    }
+
+    // ---------- UI Automation：クリック位置の部品 ----------
+    public static ElementInfo? ElementAtPoint(Point pt)
+    {
+        try
+        {
+            var uia = new CUIAutomation();
+            var el = uia.ElementFromPoint(new tagPOINT { x = pt.X, y = pt.Y });
+            if (el == null) return null;
+            var name = "";
+            try { name = el.CurrentName ?? ""; } catch { }
+            var hasBounds = false;
+            var bounds = Rectangle.Empty;
+            try
+            {
+                var r = el.CurrentBoundingRectangle;
+                if (r.right > r.left && r.bottom > r.top)
+                {
+                    bounds = Rectangle.FromLTRB(r.left, r.top, r.right, r.bottom);
+                    hasBounds = true;
+                }
+            }
+            catch { }
+            return new ElementInfo { Name = name, Bounds = bounds, HasBounds = hasBounds };
+        }
+        catch { return null; }
+    }
+
+    // ---------- スクリーンショット（赤いターゲット付き） ----------
+    /// <summary>
+    /// クリック点を中心に切り抜いて保存する。部品の枠が取れていればその枠に、
+    /// 取れなければクリック点を中心にした固定の四角に、赤い枠を描く。
+    /// </summary>
+    public static string? CaptureWithTarget(Point click, ElementInfo? element)
+    {
+        try
+        {
+            const int cropW = 560, cropH = 360, fallbackBox = 76;
+            var screen = VirtualScreen;
+            var left = Math.Max(screen.Left, Math.Min(click.X - cropW / 2, screen.Right - cropW));
+            var top = Math.Max(screen.Top, Math.Min(click.Y - cropH / 2, screen.Bottom - cropH));
+            using var bmp = new Bitmap(cropW, cropH, PixelFormat.Format32bppArgb);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.CopyFromScreen(left, top, 0, 0, new Size(cropW, cropH), CopyPixelOperation.SourceCopy);
+                Rectangle box;
+                if (element is { HasBounds: true })
+                {
+                    var b = element.Bounds;
+                    box = new Rectangle(b.X - left, b.Y - top, b.Width, b.Height);
+                    // 切り抜き範囲から大きくはみ出す枠は信用しない（画面全体など）
+                    if (box.Width > cropW * 0.98 && box.Height > cropH * 0.98)
+                        box = Fallback();
+                }
+                else box = Fallback();
+                using var pen = new Pen(Color.FromArgb(255, 69, 58), 3);
+                g.DrawRectangle(pen, box);
+                using var pen2 = new Pen(Color.White, 1);
+                g.DrawRectangle(pen2, box.X - 2, box.Y - 2, box.Width + 4, box.Height + 4);
+                Rectangle Fallback() => new(click.X - left - fallbackBox / 2, click.Y - top - fallbackBox / 2, fallbackBox, fallbackBox);
+            }
+            var name = $"click-{DateTime.Now:yyyyMMdd-HHmmss-fff}.png";
+            bmp.Save(Path.Combine(Store.ImgDir, name), ImageFormat.Png);
+            return name;
+        }
+        catch { return null; }
+    }
+}
