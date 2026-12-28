@@ -1,20 +1,21 @@
 import AppKit
-import ApplicationServices
 import Observation
 
 /// 記録に必要な許可の状態。
 @MainActor @Observable
 final class Permissions {
     enum Item: CaseIterable, Identifiable {
-        case accessibility, screen, clipboard
+        case screen, clipboard, paste
         var id: Self { self }
+        /// 無くても、ほかの記録には影響しないもの
+        var isOptional: Bool { self == .paste }
     }
 
     private(set) var granted: Set<Item> = []
     /// 画面収録は、許可しても起動し直すまで有効にならないことがある
     private(set) var askedForScreen = false
 
-    var allGranted: Bool { granted.count == Item.allCases.count }
+    var requiredGranted: Bool { Item.allCases.allSatisfy { $0.isOptional || granted.contains($0) } }
 
     init() { refresh() }
 
@@ -22,7 +23,7 @@ final class Permissions {
     @discardableResult
     func refresh() -> Bool {
         var now: Set<Item> = []
-        if Self.accessibilityTrusted(prompt: false) { now.insert(.accessibility) }
+        if CGPreflightListenEventAccess() { now.insert(.paste) }
         if CGPreflightScreenCaptureAccess() { now.insert(.screen) }
         if NSPasteboard.general.accessBehavior == .alwaysAllow { now.insert(.clipboard) }
         guard now != granted else { return false }
@@ -32,14 +33,11 @@ final class Permissions {
 
     func request(_ item: Item) {
         switch item {
-        case .accessibility:
-            // 確認を出す指定で呼ばないと、設定の一覧にこのアプリが載らない
-            _ = Self.accessibilityTrusted(prompt: true)
-            // 確認が出ないこともあるので、設定画面も必ず開く
-            open("Privacy_Accessibility")
         case .screen:
             askedForScreen = true
             if !CGRequestScreenCaptureAccess() { open("Privacy_ScreenCapture") }
+        case .paste:
+            if !CGRequestListenEventAccess() { open("Privacy_ListenEvent") }
         case .clipboard:
             // 一度読もうとすると確認が出て、設定の一覧にこのアプリが載る
             Task {
@@ -48,25 +46,6 @@ final class Permissions {
                 if !granted.contains(.clipboard) { open("Privacy_Pasteboard") }
             }
         }
-    }
-
-    /// macOS 27.3 から、許可は「すべてのアプリ」と「選んだアプリだけ」に分かれた。
-    /// どのアプリの操作も記録するので「すべてのアプリ」を求める。
-    /// 古い SDK でもビルドできるよう、定数は実行時に探す。
-    private static let allApplicationsOptions: [String: String]? = {
-        func constant(_ name: String) -> String? {
-            guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
-            return symbol.assumingMemoryBound(to: CFString?.self).pointee as String?
-        }
-        guard let key = constant("kAXTrustedCheckOptionTargetBundleIdentifier"),
-              let all = constant("kAXTrustedCheckTargetAllApplications") else { return nil }
-        return [key: all]
-    }()
-
-    private static func accessibilityTrusted(prompt: Bool) -> Bool {
-        var options: [String: Any] = allApplicationsOptions ?? [:]
-        options["AXTrustedCheckOptionPrompt"] = prompt
-        return AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
 
     @concurrent private static func touchClipboard() async {

@@ -20,11 +20,14 @@ final class Recorder {
     private var lastFront: AppInfo?
     private var lastShot = Date.distantPast
 
+    private lazy var pasteWatcher = PasteWatcher { [weak self] in self?.pasted() }
+
     init(store: Store) { self.store = store }
 
     func start() {
         guard !isRecording else { return }
         isRecording = true
+        Task.detached(priority: .utility) { await ButtonFinder.warmUp() }
         lastChangeCount = NSPasteboard.general.changeCount
         lastFront = frontApp()
         // 画面を隠している間も、見回りの間隔が延びないようにする（Mac のスリープは妨げない）
@@ -65,7 +68,7 @@ final class Recorder {
         activity = nil
     }
 
-    /// アクセシビリティの許可が後から出た時に、監視を付け直す。
+    /// 許可が後から出た時に、監視を付け直す。
     func permissionsChanged() {
         guard isRecording else { return }
         removeMonitors()
@@ -79,16 +82,11 @@ final class Recorder {
             guard let point = event.cgEvent?.location else { return }
             MainActor.assumeIsolated { self?.clicked(at: point) }
         }) { monitors.append(m) }
-
-        if let m = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            guard Privacy.isPaste(
-                command: event.modifierFlags.contains(.command), control: event.modifierFlags.contains(.control),
-                characters: event.charactersIgnoringModifiers, keyCode: event.keyCode) else { return }
-            MainActor.assumeIsolated { self?.pasted() }
-        }) { monitors.append(m) }
+        pasteWatcher.start()
     }
 
     private func removeMonitors() {
+        pasteWatcher.stop()
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
     }
@@ -199,31 +197,39 @@ final class Recorder {
         if mayShoot { lastShot = time }
         let imgDir = store.imgDir
 
+        // 文字を入力する場所では、打った文字を「名前」として残してしまわないよう読み取らない
+        let readsName = !Self.isTextCursor
+
         Task {
             async let shooting = mayShoot ? ClickCapture.shoot(click: point) : nil
-            let element = await Self.element(at: point)
-            let shot = await shooting
             // 後ろにあるウィンドウを押した時は、押された側のアプリの操作として扱う
-            var app = front
-            if let pid = element?.pid, pid != front.pid, let running = NSRunningApplication(processIdentifier: pid) {
-                let owner = AppInfo(running)
-                if owner.isExcluded { return }
-                if owner.isRegular { app = owner }
-            }
+            let app = await Self.owner(at: point) ?? front
+            let shot = await shooting
+            guard !app.isExcluded, isRecording else { return }
             let title = await Self.title(app)
             var image: String?
-            if let shot, isRecording {
-                image = await ClickCapture.save(shot, click: point, bounds: element?.bounds, time: time, to: imgDir)
+            var name: String?
+            if let shot {
+                let local = CGPoint(x: point.x - shot.crop.minX, y: point.y - shot.crop.minY)
+                let found = await ButtonFinder.find(in: shot.image, size: shot.crop.size, click: local, readsName: readsName)
+                name = found.name
+                let bounds = found.frame?.offsetBy(dx: shot.crop.minX, dy: shot.crop.minY)
+                image = await ClickCapture.save(shot, click: point, bounds: bounds, time: time, to: imgDir)
             }
-            let name = element?.name
             emit(HistoryEvent(
                 time: time, kind: .click, appName: app.name, windowTitle: title,
-                summary: name.map { "「\($0.firstLine.truncated(to: 60, suffix: "…"))」をクリック" } ?? "クリック",
+                summary: name.map { "「\($0.truncated(to: 60, suffix: "…"))」をクリック" } ?? "クリック",
                 detail: name ?? "", imageFile: image, elementName: name))
         }
     }
 
+    private static var isTextCursor: Bool {
+        guard let cursor = NSCursor.currentSystem else { return false }
+        let text = NSCursor.iBeam
+        return cursor.image.size == text.image.size && cursor.hotSpot == text.hotSpot
+    }
+
     // ほかのアプリの返事を待つ処理は、画面の動きを止めないよう裏で行う
     @concurrent private static func title(_ app: AppInfo) async -> String { SystemProbe.windowTitle(pid: app.pid) }
-    @concurrent private static func element(at point: CGPoint) async -> ElementInfo? { SystemProbe.element(at: point) }
+    @concurrent private static func owner(at point: CGPoint) async -> AppInfo? { SystemProbe.owner(at: point) }
 }

@@ -47,7 +47,7 @@ final class HistoryModel {
 
         if UserDefaults.standard.bool(forKey: Self.guideKey) {
             setRecording(true)
-            showsGuide = !permissions.allGranted
+            showsGuide = !permissions.requiredGranted
         } else {
             showsGuide = true // 初回は、何を記録するかを見てもらってから始める
         }

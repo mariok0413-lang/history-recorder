@@ -1,0 +1,77 @@
+import AppKit
+import Testing
+
+struct ButtonFinderTests {
+    private let size = CGSize(width: 560, height: 360)
+
+    /// 暗い画面に、角の丸いボタン・枠のない文字・絵だけのボタンを描いた見本（実際の撮影と同じ2倍の細かさ）
+    private func screen(background: CGFloat, button: CGFloat, label: String = "変更を保存") -> CGImage {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1120, pixelsHigh: 720, bitsPerSample: 8, samplesPerPixel: 4,
+                                   hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        let context = NSGraphicsContext(bitmapImageRep: rep)!.cgContext
+        context.translateBy(x: 0, y: 720)
+        context.scaleBy(x: 2, y: -2)
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        NSColor(white: background, alpha: 1).setFill()
+        NSRect(x: 0, y: 0, width: 560, height: 360).fill()
+        // ボタンの後ろのカード
+        NSColor(white: (background + button) / 2, alpha: 1).setFill()
+        NSBezierPath(roundedRect: NSRect(x: 150, y: 140, width: 300, height: 72), xRadius: 10, yRadius: 10).fill()
+        NSColor(white: button, alpha: 1).setFill()
+        NSBezierPath(roundedRect: NSRect(x: 200, y: 160, width: 120, height: 32), xRadius: 8, yRadius: 8).fill()
+        NSBezierPath(ovalIn: NSRect(x: 400, y: 160, width: 30, height: 30)).fill()
+        let color = NSColor(white: background > 0.5 ? 0.05 : 0.95, alpha: 1)
+        let style: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: color]
+        (label as NSString).draw(at: NSPoint(x: 224, y: 166), withAttributes: style)
+        ("Bluetooth" as NSString).draw(at: NSPoint(x: 60, y: 250), withAttributes: style)
+        return rep.cgImage!
+    }
+
+    @Test(arguments: [(0.12, 0.2), (0.95, 0.85)])
+    func framesAndNamesAButton(background: Double, button: Double) async throws {
+        let image = screen(background: background, button: button)
+        // 文字の上と、文字のない端のどちらを押しても同じ枠になる
+        for x in [250.0, 210] {
+            let found = await ButtonFinder.find(in: image, size: size, click: CGPoint(x: x, y: 176), readsName: true)
+            let frame = try #require(found.frame)
+            #expect(abs(frame.minX - 200) <= 2 && abs(frame.maxX - 320) <= 2)
+            #expect(abs(frame.minY - 160) <= 2 && abs(frame.maxY - 192) <= 2)
+            #expect(found.name == "変更を保存")
+        }
+    }
+
+    @Test func framesPlainTextAndRoundButtons() async throws {
+        let image = screen(background: 0.12, button: 0.2)
+        let text = await ButtonFinder.find(in: image, size: size, click: CGPoint(x: 90, y: 259), readsName: true)
+        #expect(text.name == "Bluetooth")
+        #expect(try #require(text.frame).width < 100)
+
+        let round = await ButtonFinder.find(in: image, size: size, click: CGPoint(x: 415, y: 175), readsName: true)
+        #expect(abs(try #require(round.frame).width - 30) <= 2)
+        #expect(round.name == nil)
+    }
+
+    /// 「O」の穴を押しても、文字ではなくボタン全体を囲む
+    @Test func insideALetterStillFindsTheButton() async throws {
+        let image = screen(background: 0.12, button: 0.2, label: "OOOO")
+        for x in stride(from: 224.0, through: 268, by: 2) {
+            let found = await ButtonFinder.find(in: image, size: size, click: CGPoint(x: x, y: 175), readsName: false)
+            let frame = try #require(found.frame)
+            #expect(abs(frame.width - 120) <= 2, "x=\(x) frame=\(frame)")
+        }
+    }
+
+    @Test func backgroundIsNotAButton() async {
+        let image = screen(background: 0.12, button: 0.2)
+        let found = await ButtonFinder.find(in: image, size: size, click: CGPoint(x: 480, y: 60), readsName: true)
+        #expect(found.frame == nil && found.name == nil)
+    }
+
+    @Test func leavesTypedTextAlone() async {
+        let image = screen(background: 0.12, button: 0.2)
+        let found = await ButtonFinder.find(in: image, size: size, click: CGPoint(x: 250, y: 176), readsName: false)
+        #expect(found.name == nil && found.frame != nil)
+    }
+}

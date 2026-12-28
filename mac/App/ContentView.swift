@@ -64,7 +64,7 @@ struct ContentView: View {
                 .help("次の日")
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            if !model.permissions.allGranted {
+            if !model.permissions.requiredGranted {
                 Button("許可が足りません", systemImage: "exclamationmark.shield") { model.showsGuide = true }
                     .help("足りない許可を確認する")
             }

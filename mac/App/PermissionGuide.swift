@@ -9,9 +9,14 @@ struct PermissionGuide: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("記録を始める準備").font(.title.bold())
-                Text("コピー・貼り付け・クリック・アプリの切り替えを、この Mac の中だけに記録します。打った文字そのものと、パスワード管理アプリでの操作は記録しません。")
+                Text("コピー・クリック・アプリの切り替えなどを記録して、あとから振り返れます。")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(alignment: .leading, spacing: 7) {
+                promise("lock.fill", "記録はこの Mac の中だけに保存。外部には送りません")
+                promise("hand.raised.fill", "ほかのアプリを操作できる強い許可は求めません")
+                promise("key.fill", "打った文字と、パスワード管理アプリでの操作は記録しません")
             }
             VStack(spacing: 10) {
                 ForEach(Permissions.Item.allCases) { item in
@@ -28,12 +33,12 @@ struct PermissionGuide: View {
                 .transition(.opacity)
             }
             HStack {
-                if !permissions.allGranted {
+                if !permissions.requiredGranted {
                     Text("足りない許可があっても、使える機能だけで始められます。")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(permissions.allGranted ? "記録を始める" : "このまま始める", action: finish)
+                Button(permissions.requiredGranted ? "記録を始める" : "このまま始める", action: finish)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .keyboardShortcut(.defaultAction)
@@ -44,6 +49,11 @@ struct PermissionGuide: View {
         .animation(HistoryModel.spring, value: permissions.granted)
         .animation(HistoryModel.spring, value: permissions.askedForScreen)
     }
+}
+
+private func promise(_ symbol: String, _ text: String) -> some View {
+    Label { Text(text) } icon: { Image(systemName: symbol).foregroundStyle(.green).frame(width: 18) }
+        .font(.callout)
 }
 
 private struct PermissionCard: View {
@@ -57,7 +67,14 @@ private struct PermissionCard: View {
                 .font(.title2).foregroundStyle(.tint)
                 .frame(width: 34)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.headline)
+                HStack(spacing: 6) {
+                    Text(title).font(.headline)
+                    if item.isOptional {
+                        Text("なくてもOK").font(.caption).foregroundStyle(.secondary)
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(.quaternary, in: .capsule)
+                    }
+                }
                 Text(reason).font(.callout).foregroundStyle(.secondary)
                 if !granted {
                     Text(steps).font(.caption).foregroundStyle(.tertiary)
@@ -79,32 +96,31 @@ private struct PermissionCard: View {
 
     private var title: String {
         switch item {
-        case .accessibility: "アクセシビリティ"
         case .screen: "画面収録"
         case .clipboard: "ほかのアプリからのペースト"
+        case .paste: "入力監視"
         }
     }
 
     private var symbol: String {
         switch item {
-        case .accessibility: "accessibility"
         case .screen: "rectangle.dashed.badge.record"
         case .clipboard: "doc.on.clipboard"
+        case .paste: "keyboard"
         }
     }
 
     private var reason: String {
         switch item {
-        case .accessibility: "貼り付けの検知と、ボタンやウィンドウの名前を調べるため"
-        case .screen: "クリックした場所の画像を残すため"
+        case .screen: "クリックした場所の画像と、ウィンドウの名前を残すため。録画はしません。"
         case .clipboard: "コピーした内容を記録するため"
+        case .paste: "⌘V で貼り付けたことも記録したい時だけ。打った文字は残しません。"
         }
     }
 
     private var steps: String {
         switch item {
-        case .accessibility: "「アプリを選択」ではなく、すべてのアプリを許可するほうを選びます。"
-        case .screen: "開いた設定の一覧で、History Recorder をオンにします。一覧に無い時は「＋」から追加します。"
+        case .screen, .paste: "開いた設定の一覧で、History Recorder をオンにします。"
         case .clipboard: "確認が出たら許可し、設定で History Recorder を「常に許可」にします。"
         }
     }
