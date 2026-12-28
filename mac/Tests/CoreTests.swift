@@ -1,0 +1,124 @@
+import Foundation
+import Testing
+
+private let tokyo = TimeZone(identifier: "Asia/Tokyo")!
+
+private func temporaryStore() throws -> Store {
+    let store = Store(root: FileManager.default.temporaryDirectory.appending(path: "hr-\(UUID().uuidString)"))
+    try store.prepare()
+    return store
+}
+
+struct TimestampTests {
+    @Test(arguments: [
+        "2026-12-27T21:09:00.5000000+09:00", "2026-12-27T21:09:00.5+09:00",
+        "2026-12-27T21:09:00.5", "2026-12-27T12:09:00.5Z", "2026-12-27T07:09:00.5-05:00",
+    ])
+    func readsEveryDotNetForm(text: String) throws {
+        let date = try #require(Timestamp.date(from: text, timeZone: tokyo))
+        #expect(Timestamp.string(from: date, timeZone: tokyo) == "2026-12-27T21:09:00.500+09:00")
+    }
+
+    @Test func rejectsGarbage() {
+        #expect(Timestamp.date(from: "きのう") == nil)
+        #expect(Timestamp.date(from: "2026-12-27T21:09:00+xx") == nil)
+    }
+}
+
+struct StoreTests {
+    /// Windows 版（System.Text.Json）が実際に書く形：BOM・\u エスケープ・7桁の小数・null
+    @Test func readsWindowsLog() throws {
+        let store = try temporaryStore()
+        let day = try #require(Timestamp.date(from: "2026-12-27T12:00:00"))
+        let offset = String(Timestamp.string(from: day).suffix(6))
+        let log = """
+        \u{FEFF}{"Time":"2026-12-27T21:09:00.1234567\(offset)","Kind":1,"AppName":"notepad","WindowTitle":"\\u7121\\u984C","Summary":"\\u3042","Detail":"\\u3042\\r\\n\\u3044","ImageFile":null,"ElementName":null}
+        broken line
+
+        {"Time":"2026-12-27T21:10:00\(offset)","Kind":3,"AppName":"chrome","WindowTitle":"","Summary":"x","Detail":"","ImageFile":"click-20261227-211000-000.png","ElementName":null}
+
+        """
+        try Data(log.utf8).write(to: store.logURL(for: day))
+        let events = store.load(day: day)
+        #expect(events.count == 2)
+        #expect(events[0].kind == .copy)
+        #expect(events[0].windowTitle == "無題")
+        #expect(events[0].detail == "あ\r\nい")
+        #expect(Timestamp.format(events[0].time, "HH:mm:ss") == "21:09:00")
+        #expect(events[1].imageFile == "click-20261227-211000-000.png")
+    }
+
+    @Test func writesWindowsFieldNames() throws {
+        let store = try temporaryStore()
+        let now = Date.now
+        try store.append(HistoryEvent(time: now, kind: .paste, appName: "メモ", summary: "a/b\n「c」"))
+        try store.append(HistoryEvent(time: now, kind: .click, elementName: "保存"))
+        let lines = try String(contentsOf: store.logURL(for: now), encoding: .utf8).split(separator: "\n")
+        #expect(lines.count == 2)
+        let json = try #require(try JSONSerialization.jsonObject(with: Data(lines[0].utf8)) as? [String: Any])
+        #expect(Set(json.keys) == ["Time", "Kind", "AppName", "WindowTitle", "Summary", "Detail", "ImageFile", "ElementName"])
+        #expect(json["Kind"] as? Int == 2)
+        #expect(json["ImageFile"] is NSNull)
+        #expect(store.load(day: now).map(\.summary) == ["a/b\n「c」", ""])
+    }
+
+    @Test func imageNameCannotEscapeFolder() {
+        let store = Store(root: URL(filePath: "/tmp/hr"))
+        #expect(store.imageURL("../../secret.png")?.path == "/tmp/hr/img/secret.png")
+        #expect(store.imageURL("..") == nil)
+    }
+}
+
+struct TreeTests {
+    private func event(_ text: String, _ app: String, detail: String = "") -> HistoryEvent {
+        HistoryEvent(time: Timestamp.date(from: "2026-12-27T\(text)")!, kind: .click, appName: app, detail: detail)
+    }
+
+    @Test func groupsNewestFirst() {
+        let roots = TreeBuilder.build([event("10:00:01", "A"), event("10:00:02", "B"), event("10:00:03", "B"), event("10:01:00", "B")])
+        #expect(roots.map(\.id) == ["m2026/12/27 10:01", "m2026/12/27 10:00"])
+        #expect(roots[1].children.map(\.children.count) == [2, 1])
+    }
+
+    @Test func idsSurviveNewEvents() {
+        let before = [event("10:00:01", "A"), event("10:00:02", "A")]
+        let old = TreeBuilder.build(before)
+        let new = TreeBuilder.build(before + [event("10:00:03", "A"), event("10:00:04", "B")])
+        #expect(new[0].id == old[0].id)
+        #expect(new[0].children.last?.id == old[0].children[0].id)
+    }
+
+    @Test func rowsCarryGuideLines() {
+        let roots = TreeBuilder.build([event("10:00:01", "A", detail: "x"), event("10:00:02", "B")])
+        let all = TreeBuilder.rows(roots, expanded: ["m2026/12/27 10:00", "a0", "a1", "e0"])
+        #expect(all.map(\.depth) == [0, 1, 2, 1, 2, 3])
+        #expect(all[2].passThrough == [true])  // B の下を、A へ続く線が通る
+        #expect(all[4].passThrough == [false])
+        #expect(TreeBuilder.rows(roots, expanded: []).count == 1)
+    }
+}
+
+struct PrivacyTests {
+    @Test func passwordManagers() {
+        #expect(Privacy.isPasswordManager(names: ["1Password"], bundleID: nil))
+        #expect(Privacy.isPasswordManager(names: ["KeePassXC"], bundleID: nil))
+        #expect(Privacy.isPasswordManager(names: ["パスワード"], bundleID: "com.apple.Passwords"))
+        #expect(!Privacy.isPasswordManager(names: ["Safari", nil], bundleID: "com.apple.Safari"))
+        #expect(Privacy.isConcealed(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]))
+    }
+
+    @Test func onlyCommandVIsPaste() {
+        #expect(Privacy.isPaste(command: true, control: false, characters: "v", keyCode: 9))
+        #expect(Privacy.isPaste(command: true, control: false, characters: "V", keyCode: 9))
+        #expect(Privacy.isPaste(command: true, control: false, characters: "ひ", keyCode: 9))
+        #expect(!Privacy.isPaste(command: false, control: false, characters: "v", keyCode: 9))
+        #expect(!Privacy.isPaste(command: true, control: false, characters: "k", keyCode: 9))
+        #expect(!Privacy.isPaste(command: true, control: false, characters: "c", keyCode: 8))
+    }
+
+    @Test func truncationKeepsEmojiWhole() {
+        #expect("あいう".truncated(to: 3, suffix: "…") == "あいう")
+        #expect("あ👨‍👩‍👧い".truncated(to: 3, suffix: "…") == "あ…")
+        #expect("a\r\nb".firstLine == "a")
+    }
+}

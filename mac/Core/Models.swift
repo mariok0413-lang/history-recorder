@@ -1,0 +1,154 @@
+import Foundation
+
+/// 操作の種類。保存ファイルには Windows 版と同じ番号で書く。
+struct EventKind: RawRepresentable, Hashable, Sendable {
+    let rawValue: Int
+
+    static let appSwitch = EventKind(rawValue: 0)
+    static let copy = EventKind(rawValue: 1)
+    static let paste = EventKind(rawValue: 2)
+    static let click = EventKind(rawValue: 3)
+    static let fileCreated = EventKind(rawValue: 4)
+    static let fileSaved = EventKind(rawValue: 5)
+
+    var label: String {
+        switch self {
+        case .appSwitch: "アプリ切替"
+        case .copy: "コピー"
+        case .paste: "貼り付け"
+        case .click: "クリック"
+        case .fileCreated: "ファイル作成"
+        case .fileSaved: "ファイル保存"
+        default: "操作 \(rawValue)"
+        }
+    }
+}
+
+/// 1件の記録。JSON の項目名は Windows 版（Models.cs）と同じ。
+struct HistoryEvent: Hashable, Sendable {
+    var time: Date
+    var kind: EventKind
+    var appName = ""
+    var windowTitle = ""
+    var summary = ""
+    var detail = ""
+    var imageFile: String?
+    var elementName: String?
+
+    var hasDetail: Bool {
+        !detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || imageFile != nil
+    }
+}
+
+extension HistoryEvent: Codable {
+    enum CodingKeys: String, CodingKey {
+        case time = "Time", kind = "Kind", appName = "AppName", windowTitle = "WindowTitle"
+        case summary = "Summary", detail = "Detail", imageFile = "ImageFile", elementName = "ElementName"
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let text = try c.decode(String.self, forKey: .time)
+        guard let date = Timestamp.date(from: text) else {
+            throw DecodingError.dataCorruptedError(forKey: .time, in: c, debugDescription: "bad time: \(text)")
+        }
+        time = date
+        kind = EventKind(rawValue: try c.decode(Int.self, forKey: .kind))
+        appName = try c.decodeIfPresent(String.self, forKey: .appName) ?? ""
+        windowTitle = try c.decodeIfPresent(String.self, forKey: .windowTitle) ?? ""
+        summary = try c.decodeIfPresent(String.self, forKey: .summary) ?? ""
+        detail = try c.decodeIfPresent(String.self, forKey: .detail) ?? ""
+        imageFile = try c.decodeIfPresent(String.self, forKey: .imageFile)
+        elementName = try c.decodeIfPresent(String.self, forKey: .elementName)
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(Timestamp.string(from: time), forKey: .time)
+        try c.encode(kind.rawValue, forKey: .kind)
+        try c.encode(appName, forKey: .appName)
+        try c.encode(windowTitle, forKey: .windowTitle)
+        try c.encode(summary, forKey: .summary)
+        try c.encode(detail, forKey: .detail)
+        // Windows 版と同じく、無い時も項目を省かず null を書く
+        try c.encode(imageFile, forKey: .imageFile)
+        try c.encode(elementName, forKey: .elementName)
+    }
+}
+
+/// .NET の DateTime と行き来できる時刻の文字列。
+/// Windows 版は「2026-12-27T21:09:00.1234567+09:00」の形で書く（小数は 0〜7 桁）。
+/// 時差の印が無い場合は、この Mac の時刻として読む。
+enum Timestamp {
+    static func string(from date: Date, timeZone: TimeZone = .current) -> String {
+        formatter("yyyy-MM-dd'T'HH:mm:ss.SSSxxx", timeZone).string(from: date)
+    }
+
+    static func date(from text: String, timeZone: TimeZone = .current) -> Date? {
+        guard text.count >= 19 else { return nil }
+        let base = String(text.prefix(19))
+        var rest = text.dropFirst(19)
+
+        var fraction = 0.0
+        if rest.first == "." {
+            let digits = rest.dropFirst().prefix { $0.isASCII && $0.isNumber }
+            guard let value = Double("0." + digits) else { return nil }
+            fraction = value
+            rest = rest.dropFirst(1 + digits.count)
+        }
+
+        let zone: TimeZone
+        if rest.isEmpty {
+            zone = timeZone
+        } else if rest == "Z" {
+            zone = .gmt
+        } else {
+            let parts = rest.dropFirst().split(separator: ":").compactMap { Int($0) }
+            guard let sign = rest.first, sign == "+" || sign == "-", parts.count == 2,
+                  let parsed = TimeZone(secondsFromGMT: (sign == "-" ? -1 : 1) * (parts[0] * 3600 + parts[1] * 60))
+            else { return nil }
+            zone = parsed
+        }
+        return formatter("yyyy-MM-dd'T'HH:mm:ss", zone).date(from: base)?.addingTimeInterval(fraction)
+    }
+
+    static func dayName(_ date: Date) -> String { format(date, "yyyy-MM-dd") }
+
+    static func format(_ date: Date, _ pattern: String) -> String {
+        formatter(pattern, .current).string(from: date)
+    }
+
+    /// 和暦などの設定に影響されないよう、必ず西暦で扱う。
+    private static func formatter(_ pattern: String, _ zone: TimeZone) -> DateFormatter {
+        let key = "HistoryRecorder|\(pattern)|\(zone.identifier)"
+        let cache = Thread.current.threadDictionary
+        if let cached = cache[key] as? DateFormatter { return cached }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = zone
+        f.dateFormat = pattern
+        cache[key] = f
+        return f
+    }
+}
+
+extension String {
+    /// Windows 版と同じ数え方（UTF-16）で切り詰める。絵文字などを途中で割らない。
+    func truncated(to limit: Int, suffix: String) -> String {
+        guard utf16.count > limit else { return self }
+        var used = 0
+        var end = startIndex
+        while end < endIndex {
+            let size = self[end].utf16.count
+            if used + size > limit { break }
+            used += size
+            end = index(after: end)
+        }
+        return self[..<end] + suffix
+    }
+
+    var firstLine: String {
+        String(prefix { !$0.isNewline })
+    }
+}

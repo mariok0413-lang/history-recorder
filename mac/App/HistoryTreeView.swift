@@ -1,0 +1,240 @@
+import ImageIO
+import SwiftUI
+
+struct HistoryTreeView: View {
+    let model: HistoryModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(model.rows) { row in
+                    TreeRowView(row: row, imageURL: model.imageURL) { model.toggle(row) }
+                        .transition(transition(for: row))
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+        }
+    }
+
+    private func transition(for row: TreeRow) -> AnyTransition {
+        if reduceMotion { return .opacity }
+        // 詳細は背が高いので、下の行が動くのに合わせて上から広げ、重なって見えないようにする
+        if case .detail = row.content { return AnyTransition(Unroll()) }
+        return .asymmetric(
+            insertion: .offset(y: -10).combined(with: .opacity),
+            removal: .offset(y: -6).combined(with: .opacity).animation(.smooth(duration: 0.2)))
+    }
+}
+
+private struct Unroll: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .mask(alignment: .top) {
+                Rectangle().scaleEffect(y: phase.isIdentity ? 1 : 0, anchor: .top)
+            }
+            .opacity(phase.isIdentity ? 1 : 0.3)
+    }
+}
+
+/// ツリーの寸法。ガイド線と中身の位置を合わせるため、1か所で決める。
+private enum Metrics {
+    static let indent: CGFloat = 24
+    static let chevron: CGFloat = 20
+    static let line: CGFloat = 28
+    static func x(_ depth: Int) -> CGFloat { CGFloat(depth) * indent + chevron / 2 }
+}
+
+private struct TreeRowView: View {
+    let row: TreeRow
+    let imageURL: (String) -> URL?
+    let toggle: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Group {
+            if case .detail(let event) = row.content {
+                DetailView(event: event, imageURL: event.imageFile.flatMap(imageURL))
+                    .padding(.leading, Metrics.x(row.depth) + 8)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if row.isExpandable {
+                Button(action: toggle) { line }
+                    .buttonStyle(.plain)
+                    .accessibilityValue(row.isExpanded ? "開いています" : "閉じています")
+            } else {
+                line
+            }
+        }
+        .background(alignment: .topLeading) {
+            GuideLines(row: row)
+                .stroke(.tertiary, style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var line: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.secondary)
+                .rotationEffect(.degrees(row.isExpanded ? 90 : 0))
+                .opacity(row.isExpandable ? 1 : 0)
+                .frame(width: Metrics.chevron)
+            label.lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 0)
+        }
+        .frame(height: row.depth == 0 ? Metrics.line + 6 : Metrics.line)
+        .background {
+            RoundedRectangle(cornerRadius: 7)
+                .fill(.primary.opacity(hovering && row.isExpandable ? 0.06 : 0))
+        }
+        .padding(.leading, CGFloat(row.depth) * Metrics.indent)
+        .contentShape(.rect)
+        .onHover { inside in withAnimation(.smooth(duration: 0.18)) { hovering = inside } }
+    }
+
+    @ViewBuilder private var label: some View {
+        switch row.content {
+        case .minute(let text):
+            Text(text).font(.title3.bold()).monospacedDigit()
+        case .app(let name, let title):
+            HStack(spacing: 8) {
+                Text(name).fontWeight(.semibold).layoutPriority(1)
+                if !title.isEmpty { Text(title).foregroundStyle(.secondary) }
+            }
+        case .event(let event):
+            HStack(spacing: 8) {
+                Text(Timestamp.format(event.time, "HH:mm:ss")).monospacedDigit().foregroundStyle(.secondary)
+                Label(event.kind.label, systemImage: event.kind.symbol)
+                    .foregroundStyle(event.kind.color)
+                    .fixedSize()
+                Text(event.rowText)
+            }
+        case .detail:
+            EmptyView()
+        }
+    }
+}
+
+/// 階層をつなぐ線。親の矢印の真下から降りて、角を丸めて子へ曲がる。
+private struct GuideLines: Shape {
+    let row: TreeRow
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let isDetail = if case .detail = row.content { true } else { false }
+        let middle = isDetail ? 16 : rect.height / 2
+
+        for (i, passes) in row.passThrough.enumerated() where passes {
+            let x = Metrics.x(i)
+            path.move(to: CGPoint(x: x, y: 0))
+            path.addLine(to: CGPoint(x: x, y: rect.height))
+        }
+        if row.depth > 0 {
+            let x = Metrics.x(row.depth - 1)
+            let radius: CGFloat = 7
+            let end = Metrics.x(row.depth) - (row.isExpandable ? 7 : 2)
+            path.move(to: CGPoint(x: x, y: 0))
+            path.addLine(to: CGPoint(x: x, y: middle - radius))
+            path.addQuadCurve(to: CGPoint(x: x + radius, y: middle), control: CGPoint(x: x, y: middle))
+            path.addLine(to: CGPoint(x: end, y: middle))
+            if !row.isLast {
+                path.move(to: CGPoint(x: x, y: middle - radius))
+                path.addLine(to: CGPoint(x: x, y: rect.height))
+            }
+        }
+        if row.isExpanded {
+            let x = Metrics.x(row.depth)
+            path.move(to: CGPoint(x: x, y: middle + 8))
+            path.addLine(to: CGPoint(x: x, y: rect.height))
+        }
+        return path
+    }
+}
+
+private struct DetailView: View {
+    let event: HistoryEvent
+    let imageURL: URL?
+    @State private var image: CGImage?
+    @State private var isMissing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if imageURL != nil {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10).fill(.quaternary.opacity(0.5))
+                    if let image {
+                        Image(decorative: image, scale: 1).resizable().scaledToFit()
+                            .transition(.opacity)
+                    } else if isMissing {
+                        Label("画像が見つかりません", systemImage: "photo").foregroundStyle(.secondary)
+                    }
+                }
+                // 読み込む前から場所を取っておき、開く動きの途中で高さが変わらないようにする
+                .aspectRatio(560 / 360, contentMode: .fit)
+                .frame(maxWidth: 560)
+                .clipShape(.rect(cornerRadius: 10))
+                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator) }
+            }
+            if !event.detail.isEmpty {
+                Text(event.detail)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: 640, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .task(id: imageURL) {
+            guard let imageURL else { return }
+            let loaded = await Self.load(imageURL)
+            withAnimation(.smooth(duration: 0.3)) {
+                image = loaded
+                isMissing = loaded == nil
+            }
+        }
+    }
+
+    @concurrent private static func load(_ url: URL) async -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: 1120,
+        ] as CFDictionary)
+    }
+}
+
+private extension HistoryEvent {
+    /// 種類の名前はすぐ左に出ているので、要約の頭で同じ言葉を繰り返さない（保存データはそのまま）。
+    var rowText: String {
+        let text = summary.firstLine
+        if text == kind.label { return "" }
+        let prefix = kind.label + "："
+        return text.hasPrefix(prefix) ? String(text.dropFirst(prefix.count)) : text
+    }
+}
+
+private extension EventKind {
+    var symbol: String {
+        switch self {
+        case .appSwitch: "macwindow"
+        case .copy: "doc.on.doc"
+        case .paste: "doc.on.clipboard"
+        case .click: "cursorarrow.click"
+        case .fileCreated: "doc.badge.plus"
+        case .fileSaved: "square.and.arrow.down"
+        default: "questionmark.circle"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .appSwitch: .indigo
+        case .copy: .blue
+        case .paste: .teal
+        case .click: .orange
+        default: .secondary
+        }
+    }
+}

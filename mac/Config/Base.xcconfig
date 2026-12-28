@@ -1,0 +1,8 @@
+// 署名の設定。何もしなければ、証明書なしでビルドできる「その場限りの署名」になる。
+// 自分の証明書を使う時は、Local.xcconfig（Git には入れない）に次の2行を書く。
+//   CODE_SIGN_IDENTITY = Apple Development
+//   DEVELOPMENT_TEAM = あなたのチームID
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"
