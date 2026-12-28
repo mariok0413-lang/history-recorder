@@ -33,7 +33,6 @@ struct ContentView: View {
         .sheet(isPresented: $model.showsGuide) {
             PermissionGuide(permissions: model.permissions) { model.finishGuide() }
         }
-        .task { await model.start() }
     }
 
     private var dayTransition: AnyTransition {

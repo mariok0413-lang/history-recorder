@@ -4,28 +4,18 @@ import SwiftUI
 struct HistoryRecorderApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.openWindow) private var openWindow
-    @State private var model: HistoryModel
-    @State private var edge: EdgePanelController
-
-    init() {
-        let model = HistoryModel()
-        _model = State(initialValue: model)
-        _edge = State(initialValue: EdgePanelController(model: model))
-    }
 
     var body: some Scene {
-        Window("History Recorder", id: "main") {
+        @Bindable var model = delegate.model
+        @Bindable var edge = delegate.edge
+
+        Window("History Recorder", id: AppDelegate.windowID) {
             ContentView(model: model)
                 .frame(minWidth: 560, minHeight: 420)
-                .onAppear {
-                    edge.start()
-                    #if DEBUG
-                    if EdgePanelController.staysOpen, let screen = NSScreen.main {
-                        edge.show(on: screen)
-                    }
-                    #endif
-                }
         }
+        // 起動した時はパネルだけを出す。ウィンドウは、案内を見せる時とメニューから選んだ時に開く
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
         .defaultSize(width: 860, height: 640)
         .defaultPosition(.center)
         .commands {
@@ -58,7 +48,7 @@ struct HistoryRecorderApp: App {
         MenuBarExtra {
             Button(edge.isOpen ? "パネルを閉じる" : "パネルを開く") { edge.toggle() }
             Button("ウィンドウを表示") {
-                openWindow(id: "main")
+                openWindow(id: AppDelegate.windowID)
                 NSApp.activate()
             }
             Divider()
@@ -66,13 +56,63 @@ struct HistoryRecorderApp: App {
             Divider()
             Button("History Recorder を終了") { NSApp.terminate(nil) }
         } label: {
-            Image(systemName: model.isRecording ? "clock.arrow.circlepath" : "pause.circle")
-                .accessibilityLabel(model.isRecording ? "History Recorder 記録中" : "History Recorder 停止中")
+            MenuBarLabel(model: model, edge: edge)
         }
     }
 }
 
+/// メニューバーのアイコン。いつも表示されているので、案内のウィンドウの出し入れもここで受け持つ。
+private struct MenuBarLabel: View {
+    let model: HistoryModel
+    let edge: EdgePanelController
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
+    @State private var openedForGuide = false
+
+    var body: some View {
+        Image(systemName: model.isRecording ? "clock.arrow.circlepath" : "pause.circle")
+            .accessibilityLabel(model.isRecording ? "History Recorder 記録中" : "History Recorder 停止中")
+            .onChange(of: model.showsGuide, initial: true) { _, shows in
+                if shows {
+                    openedForGuide = AppDelegate.mainWindow?.isVisible != true
+                    edge.hide()
+                    openWindow(id: AppDelegate.windowID)
+                    NSApp.activate()
+                } else if openedForGuide {
+                    openedForGuide = false
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(350)) // 案内が引っ込むのを待つ
+                        dismissWindow(id: AppDelegate.windowID)
+                        edge.open()
+                    }
+                }
+            }
+    }
+}
+
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    // Windows 版と同じく、ウィンドウを閉じたら記録も終わる（見えないまま記録し続けない）
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    static let windowID = "main"
+    static var mainWindow: NSWindow? {
+        NSApp.windows.first { $0.identifier?.rawValue.hasPrefix(windowID) == true }
+    }
+
+    let model = HistoryModel()
+    private(set) lazy var edge = EdgePanelController(model: model)
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        edge.start()
+        Task { await model.start() }
+        if !model.needsFirstGuide { edge.open() }
+    }
+
+    /// 起動中にもう一度アプリを開いた時も、パネルを出す。
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if let window = Self.mainWindow, window.isVisible || window.isMiniaturized { return true }
+        edge.open()
+        return false
+    }
+
+    // ウィンドウを閉じても終わらない。記録中かどうかは、メニューバーのアイコンでいつも見える
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }

@@ -43,6 +43,10 @@ final class HistoryModel {
 
     // MARK: - 起動
 
+    var needsFirstGuide: Bool {
+        Store.sampleRoot == nil && !UserDefaults.standard.bool(forKey: Self.guideKey)
+    }
+
     func start() async {
         guard !started else { return }
         started = true
@@ -50,11 +54,10 @@ final class HistoryModel {
         load(day: .now)
         if Store.sampleRoot != nil { return }
 
-        if UserDefaults.standard.bool(forKey: Self.guideKey) {
-            setRecording(true)
-            showsGuide = !permissions.requiredGranted
-        } else {
+        if needsFirstGuide {
             showsGuide = true // 初回は、何を記録するかを見てもらってから始める
+        } else {
+            setRecording(true) // 許可が足りない時は、パネルの印から案内を開ける
         }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))

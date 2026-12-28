@@ -79,7 +79,12 @@ final class EdgePanelController {
 
     /// ショートカットキーやメニューから、マウスのある画面に出し入れする。
     func toggle() {
-        if isOpen { return hide() }
+        isOpen ? hide() : open()
+    }
+
+    /// マウスのある画面に出す。マウスが一度入るまでは引っ込まない。
+    func open() {
+        guard !isOpen else { return }
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main else { return }
         cancelOpening()
@@ -198,6 +203,12 @@ private struct EdgePanelView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if let message = model.errorMessage {
+                Label(message, systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .padding(12)
+                    .transition(.opacity)
+            }
         }
         .background(.regularMaterial)
         .clipShape(.rect(cornerRadius: 20))
@@ -220,6 +231,10 @@ private struct EdgePanelView: View {
             Button("次の日", systemImage: "chevron.right") { model.moveDay(by: 1) }
                 .disabled(!model.canGoForward)
             Spacer()
+            if !model.permissions.requiredGranted {
+                Button("許可が足りません", systemImage: "exclamationmark.shield") { model.showsGuide = true }
+                    .help("足りない許可を確認する")
+            }
             Button { model.setRecording(!model.isRecording) } label: {
                 Label(model.isRecording ? "記録中" : "停止中",
                       systemImage: model.isRecording ? "record.circle.fill" : "pause.circle")
