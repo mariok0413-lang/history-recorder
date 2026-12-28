@@ -32,6 +32,7 @@ struct HistoryRecorderApp: App {
             CommandMenu("記録") {
                 Button(model.isRecording ? "記録を止める" : "記録を始める") { model.setRecording(!model.isRecording) }
                     .keyboardShortcut("r")
+                Toggle("ボタン以外のクリックも記録", isOn: $model.recordsAllClicks)
                 Divider()
                 Button("前の日") { model.moveDay(by: -1) }.keyboardShortcut("[")
                 Button("次の日") { model.moveDay(by: 1) }.keyboardShortcut("]").disabled(!model.canGoForward)

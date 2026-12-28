@@ -26,6 +26,9 @@ struct ButtonFinderTests {
         let style: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: color]
         (label as NSString).draw(at: NSPoint(x: 224, y: 166), withAttributes: style)
         ("Bluetooth" as NSString).draw(at: NSPoint(x: 60, y: 250), withAttributes: style)
+        for (i, line) in ["これは長めの文章の1行目です。", "短い行", "ここで文章が終わります。"].enumerated() {
+            (line as NSString).draw(at: NSPoint(x: 300, y: 250 + CGFloat(i) * 20), withAttributes: style)
+        }
         return rep.cgImage!
     }
 
@@ -67,6 +70,15 @@ struct ButtonFinderTests {
         let image = screen(background: 0.12, button: 0.2)
         let found = await ButtonFinder.find(in: image, size: size, click: CGPoint(x: 480, y: 60), readsName: true)
         #expect(found.frame == nil && found.name == nil)
+    }
+
+    /// 記録するのはボタンと短い項目だけ。文章・余白・カードは残さない
+    @Test(arguments: [(250.0, 176.0, true), (415, 175, true), (90, 259, true), // ボタン・絵のボタン・項目
+                      (330, 257, false), (315, 278, false), (480, 60, false), (170, 150, false)]) // 文章・短い行・余白・カード
+    func keepsOnlyButtons(x: Double, y: Double, expected: Bool) async {
+        let image = screen(background: 0.12, button: 0.2)
+        let found = await ButtonFinder.find(in: image, size: size, click: CGPoint(x: x, y: y), readsName: true)
+        #expect(found.isButton == expected, "\(found)")
     }
 
     @Test func leavesTypedTextAlone() async {

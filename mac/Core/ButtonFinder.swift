@@ -8,12 +8,15 @@ enum ButtonFinder {
     struct Result: Sendable {
         var frame: CGRect?
         var name: String?
+        /// ボタンや項目を押したと言えるか。余白・文章・大きな絵なら false
+        var isButton = false
     }
 
     /// click と結果の枠は、画像の左上を原点にしたポイント単位。
     static func find(in image: CGImage, size: CGSize, click: CGPoint, readsName: Bool) async -> Result {
         let button = Pixels(image, size: size).flatMap { shape(in: $0, click: click) }
-        guard readsName else { return Result(frame: button) }
+        let sized = button.map { $0.width <= 340 && $0.height <= 64 } ?? false
+        guard readsName else { return Result(frame: button, isButton: sized) }
 
         // 文字を読むのは、押した場所のすぐ近くだけ
         let around = CGRect(x: click.x - 190, y: click.y - 60, width: 380, height: 120)
@@ -21,13 +24,28 @@ enum ButtonFinder {
         let lines = await text(in: image, scale: CGFloat(image.width) / size.width, area: around)
         if let button {
             let inside = lines.filter { button.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) }
-            return Result(frame: button, name: clean(inside.prefix(3).map(\.text).joined(separator: " ")))
+            let name = clean(inside.prefix(3).map(\.text).joined(separator: " "))
+            // 吹き出しやカードのように、文章や何行もの文字を囲む枠はボタンとみなさない
+            let rows = inside.map(\.box.midY)
+            let isOneRow = (rows.max() ?? 0) - (rows.min() ?? 0) < 12
+            return Result(frame: button, name: name, isButton: sized && isOneRow && (name?.count ?? 0) <= 40)
         }
         // 枠の見えない項目（メニューやリンクなど）は、押した文字そのものを囲む
         if let line = lines.first(where: { $0.box.insetBy(dx: -6, dy: -5).contains(click) }) {
-            return Result(frame: line.box.insetBy(dx: -5, dy: -3), name: clean(line.text))
+            return Result(frame: line.box.insetBy(dx: -5, dy: -3), name: clean(line.text),
+                          isButton: isLabel(line, among: lines))
         }
         return Result()
+    }
+
+    /// 枠のない文字が、メニューや一覧の項目らしいか。文章は長いか、上下の行と詰まっている。
+    private static func isLabel(_ line: Line, among lines: [Line]) -> Bool {
+        guard line.text.count <= 16, line.box.height <= 28 else { return false }
+        return !lines.contains { other in
+            let gap = abs(other.box.midY - line.box.midY)
+            let overlaps = other.box.minX < line.box.maxX && other.box.maxX > line.box.minX
+            return overlaps && gap > 4 && gap < line.box.height * 1.6
+        }
     }
 
     private static func clean(_ text: String) -> String? {

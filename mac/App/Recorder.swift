@@ -20,6 +20,10 @@ final class Recorder {
     private var lastFront: AppInfo?
     private var lastShot = Date.distantPast
 
+    /// ボタン以外の場所のクリックも残すか
+    var recordsAllClicks = UserDefaults.standard.bool(forKey: "recordsAllClicks") {
+        didSet { UserDefaults.standard.set(recordsAllClicks, forKey: "recordsAllClicks") }
+    }
     private lazy var pasteWatcher = PasteWatcher { [weak self] in self?.pasted() }
 
     init(store: Store) { self.store = store }
@@ -198,7 +202,10 @@ final class Recorder {
         let imgDir = store.imgDir
 
         // 文字を入力する場所では、打った文字を「名前」として残してしまわないよう読み取らない
-        let readsName = !Self.isTextCursor
+        let isText = Self.cursorIs(.iBeam)
+        let isLink = Self.cursorIs(.pointingHand)
+        let isDock = Self.isInDock(point)
+        let keepsAll = recordsAllClicks
 
         Task {
             async let shooting = mayShoot ? ClickCapture.shoot(click: point) : nil
@@ -211,22 +218,36 @@ final class Recorder {
             var name: String?
             if let shot {
                 let local = CGPoint(x: point.x - shot.crop.minX, y: point.y - shot.crop.minY)
-                let found = await ButtonFinder.find(in: shot.image, size: shot.crop.size, click: local, readsName: readsName)
+                let found = await ButtonFinder.find(in: shot.image, size: shot.crop.size, click: local, readsName: !isText)
+                // 何でもない所のクリックは、画像も残さずに捨てる
+                guard keepsAll || isLink || isDock || (found.isButton && !isText) else { return }
                 name = found.name
                 let bounds = found.frame?.offsetBy(dx: shot.crop.minX, dy: shot.crop.minY)
                 image = await ClickCapture.save(shot, click: point, bounds: bounds, time: time, to: imgDir)
+            } else if !keepsAll, CGPreflightScreenCaptureAccess() {
+                return // ダブルクリックの2回目など。1回目が記録されているので重ねない
             }
             emit(HistoryEvent(
-                time: time, kind: .click, appName: app.name, windowTitle: title,
+                time: time, kind: .click, appName: isDock ? "Dock" : app.name, windowTitle: isDock ? "" : title,
                 summary: name.map { "「\($0.truncated(to: 60, suffix: "…"))」をクリック" } ?? "クリック",
                 detail: name ?? "", imageFile: image, elementName: name))
         }
     }
 
-    private static var isTextCursor: Bool {
+    /// いま画面に出ているカーソルの種類。文字の上か、リンクの上かを見分ける。
+    private static func cursorIs(_ kind: NSCursor) -> Bool {
         guard let cursor = NSCursor.currentSystem else { return false }
-        let text = NSCursor.iBeam
-        return cursor.image.size == text.image.size && cursor.hotSpot == text.hotSpot
+        return cursor.image.size == kind.image.size && cursor.hotSpot == kind.hotSpot
+    }
+
+    /// Dock の上か。point は左上が原点の画面座標。
+    private static func isInDock(_ point: CGPoint) -> Bool {
+        guard let top = NSScreen.screens.first?.frame.maxY else { return false }
+        let spot = CGPoint(x: point.x, y: top - point.y)
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(spot) }) else { return false }
+        let free = screen.visibleFrame
+        // 上側（メニューバー）は含めず、下と左右だけを見る
+        return spot.y < free.minY || spot.x < free.minX || spot.x > free.maxX
     }
 
     // ほかのアプリの返事を待つ処理は、画面の動きを止めないよう裏で行う

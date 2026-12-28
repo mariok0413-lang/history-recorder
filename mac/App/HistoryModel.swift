@@ -13,6 +13,10 @@ final class HistoryModel {
     /// 日付を進めたか戻したか（画面の流れる向き）
     private(set) var movingForward = true
     var showsGuide = false
+    /// ボタン以外の場所のクリックも残すか
+    var recordsAllClicks = false {
+        didSet { recorder.recordsAllClicks = recordsAllClicks }
+    }
 
     @ObservationIgnored private let store = Store.standard
     @ObservationIgnored private let recorder: Recorder
@@ -29,6 +33,7 @@ final class HistoryModel {
 
     init() {
         recorder = Recorder(store: store)
+        recordsAllClicks = recorder.recordsAllClicks
         recorder.onEvent = { [weak self] in self?.recorded($0) }
     }
 
