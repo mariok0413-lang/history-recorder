@@ -200,7 +200,9 @@ final class Recorder {
         let imgDir = store.imgDir
 
         Task {
+            async let shooting = mayShoot ? ClickCapture.shoot(click: point) : nil
             let element = await Self.element(at: point)
+            let shot = await shooting
             // 後ろにあるウィンドウを押した時は、押された側のアプリの操作として扱う
             var app = front
             if let pid = element?.pid, pid != front.pid, let running = NSRunningApplication(processIdentifier: pid) {
@@ -210,8 +212,8 @@ final class Recorder {
             }
             let title = await Self.title(app)
             var image: String?
-            if element?.name == nil, mayShoot, isRecording {
-                image = await ClickCapture.save(click: point, bounds: element?.bounds, time: time, to: imgDir)
+            if let shot, isRecording {
+                image = await ClickCapture.save(shot, click: point, bounds: element?.bounds, time: time, to: imgDir)
             }
             let name = element?.name
             emit(HistoryEvent(

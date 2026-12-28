@@ -19,11 +19,20 @@ final class EdgePanelController {
             cancelOpening()
         }
     }
+    var hotKey: HotKeyChoice {
+        didSet {
+            UserDefaults.standard.set(hotKey.rawValue, forKey: Self.hotKeyKey)
+            registerHotKey()
+        }
+    }
+    /// 選んだ組み合わせを、ほかのアプリが先に使っている
+    private(set) var hotKeyFailed = false
     private(set) var isOpen = false
 
     static let slide = Animation.spring(duration: 0.5, bounce: 0.16)
     private static let key = "edgePanelSide"
     private static let delayKey = "edgePanelDelay"
+    private static let hotKeyKey = "panelHotKey"
 
     #if DEBUG
     static let staysOpen = ProcessInfo.processInfo.environment["HISTORY_RECORDER_SHOW_EDGE"] != nil
@@ -31,6 +40,8 @@ final class EdgePanelController {
 
     @ObservationIgnored private let model: HistoryModel
     @ObservationIgnored private var panel: NSPanel?
+    /// キーやメニューから開いた時は、マウスが一度パネルに入るまで引っ込めない
+    @ObservationIgnored private var waitsForMouse = false
     @ObservationIgnored private var monitors: [Any] = []
     @ObservationIgnored private var opening: Task<Void, Never>?
     @ObservationIgnored private var closing: Task<Void, Never>?
@@ -39,10 +50,12 @@ final class EdgePanelController {
         self.model = model
         side = UserDefaults.standard.string(forKey: Self.key).flatMap(EdgeSide.init) ?? .right
         delay = EdgeDelay(rawValue: UserDefaults.standard.integer(forKey: Self.delayKey)) ?? .normal
+        hotKey = UserDefaults.standard.string(forKey: Self.hotKeyKey).flatMap(HotKeyChoice.init) ?? .controlOptionH
     }
 
     func start() {
         guard monitors.isEmpty else { return }
+        registerHotKey()
         let events: NSEvent.EventTypeMask = [
             .mouseMoved, .leftMouseUp, .leftMouseDown, .rightMouseDown, .leftMouseDragged, .scrollWheel,
         ]
@@ -55,6 +68,23 @@ final class EdgePanelController {
             MainActor.assumeIsolated { self?.handle(type) }
             return event
         }) { monitors.append(m) }
+    }
+
+    /// 端に当てる方法を切っていても、キーやメニューからは右端に出す
+    var openSide: EdgeSide { side == .off ? .right : side }
+
+    private func registerHotKey() {
+        hotKeyFailed = !HotKey.shared.register(hotKey) { [weak self] in self?.toggle() }
+    }
+
+    /// ショートカットキーやメニューから、マウスのある画面に出し入れする。
+    func toggle() {
+        if isOpen { return hide() }
+        let mouse = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main else { return }
+        cancelOpening()
+        show(on: screen)
+        waitsForMouse = true
     }
 
     private func touched() -> NSScreen? {
@@ -84,9 +114,10 @@ final class EdgePanelController {
         if isOpen {
             guard let panel else { return }
             if EdgeGeometry.keepsOpen(mouse: NSEvent.mouseLocation, panel: panel.frame) {
+                waitsForMouse = false
                 closing?.cancel()
                 closing = nil
-            } else if closing == nil {
+            } else if closing == nil, !waitsForMouse {
                 closing = Task {
                     try? await Task.sleep(for: .milliseconds(280))
                     guard !Task.isCancelled else { return }
@@ -106,10 +137,11 @@ final class EdgePanelController {
     }
 
     func show(on screen: NSScreen) {
-        guard side != .off, !isOpen else { return }
+        guard !isOpen else { return }
+        waitsForMouse = false
         let panel = panel ?? makePanel()
         self.panel = panel
-        panel.setFrame(EdgeGeometry.panelFrame(visible: screen.visibleFrame, screen: screen.frame, side: side), display: true)
+        panel.setFrame(EdgeGeometry.panelFrame(visible: screen.visibleFrame, screen: screen.frame, side: openSide), display: true)
         panel.orderFrontRegardless()
         withAnimation(Self.slide) { isOpen = true }
     }
@@ -178,7 +210,7 @@ private struct EdgePanelView: View {
 
     private var hiddenOffset: CGFloat {
         let distance = EdgeGeometry.width + EdgeGeometry.margin * 3
-        return controller.side == .left ? -distance : distance
+        return controller.openSide == .left ? -distance : distance
     }
 
     private var header: some View {

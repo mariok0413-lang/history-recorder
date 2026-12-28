@@ -8,7 +8,13 @@ enum ClickCapture {
     static let cropSize = CGSize(width: 560, height: 360)
     static let fallbackBox: CGFloat = 76
 
-    static func save(click: CGPoint, bounds: CGRect?, time: Date, to dir: URL) async -> String? {
+    struct Shot: @unchecked Sendable { // CGImage は変更できないので、別の処理へ渡しても安全
+        let image: CGImage
+        let crop: CGRect
+    }
+
+    /// 押した瞬間に近い画面を残すため、部品を調べ終わるのを待たずに撮る。この時点では保存しない。
+    static func shoot(click: CGPoint) async -> Shot? {
         guard CGPreflightScreenCaptureAccess() else { return nil }
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
@@ -27,17 +33,21 @@ enum ClickCapture {
             config.width = Int(crop.width * scale)
             config.height = Int(crop.height * scale)
             config.showsCursor = false
-            let shot = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-
-            guard let image = drawTarget(on: shot, crop: crop, box: targetBox(click: click, bounds: bounds, crop: crop)) else { return nil }
-            let name = "click-\(Timestamp.format(time, "yyyyMMdd-HHmmss-SSS")).png"
-            let url = dir.appending(path: name)
-            guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return nil }
-            CGImageDestinationAddImage(dest, image, nil)
-            return CGImageDestinationFinalize(dest) ? name : nil
+            return Shot(image: try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config), crop: crop)
         } catch {
             return nil
         }
+    }
+
+    @concurrent
+    static func save(_ shot: Shot, click: CGPoint, bounds: CGRect?, time: Date, to dir: URL) async -> String? {
+        let box = targetBox(click: click, bounds: bounds, crop: shot.crop)
+        guard let image = drawTarget(on: shot.image, crop: shot.crop, box: box) else { return nil }
+        let name = "click-\(Timestamp.format(time, "yyyyMMdd-HHmmss-SSS")).png"
+        let url = dir.appending(path: name)
+        guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, image, nil)
+        return CGImageDestinationFinalize(dest) ? name : nil
     }
 
     static func cropRect(click: CGPoint, screen: CGRect) -> CGRect {

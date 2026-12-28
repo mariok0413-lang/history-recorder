@@ -33,8 +33,8 @@ final class Permissions {
     func request(_ item: Item) {
         switch item {
         case .accessibility:
-            // 一覧にこのアプリを載せてから、設定画面を開く
-            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": false] as CFDictionary)
+            // 確認を出す指定（true）で呼ばないと、設定の一覧にこのアプリが載らない
+            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
             open("Privacy_Accessibility")
         case .screen:
             askedForScreen = true

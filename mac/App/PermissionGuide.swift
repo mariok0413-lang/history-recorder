@@ -96,14 +96,14 @@ private struct PermissionCard: View {
     private var reason: String {
         switch item {
         case .accessibility: "貼り付けの検知と、ボタンやウィンドウの名前を調べるため"
-        case .screen: "名前が分からない場所を押した時に、まわりを切り抜くため"
+        case .screen: "クリックした場所の画像を残すため"
         case .clipboard: "コピーした内容を記録するため"
         }
     }
 
     private var steps: String {
         switch item {
-        case .accessibility, .screen: "開いた設定の一覧で、History Recorder をオンにします。"
+        case .accessibility, .screen: "開いた設定の一覧で、History Recorder をオンにします。一覧に無い時は「＋」から追加します。"
         case .clipboard: "確認が出たら許可し、設定で History Recorder を「常に許可」にします。"
         }
     }
