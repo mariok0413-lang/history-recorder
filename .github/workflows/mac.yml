@@ -2,7 +2,7 @@ name: Mac
 
 on:
   pull_request:
-    paths: ["mac/**", ".github/workflows/mac.yml"]
+    paths: ["macos/**", ".github/workflows/mac.yml"]
   push:
     tags: ["mac-v*"]
 
@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: mac
+        working-directory: macos
     steps:
       - uses: actions/checkout@v4
       - name: テスト
@@ -33,7 +33,7 @@ jobs:
       contents: write
     defaults:
       run:
-        working-directory: mac
+        working-directory: macos
     steps:
       - uses: actions/checkout@v4
       - name: ビルド
