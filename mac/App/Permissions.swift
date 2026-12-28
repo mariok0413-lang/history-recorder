@@ -22,7 +22,7 @@ final class Permissions {
     @discardableResult
     func refresh() -> Bool {
         var now: Set<Item> = []
-        if AXIsProcessTrusted() { now.insert(.accessibility) }
+        if Self.accessibilityTrusted(prompt: false) { now.insert(.accessibility) }
         if CGPreflightScreenCaptureAccess() { now.insert(.screen) }
         if NSPasteboard.general.accessBehavior == .alwaysAllow { now.insert(.clipboard) }
         guard now != granted else { return false }
@@ -33,8 +33,9 @@ final class Permissions {
     func request(_ item: Item) {
         switch item {
         case .accessibility:
-            // 確認を出す指定（true）で呼ばないと、設定の一覧にこのアプリが載らない
-            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+            // 確認を出す指定で呼ばないと、設定の一覧にこのアプリが載らない
+            _ = Self.accessibilityTrusted(prompt: true)
+            // 確認が出ないこともあるので、設定画面も必ず開く
             open("Privacy_Accessibility")
         case .screen:
             askedForScreen = true
@@ -47,6 +48,25 @@ final class Permissions {
                 if !granted.contains(.clipboard) { open("Privacy_Pasteboard") }
             }
         }
+    }
+
+    /// macOS 27.3 から、許可は「すべてのアプリ」と「選んだアプリだけ」に分かれた。
+    /// どのアプリの操作も記録するので「すべてのアプリ」を求める。
+    /// 古い SDK でもビルドできるよう、定数は実行時に探す。
+    private static let allApplicationsOptions: [String: String]? = {
+        func constant(_ name: String) -> String? {
+            guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) else { return nil }
+            return symbol.assumingMemoryBound(to: CFString?.self).pointee as String?
+        }
+        guard let key = constant("kAXTrustedCheckOptionTargetBundleIdentifier"),
+              let all = constant("kAXTrustedCheckTargetAllApplications") else { return nil }
+        return [key: all]
+    }()
+
+    private static func accessibilityTrusted(prompt: Bool) -> Bool {
+        var options: [String: Any] = allApplicationsOptions ?? [:]
+        options["AXTrustedCheckOptionPrompt"] = prompt
+        return AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
 
     @concurrent private static func touchClipboard() async {

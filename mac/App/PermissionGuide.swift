@@ -103,7 +103,8 @@ private struct PermissionCard: View {
 
     private var steps: String {
         switch item {
-        case .accessibility, .screen: "開いた設定の一覧で、History Recorder をオンにします。一覧に無い時は「＋」から追加します。"
+        case .accessibility: "「アプリを選択」ではなく、すべてのアプリを許可するほうを選びます。"
+        case .screen: "開いた設定の一覧で、History Recorder をオンにします。一覧に無い時は「＋」から追加します。"
         case .clipboard: "確認が出たら許可し、設定で History Recorder を「常に許可」にします。"
         }
     }
