@@ -9,13 +9,21 @@ final class EdgePanelController {
     var side: EdgeSide {
         didSet {
             UserDefaults.standard.set(side.rawValue, forKey: Self.key)
+            cancelOpening()
             hide()
+        }
+    }
+    var delay: EdgeDelay {
+        didSet {
+            UserDefaults.standard.set(delay.rawValue, forKey: Self.delayKey)
+            cancelOpening()
         }
     }
     private(set) var isOpen = false
 
     static let slide = Animation.spring(duration: 0.5, bounce: 0.16)
     private static let key = "edgePanelSide"
+    private static let delayKey = "edgePanelDelay"
 
     #if DEBUG
     static let staysOpen = ProcessInfo.processInfo.environment["HISTORY_RECORDER_SHOW_EDGE"] != nil
@@ -30,16 +38,21 @@ final class EdgePanelController {
     init(model: HistoryModel) {
         self.model = model
         side = UserDefaults.standard.string(forKey: Self.key).flatMap(EdgeSide.init) ?? .right
+        delay = EdgeDelay(rawValue: UserDefaults.standard.integer(forKey: Self.delayKey)) ?? .normal
     }
 
     func start() {
         guard monitors.isEmpty else { return }
-        let events: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseUp]
-        if let m = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] _ in
-            MainActor.assumeIsolated { self?.mouseMoved() }
+        let events: NSEvent.EventTypeMask = [
+            .mouseMoved, .leftMouseUp, .leftMouseDown, .rightMouseDown, .leftMouseDragged, .scrollWheel,
+        ]
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] event in
+            let type = event.type
+            MainActor.assumeIsolated { self?.handle(type) }
         }) { monitors.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] event in
-            MainActor.assumeIsolated { self?.mouseMoved() }
+            let type = event.type
+            MainActor.assumeIsolated { self?.handle(type) }
             return event
         }) { monitors.append(m) }
     }
@@ -48,6 +61,18 @@ final class EdgePanelController {
         let screens = NSScreen.screens
         return EdgeGeometry.touchedScreen(mouse: NSEvent.mouseLocation, screens: screens.map(\.frame), side: side)
             .map { screens[$0] }
+    }
+
+    private func handle(_ type: NSEvent.EventType) {
+        switch type {
+        case .mouseMoved, .leftMouseUp: mouseMoved()
+        default: cancelOpening() // 端でクリックやスクロールをしている時は、別の操作の最中なので出さない
+        }
+    }
+
+    private func cancelOpening() {
+        opening?.cancel()
+        opening = nil
     }
 
     private func mouseMoved() {
@@ -68,10 +93,12 @@ final class EdgePanelController {
                     hide()
                 }
             }
-        } else if opening == nil, touched() != nil {
+        } else if touched() == nil {
+            cancelOpening() // 途中で端から離れたら、数え直す
+        } else if opening == nil {
             opening = Task {
-                // 通り過ぎただけでは出さず、少し留まった時に出す
-                try? await Task.sleep(for: .milliseconds(130))
+                try? await Task.sleep(for: .milliseconds(delay.rawValue))
+                guard !Task.isCancelled else { return }
                 opening = nil
                 if NSEvent.pressedMouseButtons == 0, let screen = touched() { show(on: screen) }
             }

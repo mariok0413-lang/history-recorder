@@ -13,6 +13,16 @@ enum EdgeSide: String, CaseIterable, Sendable {
     }
 }
 
+/// パネルが出るまでに、マウスを端へ留めておく時間。
+enum EdgeDelay: Int, CaseIterable, Sendable {
+    case short = 300, normal = 500, long = 800, longer = 1200, longest = 2000
+
+    var label: String {
+        let seconds = "\(Double(rawValue) / 1000)秒"
+        return self == .normal ? seconds + "（標準）" : seconds
+    }
+}
+
 enum EdgeGeometry {
     static let width: CGFloat = 420
     static let margin: CGFloat = 10

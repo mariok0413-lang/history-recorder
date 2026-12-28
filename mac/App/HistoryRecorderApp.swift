@@ -38,6 +38,10 @@ struct HistoryRecorderApp: App {
                 Picker("画面の端から出す", selection: $edge.side) {
                     ForEach(EdgeSide.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
+                Picker("出るまでの時間", selection: $edge.delay) {
+                    ForEach(EdgeDelay.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .disabled(edge.side == .off)
                 Divider()
                 Button("保存先を開く") { model.openFolder() }.keyboardShortcut("o")
                 Button("許可の設定…") { model.showsGuide = true }
