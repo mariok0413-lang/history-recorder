@@ -63,7 +63,9 @@ final class Permissions {
         config.createsNewApplicationInstance = true
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, error in
             guard error == nil else { return }
-            Task { @MainActor in NSApp.terminate(nil) }
+            // 案内のシートを開いたままだと通常の終了は止められ、2つ同時に動いてしまう。
+            // 記録は1件ごとに書き終えているので、ここで終わって問題ない。
+            exit(0)
         }
     }
 }

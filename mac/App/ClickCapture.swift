@@ -6,7 +6,8 @@ import UniformTypeIdentifiers
 /// クリックした場所のまわりを切り抜き、赤い四角を描いて保存する。
 enum ClickCapture {
     static let cropSize = CGSize(width: 560, height: 360)
-    static let fallbackBox: CGFloat = 76
+    /// 部品の枠が分からない時の四角。隣のボタンまで囲まない大きさにする（Windows 版は 76）。
+    static let fallbackBox: CGFloat = 36
 
     struct Shot: @unchecked Sendable { // CGImage は変更できないので、別の処理へ渡しても安全
         let image: CGImage
@@ -42,7 +43,7 @@ enum ClickCapture {
     @concurrent
     static func save(_ shot: Shot, click: CGPoint, bounds: CGRect?, time: Date, to dir: URL) async -> String? {
         let box = targetBox(click: click, bounds: bounds, crop: shot.crop)
-        guard let image = drawTarget(on: shot.image, crop: shot.crop, box: box) else { return nil }
+        guard let image = drawTarget(on: shot.image, crop: shot.crop, box: box, click: click) else { return nil }
         let name = "click-\(Timestamp.format(time, "yyyyMMdd-HHmmss-SSS")).png"
         let url = dir.appending(path: name)
         guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { return nil }
@@ -63,7 +64,8 @@ enum ClickCapture {
         return CGRect(x: click.x - fallbackBox / 2, y: click.y - fallbackBox / 2, width: fallbackBox, height: fallbackBox)
     }
 
-    private static func drawTarget(on image: CGImage, crop: CGRect, box: CGRect) -> CGImage? {
+    /// 押した部品を明るく残して赤い枠で囲み、押した点そのものに丸い印を付ける。
+    static func drawTarget(on image: CGImage, crop: CGRect, box: CGRect, click: CGPoint) -> CGImage? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let ctx = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
                                   bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
@@ -73,11 +75,45 @@ enum ClickCapture {
         let scale = CGFloat(image.width) / crop.width
         ctx.translateBy(x: 0, y: CGFloat(image.height))
         ctx.scaleBy(x: scale, y: -scale)
-        let r = box.offsetBy(dx: -crop.minX, dy: -crop.minY)
-        ctx.setStrokeColor(CGColor(srgbRed: 1, green: 69 / 255, blue: 58 / 255, alpha: 1))
-        ctx.stroke(r, width: 3)
-        ctx.setStrokeColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
-        ctx.stroke(r.insetBy(dx: -2, dy: -2), width: 1)
+
+        let all = CGRect(origin: .zero, size: crop.size)
+        let point = CGPoint(x: click.x - crop.minX, y: click.y - crop.minY)
+        // 枠の線が部品に重ならないよう少し外側に描き、画像の外へはみ出す分は端に寄せる
+        let frame = box.offsetBy(dx: -crop.minX, dy: -crop.minY).insetBy(dx: -4, dy: -4)
+            .intersection(all.insetBy(dx: 2, dy: 2))
+        let radius = min(7, frame.width / 2, frame.height / 2)
+        let outline = CGPath(roundedRect: frame, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        let red = CGColor(srgbRed: 1, green: 59 / 255, blue: 48 / 255, alpha: 1)
+        let white = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+
+        // 枠の外を暗くして、押した所へ目が行くようにする
+        ctx.addRect(all)
+        ctx.addPath(outline)
+        ctx.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 0.42))
+        ctx.fillPath(using: .evenOdd)
+
+        // 背景が赤でも白でも見えるように、白い縁の上に赤を重ねる
+        func stroke(_ path: CGPath, width: CGFloat) {
+            for (color, extra) in [(white, 2.0), (red, 0.0)] {
+                ctx.addPath(path)
+                ctx.setStrokeColor(color)
+                ctx.setLineWidth(width + extra)
+                ctx.strokePath()
+            }
+        }
+        func circle(_ r: CGFloat) -> CGPath {
+            CGPath(ellipseIn: CGRect(x: point.x - r, y: point.y - r, width: r * 2, height: r * 2), transform: nil)
+        }
+        stroke(outline, width: 2.5)
+        // 小さいボタンは枠だけで場所が分かるので、絵柄を隠さないよう点だけにする
+        let isSmall = max(frame.width, frame.height) < 60
+        if !isSmall { stroke(circle(11), width: 2) }
+        ctx.addPath(circle(isSmall ? 3.4 : 4.5))
+        ctx.setFillColor(white)
+        ctx.fillPath()
+        ctx.addPath(circle(isSmall ? 2.3 : 3.2))
+        ctx.setFillColor(red)
+        ctx.fillPath()
         return ctx.makeImage()
     }
 }
