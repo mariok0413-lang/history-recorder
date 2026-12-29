@@ -301,15 +301,12 @@ private struct MemberView: View {
 
     var body: some View {
         let text = event.listed
-        // 大きくした画像は、横に並べると狭いので下へ出す
-        let layout = showsLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
         HStack(alignment: .top, spacing: 8) {
             Text(Timestamp.format(event.time, "HH:mm:ss")).monospacedDigit().foregroundStyle(.secondary)
-            layout {
+            PictureLayout(progress: showsLarge ? 1 : 0, hasPicture: imageURL != nil) {
                 if let imageURL {
                     Button { withAnimation(HistoryModel.spring) { showsLarge.toggle() } } label: {
                         ClickImage(url: imageURL, isSmall: !showsLarge)
-                            .frame(width: showsLarge ? nil : Self.small.width, height: showsLarge ? nil : Self.small.height)
                     }
                     .buttonStyle(.plain)
                     .help(showsLarge ? "画像を縮小" : "画像を拡大")
@@ -327,6 +324,7 @@ private struct MemberView: View {
                 }
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
+                .modifier(Blink(progress: showsLarge ? 1 : 0))
             }
         }
     }
@@ -334,8 +332,75 @@ private struct MemberView: View {
     private func isLong(_ text: String) -> Bool { text.count > 300 || text.count(where: \.isNewline) >= 8 }
 }
 
+/// 小さな画像と文を横に並べ、画像を大きくした時は文を下へ移す。
+/// 途中の大きさも毎回ここで決めるので、枠・中の絵・下の行・つなぐ線がずれない。
+private struct PictureLayout: Layout {
+    /// 0 は小さい時、1 は大きい時
+    var progress: CGFloat
+    let hasPicture: Bool
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = Self.width(proposal)
+        return CGSize(width: width, height: frames(width, subviews).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, frames(bounds.width, subviews).items) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private static func width(_ proposal: ProposedViewSize) -> CGFloat {
+        proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? ClickImage.large.width
+    }
+
+    private func frames(_ width: CGFloat, _ views: Subviews) -> (items: [CGRect], height: CGFloat) {
+        guard let text = views.last else { return ([], 0) }
+        guard hasPicture, views.count == 2 else {
+            let height = text.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+            return ([CGRect(x: 0, y: 0, width: width, height: height)], height)
+        }
+        let small = MemberView.small, gap: CGFloat = 8
+        let wide = min(width, ClickImage.large.width)
+        let large = CGSize(width: wide, height: wide * ClickImage.large.height / ClickImage.large.width)
+        let picture = CGSize(width: mix(small.width, large.width), height: mix(small.height, large.height))
+        let beside = text.sizeThatFits(ProposedViewSize(width: max(0, width - small.width - gap), height: nil)).height
+        let below = text.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        // 文は、消えている間に横から下へ移る
+        let words = progress < 0.5
+            ? CGRect(x: small.width + gap, y: 0, width: max(0, width - small.width - gap), height: beside)
+            : CGRect(x: 0, y: picture.height + gap, width: width, height: below)
+        // 文の分の高さは画像より先に空けて、下の行と重ならないようにする
+        let early = 1 - pow(1 - progress, 3), extra = max(0, beside - small.height)
+        return ([CGRect(origin: .zero, size: picture), words], picture.height + extra + (gap + below - extra) * early)
+    }
+
+    private func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * progress }
+}
+
+/// 動きの真ん中で消えて、また出る。広がる画像と文が重ならないようにするため。
+private struct Blink: ViewModifier, @MainActor Animatable {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.opacity(progress < 0.5 ? 1 - progress / 0.12 : (progress - 0.5) / 0.4)
+    }
+}
+
 /// クリックの画像。読み込む前から場所を取っておき、開く動きの途中で高さが変わらないようにする。
 private struct ClickImage: View {
+    static let large = CGSize(width: 560, height: 360)
+
     let url: URL
     var isSmall = false
     @State private var image: CGImage?
@@ -355,11 +420,12 @@ private struct ClickImage: View {
                 }
             }
         }
-        .aspectRatio(560 / 360, contentMode: .fit)
-        .frame(maxWidth: 560)
+        .aspectRatio(Self.large.width / Self.large.height, contentMode: .fit)
+        .frame(maxWidth: Self.large.width)
         .clipShape(.rect(cornerRadius: radius))
         .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(.separator) }
         .task(id: isSmall ? "\(url.path)/s" : url.path) {
+            if isSmall, image != nil { return } // 縮める時は、大きい画像をそのまま使う
             let loaded = await Self.load(url, size: isSmall ? 200 : 1120)
             guard !Task.isCancelled else { return }
             withAnimation(.smooth(duration: 0.3)) {
