@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>DesktopPager | デスクトップのアイコンをページで切り替える道具（開発中）</title>
+<meta name="description" content="デスクトップのアイコンが溢れてしまう人のために、画面の両端のボタンでアイコンのページを切り替える道具です（開発中）。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="DesktopPager | デスクトップのアイコンをページで切り替える道具（開発中）">
+<meta property="og:description" content="デスクトップのアイコンが溢れてしまう人のために、画面の両端のボタンでアイコンのページを切り替える道具です（開発中）。">
+<meta property="og:url" content="https://mariok0413-lang.github.io/tray-launcher/desktop-pager.html">
+<style>
+:root{color-scheme:light;--ink:#1d1d1f;--sub:#55555b;--blue:#0a84ff;--deep:#0066cc;--line:#d2d2d7;--soft:#f5f5f7;--red:#e0342b;--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.75 -apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Noto Sans JP",sans-serif;overflow-x:clip}
+p,li,h3{word-break:auto-phrase;text-wrap:pretty}
+h1,h2,h3,p,ul,ol,figure{margin:0;padding:0}ul,ol{list-style:none}
+a{color:var(--deep)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:8px}
+.top,.sec,.hero,footer{padding-inline:max(20px,calc((100vw - 1120px)/2))}
+.top{position:absolute;inset:0 0 auto;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:14px}
+.top a{text-decoration:none;padding:9px 0}.top a:hover{text-decoration:underline}
+.langbar{display:flex;padding:3px;border-radius:99px;background:#e3eefb}
+.langbar button{border:0;background:none;padding:7px 15px;border-radius:99px;font-size:14px;transition:background .3s}
+.langbar button.active{background:#fff;font-weight:600;box-shadow:0 1px 4px #0002}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(28px,5vw,72px);align-items:center;padding-top:104px;padding-bottom:72px;background:linear-gradient(#eaf4ff,#f7fbff)}
+.name{display:flex;align-items:center;gap:12px;font-weight:700;font-size:20px}
+h1{font-size:clamp(31px,4vw,48px);line-height:1.28;letter-spacing:-.01em;margin:18px 0 16px;word-break:auto-phrase}
+h2{font-size:clamp(25px,2.8vw,34px);line-height:1.3;margin-bottom:26px;word-break:auto-phrase}h3{font-size:18px;line-height:1.5}
+.lead{font-size:18px;color:var(--sub)}
+.small{font-size:14px;color:var(--sub);line-height:1.8}
+.dl{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:11px 24px;border:0;border-radius:99px;background:#0071e3;color:#fff;font-weight:600;text-decoration:none;text-align:center;transition:transform .45s var(--ease),background .3s,box-shadow .45s var(--ease)}
+.btn:hover{background:#0064c8;transform:translateY(-2px);box-shadow:0 10px 24px #0071e340}.btn:active{transform:scale(.97)}
+.btn.quiet{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.quiet:hover{box-shadow:inset 0 0 0 1px #8e8e93}
+.btn.btn-small{min-height:38px;padding:7px 16px;font-size:14px}
+.fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s var(--ease)}.open>.fold{grid-template-rows:1fr}
+.fold>div{overflow:hidden;visibility:hidden;transition:visibility .55s}.open>.fold>div{visibility:visible}
+figcaption{margin-top:14px;text-align:center}
+.sec{padding-block:clamp(52px,7vw,92px)}
+.what{display:grid;grid-template-columns:repeat(4,1fr);gap:32px;margin-bottom:28px}
+.what h3{margin:12px 0 4px}.what p,.priv p{color:var(--sub);font-size:15px}
+.blue{background:#0b4f9e;color:#fff}.blue p{color:#dcebff}
+.priv{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}.priv p{overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(36px,6vw,88px)}
+.steps{counter-reset:s;margin-bottom:26px}
+.steps li{counter-increment:s;display:flex;gap:14px;padding:9px 0}
+.steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-radius:50%;background:#e3f0ff;color:#0058b0;font-weight:700;text-align:center;line-height:30px}
+.two .small{margin-top:18px}
+.subacc{margin-top:16px;border-radius:14px;background:var(--soft)}
+.subacc-head{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:54px;align-items:center;padding:10px 20px;border:0;background:none;font-weight:700;text-align:left}
+.chev{transition:transform .45s var(--ease)}.subacc.open .chev{transform:rotate(180deg)}
+.acc-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s var(--ease)}.subacc.open>.acc-panel{grid-template-rows:1fr}
+.acc-inner{overflow:hidden;visibility:hidden;transition:visibility .55s}.subacc.open .acc-inner{visibility:visible}
+.acc-inner ul{padding:0 20px 20px 40px;list-style:disc}.acc-inner li{padding:3px 0}
+footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(--sub);text-align:center}
+@media(max-width:900px){.hero,.two{grid-template-columns:minmax(0,1fr)}.what{grid-template-columns:1fr 1fr}.hero{padding-bottom:52px}}
+@media(max-width:600px){.priv{grid-template-columns:1fr;gap:22px}.dl .btn,.two .btn{width:100%;padding-inline:12px;font-size:15px;letter-spacing:-.01em}#content-en h1 br{display:none}.lead{font-size:17px}.what{gap:26px 18px}}
+@media(prefers-reduced-motion:no-preference){
+.intro>*{animation:up .9s var(--ease) both}.intro>:nth-child(2){animation-delay:.07s}.intro>:nth-child(3){animation-delay:.14s}.intro>:nth-child(n+4){animation-delay:.21s}
+.demo{animation:up 1.1s .2s var(--ease) both}
+.later{opacity:0;transform:translateY(22px)}.later.in{opacity:1;transform:none;transition:opacity .8s,transform .9s var(--ease)}}
+@keyframes up{from{opacity:0;transform:translateY(20px)}}
+@media(min-width:901px){.hero{grid-template-columns:1fr 1.2fr;gap:44px}.hero h1{font-size:clamp(30px,3.7vw,46px)}}
+.desk{position:relative;height:516px;border-radius:16px;overflow:hidden;background:linear-gradient(150deg,#bcd9f7,#dcebfb 55%,#c9dcf3);box-shadow:0 0 0 1px #0a2a4a14,0 26px 60px #0a3a7026}
+.mbar{position:absolute;inset:0 0 auto;z-index:2;height:44px;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 10px;background:#ffffffc7;font-size:13px;color:#333}
+.is-win .mbar{inset:auto 0 0}
+.tray{display:grid;place-items:center;width:44px;height:36px;padding:0;border:0;border-radius:8px;background:none;transition:background .3s}
+.tray[aria-expanded=true]{background:#0a2a4a1f}.tray:hover{background:#0a2a4a17}.tray svg,.tray img{transition:transform .45s var(--spring)}.tray:active>*{transform:scale(.86)}
+.for-win,.is-win .for-mac{display:none}.is-win .for-win{display:inline}
+:root{--glide:cubic-bezier(.32,.72,0,1);--spring:cubic-bezier(.22,1,.36,1)}
+@supports(transition-timing-function:linear(0,1)){:root{--spring:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017,1.049 22%,1.057,1.050 27.4%,1.007 36.3%,.996 44.1%,1)}}
+.acc-panel,.fold{transition:grid-template-rows var(--t,.45s) var(--glide)!important}
+.acc-inner,.fold>div{opacity:0;transform:translateY(-10px);transition:opacity calc(var(--t,.45s)*.5),transform var(--t,.45s) var(--glide),visibility var(--t,.45s)!important}
+.subacc.open>.acc-panel>.acc-inner,.open>.fold>div{opacity:1;transform:none;transition:opacity calc(var(--t,.45s)*.7) calc(var(--t,.45s)*.18),transform var(--t,.45s) var(--glide),visibility 0s!important}
+.acc-panel>.acc-inner{visibility:hidden}.subacc:not(.open)>.acc-panel>.acc-inner{visibility:hidden}.subacc.open>.acc-panel>.acc-inner{visibility:visible}
+.subacc{transition:background .3s,box-shadow .3s}.subacc-head{border-radius:14px;transition:background .3s}.subacc-head:hover{background:#0a2a4a0a}
+.subacc>.subacc-head .chev{transform:none;transition:transform .45s var(--spring)}.subacc.open>.subacc-head .chev{transform:rotate(180deg)}
+.draft{position:relative;z-index:3;padding:8px 20px;background:#fff4d6;color:#5c4300;font-size:14px;text-align:center}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 12px}.tags li{padding:4px 14px;border-radius:99px;background:#e3f0ff;color:#0058b0;font-size:14px;font-weight:600}
+/* 構想のイメージ：Windowsのデスクトップ */
+.mbar{inset:auto 0 0}.mbar time{position:absolute;right:14px}
+.pages{position:absolute;inset:0 0 44px}
+.pg{position:absolute;inset:14px 54px 8px;display:grid;grid-auto-flow:column;grid-template-rows:repeat(4,88px);grid-auto-columns:82px;align-content:start;justify-content:start;gap:12px 14px;overflow:hidden;transition:transform .55s var(--glide),opacity .4s,visibility .55s}
+.pg.before{transform:translateX(-60%);opacity:0;visibility:hidden}.pg.after{transform:translateX(60%);opacity:0;visibility:hidden}
+.ic{display:grid;justify-items:center;align-content:start;gap:4px;padding:8px 2px 0;border-radius:6px;font-size:12px;line-height:1.3;color:#14283c;text-align:center}.ic:hover{background:#ffffff59}.ic svg{display:block}
+.flip{position:absolute;top:50%;z-index:1;display:grid;place-items:center;width:44px;height:92px;margin-top:-68px;padding:0;border:0;border-radius:12px;background:#ffffffc7;box-shadow:0 4px 16px #0a2a4a26;color:#0066cc;transition:transform .45s var(--spring),background .3s}
+.flip:hover{background:#fff}.flip:active{transform:scale(.92)}.flip.l{left:6px}.flip.r{right:6px}
+@media(max-width:600px){.desk{height:450px}.pg{inset-inline:52px;grid-template-rows:repeat(4,86px);grid-auto-columns:calc((100% - 8px)/3);gap:8px 4px}.ic{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<p class="draft">見比べ用の下書きです。まだ公開していません。</p>
+<main style="position:relative">
+  <div class="top"><a href="index.html">← アプリ一覧 / Apps</a>
+  <nav class="langbar" aria-label="Language">
+    <button type="button" id="lang-ja">日本語</button>
+    <button type="button" id="lang-en">English</button>
+  </nav></div>
+  <div id="content-ja">
+  <header class="hero">
+    <div class="intro">
+      <p class="name"><svg width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="14" y="9" width="20" height="30" rx="3.5" stroke="#0a84ff" stroke-width="3"/><path d="M9 19l-4.5 5L9 29M39 19l4.5 5L39 29" stroke="#1d1d1f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><g fill="#1d1d1f"><circle cx="20.5" cy="18" r="1.9"/><circle cx="27.5" cy="18" r="1.9"/><circle cx="20.5" cy="26" r="1.9"/><circle cx="27.5" cy="26" r="1.9"/></g></svg>DesktopPager</p>
+      <h1>溢れたアイコンを、<br>ページで切り替える。</h1>
+      <p class="lead">画面の両端のボタンを押すと、デスクトップに表示するアイコンのページが切り替わる道具です。</p>
+      <ul class="tags"><li>開発中</li><li>Windows版</li><li>無料（予定）</li></ul>
+      <p class="small">まだダウンロードできません。公開の準備ができたら、このページからダウンロードできるようにします。</p>
+    </div>
+    <figure class="demo">
+      <div class="desk" data-lang="ja"><div class="pages"></div><button type="button" class="flip l" aria-label="前のページ"><svg width="16" height="28" viewBox="0 0 16 28" fill="none" aria-hidden="true"><path d="M13 3 3 14l10 11" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="flip r" aria-label="次のページ"><svg width="16" height="28" viewBox="0 0 16 28" fill="none" aria-hidden="true"><path d="m3 3 10 11L3 25" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="mbar"><time>10:24</time></div></div>
+      <figcaption class="small">構想のイメージです。両端のボタンを押してみてください。<br>まだ開発中なので、実際の画面は変わることがあります。</figcaption>
+    </figure>
+  </header>
+  <section class="sec"><h2>どうして作るのか</h2><ul class="priv"><li><h3>アイコンが増えると、探しにくい</h3><p>デスクトップが画面いっぱいになって、目的のアイコンが見つけにくくなります。</p></li><li><h3>仮想デスクトップでは足りない</h3><p>作業画面は分けられますが、デスクトップのアイコンの表示までは切り替えられません。</p></li><li><h3>アイコンの表示を切り替える</h3><p>アイコンをページごとに分けておき、両端のボタンでめくります。</p></li></ul></section>
+  <section class="sec blue"><h2>作り方の予定</h2><ul class="priv"><li><h3>アイコンの画面を自分で描く</h3><p>本物のデスクトップアイコンはWindowsの機能で隠し、このアプリが描く方式を予定しています。</p></li><li><h3>ダブルクリックで開く</h3><p>ページごとに分けたアイコンから、ファイルやアプリを開きます。</p></li><li><h3>細かい所はこれから</h3><p>詳しい仕様は、開発しながら決めていきます。</p></li></ul></section>
+  <section class="sec log"><h2>お知らせ・変更履歴</h2><section class="subacc open" style="max-width:760px"><button type="button" class="subacc-head" aria-expanded="true">2026年12月27日<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul><li>アイデアをまとめて、このページを用意しました。これから作ります</li></ul></div></div></section></section>
+  <footer>DesktopPager（開発中）</footer>
+  </div>
+  <div id="content-en" hidden>
+  <header class="hero">
+    <div class="intro">
+      <p class="name"><svg width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true"><rect x="14" y="9" width="20" height="30" rx="3.5" stroke="#0a84ff" stroke-width="3"/><path d="M9 19l-4.5 5L9 29M39 19l4.5 5L39 29" stroke="#1d1d1f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><g fill="#1d1d1f"><circle cx="20.5" cy="18" r="1.9"/><circle cx="27.5" cy="18" r="1.9"/><circle cx="20.5" cy="26" r="1.9"/><circle cx="27.5" cy="26" r="1.9"/></g></svg>DesktopPager</p>
+      <h1>Too many icons?<br>Flip through them<br>by page.</h1>
+      <p class="lead">Press a button at either edge of the screen to switch your desktop to another page of icons.</p>
+      <ul class="tags"><li>In development</li><li>Windows</li><li>Free (planned)</li></ul>
+      <p class="small">There is nothing to download yet. When it is ready, you will be able to get it from this page.</p>
+    </div>
+    <figure class="demo">
+      <div class="desk" data-lang="en"><div class="pages"></div><button type="button" class="flip l" aria-label="Previous page"><svg width="16" height="28" viewBox="0 0 16 28" fill="none" aria-hidden="true"><path d="M13 3 3 14l10 11" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="flip r" aria-label="Next page"><svg width="16" height="28" viewBox="0 0 16 28" fill="none" aria-hidden="true"><path d="m3 3 10 11L3 25" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="mbar"><time>10:24</time></div></div>
+      <figcaption class="small">A picture of the idea. Try the buttons at both edges.<br>It is still in development, so the real app may look different.</figcaption>
+    </figure>
+  </header>
+  <section class="sec"><h2>Why build it</h2><ul class="priv"><li><h3>Full desktops are hard to search</h3><p>When icons fill the screen, finding the one you want gets harder.</p></li><li><h3>Virtual desktops are not enough</h3><p>They split your workspaces, but they cannot change which desktop icons are shown.</p></li><li><h3>Switch the icons themselves</h3><p>Keep icons in separate pages and flip between them with buttons at both edges.</p></li></ul></section>
+  <section class="sec blue"><h2>How it will be built</h2><ul class="priv"><li><h3>The app draws the icons</h3><p>The plan is to hide the real desktop icons with a Windows feature and draw the pages in the app.</p></li><li><h3>Double-click to open</h3><p>Open files and apps from the icons on each page.</p></li><li><h3>Details to come</h3><p>The rest will be decided as development goes on.</p></li></ul></section>
+  <section class="sec log"><h2>News and changelog</h2><section class="subacc open" style="max-width:760px"><button type="button" class="subacc-head" aria-expanded="true">Dec 27, 2026<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul><li>The idea was written down and this page was prepared. Development starts from here</li></ul></div></div></section></section>
+  <footer>DesktopPager (in development)</footer>
+  </div>
+</main>
+<script>
+  // 言語切り替え：StowBoardのページと選択を共有する（同じ保存キー）
+  (() => {
+    const TITLES = {
+      ja: 'DesktopPager | デスクトップのアイコンをページで切り替える道具（開発中）',
+      en: 'DesktopPager | Switch desktop icons by pages (in development)'
+    };
+    const apply = (lang) => {
+      document.getElementById('content-ja').hidden = lang !== 'ja';
+      document.getElementById('content-en').hidden = lang !== 'en';
+      document.getElementById('lang-ja').classList.toggle('active', lang === 'ja');
+      document.getElementById('lang-en').classList.toggle('active', lang === 'en');
+      document.documentElement.lang = lang;
+      document.title = TITLES[lang];
+      try { localStorage.setItem('tray-launcher-lang', lang); } catch (e) {}
+    };
+    let initial = null;
+    try { initial = localStorage.getItem('tray-launcher-lang'); } catch (e) {}
+    if (initial !== 'ja' && initial !== 'en') {
+      initial = (navigator.language || 'ja').toLowerCase().startsWith('ja') ? 'ja' : 'en';
+    }
+    document.getElementById('lang-ja').addEventListener('click', () => apply('ja'));
+    document.getElementById('lang-en').addEventListener('click', () => apply('en'));
+    apply(initial);
+  })();
+
+  // 階層ツリーのアコーディオン開閉（その場で展開し、画面は移動しない）
+  document.querySelectorAll('.subacc-head').forEach((head) => {
+    head.addEventListener('click', () => {
+      const box = head.parentElement;
+      const open = box.classList.toggle('open');
+      head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  });
+
+  // スクロールでふわっと表示する
+  (function () {
+    if (!('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { threshold: 0, rootMargin: '0px 0px -8% 0px' });
+    document.querySelectorAll('.sec>*').forEach(function (e) { e.classList.add('later'); io.observe(e); });
+  })();
+
+  // 開閉する欄：中身が長いほど少しゆっくり動かす（押した瞬間に時間を決める）
+  document.addEventListener('click', function (e) {
+    var head = e.target.closest('.subacc-head'); if (!head) return;
+    var inner = head.nextElementSibling.firstElementChild;
+    head.parentElement.style.setProperty('--t', Math.min(700, Math.max(340, 300 + inner.scrollHeight * .3)) + 'ms');
+  }, true);
+  // 構想のイメージ：両端のボタンで、デスクトップのアイコンのページを切り替える
+  (function () {
+    function S(inner) { return '<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + inner + '</svg>'; }
+    function doc(c) { return S('<path d="M6 2.500h8.500L19 7v14.500H6z" fill="#fff" stroke="#b4bcc6" stroke-width=".7"/><path d="M14.500 2.500V7H19" fill="#e6eaef" stroke="#b4bcc6" stroke-width=".7"/><path d="M8.500 11h8M8.500 14h8M8.500 17h5" stroke="' + c + '" stroke-width="1.300"/>'); }
+    function app(c, p) { return S('<rect x="3" y="3" width="18" height="18" rx="4.500" fill="' + c + '"/><g stroke="#fff" stroke-width="1.700">' + p + '</g>'); }
+    var I = {
+      f: S('<path d="M2.500 6.500A1.500 1.500 0 0 1 4 5h5l2 2.200h9a1.500 1.500 0 0 1 1.500 1.500V18a1.500 1.500 0 0 1-1.500 1.500H4A1.500 1.500 0 0 1 2.500 18z" fill="#e9a916"/><path d="M2.500 9.500h19V18a1.500 1.500 0 0 1-1.500 1.500H4A1.500 1.500 0 0 1 2.500 18z" fill="#ffcf4d"/>'),
+      w: doc('#2b6fd1'), x: doc('#2e8b45'), p: doc('#d0392e'), t: doc('#8b95a1'),
+      i: S('<rect x="2.500" y="4.500" width="19" height="15" rx="1.500" fill="#fff" stroke="#b4bcc6" stroke-width=".7"/><path d="M4 6h16v12H4z" fill="#bfe3f7"/><path d="m4 18 5-6 3.500 4 2.500-2.500 5 4.500z" fill="#6bb26a"/><circle cx="16" cy="9" r="1.500" fill="#ffd257"/>'),
+      b: S('<path d="M6 7h12l-1.200 14H7.200z" fill="#eaf3fa" stroke="#7f98ad" stroke-width=".9"/><path d="M4.500 7h15M9.500 7V4.500h5V7M10 10.500l.4 7M14 10.500l-.4 7" stroke="#7f98ad" stroke-width="1"/>'),
+      g: app('#3d7be0', '<circle cx="12" cy="12" r="5"/><path d="M7 12h10M12 7c-3 3-3 7 0 10 3-3 3-7 0-10"/>'), m: app('#e0772f', '<path d="M7 8.500h10v7H7zM7 9l5 4 5-4"/>'), c: app('#5a6673', '<path d="M8 7h8v10H8zM10.500 13.500h.1M13.500 13.500h.1M10 10h4"/>'), n: app('#a14bc4', '<path d="M10 16V8l6-1.500V14"/><circle cx="8.700" cy="16" r="1.300"/><circle cx="14.700" cy="14.200" r="1.300"/>'), e: app('#2c9c8a', '<path d="M8 12h5M10.500 9.500v5M16 10.500h.1M15 13.500h.1"/>')
+    };
+    var DATA = {
+      ja: [[['b', 'ごみ箱'], ['g', 'ブラウザー'], ['m', 'メール'], ['c', '電卓'], ['f', '仕事'], ['w', '議事録'], ['x', '12月の予算'], ['p', '見積書'], ['w', '企画の下書き'], ['f', '資料'], ['t', '手順メモ'], ['x', '名簿']], [['f', '家計'], ['x', '家計簿'], ['p', '保険の書類'], ['p', '領収書'], ['f', '旅行'], ['w', '持ち物リスト'], ['i', '行き先の地図'], ['t', '買い物メモ'], ['f', '学校の書類']], [['n', '音楽'], ['e', 'ゲーム'], ['f', '写真'], ['i', '海'], ['i', '公園'], ['i', '誕生日'], ['f', '動画'], ['t', '読みたい本'], ['i', '壁紙'], ['f', '素材']]],
+      en: [[['b', 'Recycle Bin'], ['g', 'Browser'], ['m', 'Mail'], ['c', 'Calculator'], ['f', 'Work'], ['w', 'Minutes'], ['x', 'Budget'], ['p', 'Quote'], ['w', 'Draft plan'], ['f', 'Received files'], ['t', 'Steps'], ['x', 'Contacts']], [['f', 'Household'], ['x', 'Expenses'], ['p', 'Insurance'], ['p', 'Receipts'], ['f', 'Travel'], ['w', 'Packing list'], ['i', 'Map'], ['t', 'Shopping'], ['f', 'School']], [['n', 'Music'], ['e', 'Games'], ['f', 'Photos'], ['i', 'Sea'], ['i', 'Park'], ['i', 'Birthday'], ['f', 'Videos'], ['t', 'Books to read'], ['i', 'Wallpaper'], ['f', 'Assets']]]
+    };
+    document.querySelectorAll('.desk').forEach(function (desk) {
+      var box = desk.querySelector('.pages'), now = 0, pages = DATA[desk.dataset.lang].map(function (list) {
+        var p = document.createElement('div'); p.className = 'pg';
+        list.forEach(function (x) { var d = document.createElement('div'); d.className = 'ic'; d.innerHTML = I[x[0]]; d.append(x[1]); p.append(d); });
+        box.append(p); return p;
+      });
+      function go(n, dir) {
+        var old = pages[now]; now = (n + pages.length) % pages.length; var next = pages[now];
+        pages.forEach(function (p) { if (p !== old) { p.style.transition = 'none'; p.className = 'pg ' + (dir > 0 ? 'after' : 'before'); p.offsetWidth; p.style.transition = ''; } });
+        if (old !== next) old.className = 'pg ' + (dir > 0 ? 'before' : 'after'); next.className = 'pg';
+      }
+      go(0, 1);
+      desk.querySelector('.flip.l').addEventListener('click', function () { go(now - 1, -1); });
+      desk.querySelector('.flip.r').addEventListener('click', function () { go(now + 1, 1); });
+    });
+  })();
+</script>
+</body>
+</html>
