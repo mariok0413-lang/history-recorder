@@ -150,10 +150,6 @@
                   <TextBlock Text="クリック" VerticalAlignment="Center" />
                 </DockPanel>
                 <DockPanel>
-                  <ToggleSwitch x:Name="RecordDragDropSwitch" DockPanel.Dock="Right" />
-                  <TextBlock Text="ドラッグ&amp;ドロップ" VerticalAlignment="Center" />
-                </DockPanel>
-                <DockPanel>
                   <ToggleSwitch x:Name="RecordAllClicksSwitch" DockPanel.Dock="Right" />
                   <TextBlock Text="ボタン以外のクリックも記録" VerticalAlignment="Center" />
                 </DockPanel>
@@ -166,6 +162,10 @@
                   <WrapPanel x:Name="ExcludedPickerItems" Margin="10,6" />
                 </Border>
                 <TextBlock x:Name="ExcludedCurrentText" Foreground="#666666" TextWrapping="Wrap" />
+                <DockPanel>
+                  <ToggleSwitch x:Name="RecordDragDropSwitch" DockPanel.Dock="Right" />
+                  <TextBlock Text="ドラッグ&amp;ドロップ" VerticalAlignment="Center" />
+                </DockPanel>
               </StackPanel>
             </Border>
             <TextBlock Text="🔒 パスワード管理アプリは、いつも記録しません"

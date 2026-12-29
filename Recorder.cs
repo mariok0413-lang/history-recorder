@@ -31,9 +31,20 @@ public sealed class Recorder : IDisposable
     private uint _cutBaseSeq;
     private readonly SemaphoreSlim _clipGate = new(1, 1);
     private Point? _dragStart;
-    private ElementInfo? _pressElement;
-    private volatile bool _pressElementReady;
-    private Point _pressPt;
+
+    /// <summary>押した1回ごとの、部品を調べる処理の入れ物。
+    /// 続けて別の場所を押しても、取り違えないようにする
+    /// （共用の変数だと、除く相手の確認を通り抜ける恐れがあるため）。</summary>
+    private sealed class PressContext
+    {
+        public PressContext(Point pt) => Pt = pt;
+        public Point Pt { get; }
+        public ElementInfo? Element;
+        public volatile bool Ready;
+    }
+
+    private PressContext? _pressCtx;
+    private PressContext? _dragCtx;
     private static readonly HashSet<string> DraggableTypes = new() { "ListItem", "DataItem", "TreeItem" };
     private string _lastAppKey = "";
     private string _lastCopiedSummary = "";
@@ -154,11 +165,16 @@ public sealed class Recorder : IDisposable
     {
         var seq = Native.GetClipboardSequenceNumber();
         if (seq == _lastClipSeq) return;
-        _lastClipSeq = seq;
 
+        // 処理中の時は抜けるが、番号は進めない（進めると、その変化を
+        // 中身を見ないまま済ませたことになり、取りこぼすため）。
+        // 次の機会に、もう一度見る。
         if (!await _clipGate.WaitAsync(0)) return;
         try
         {
+            seq = Native.GetClipboardSequenceNumber();
+            if (seq == _lastClipSeq) return;
+            _lastClipSeq = seq;
             if (IsExcluded(fg))
             {
                 // 記録しなかったコピーは、貼り付けの時に前のコピーの内容が
@@ -264,16 +280,16 @@ public sealed class Recorder : IDisposable
                 _dragStart = pt;
                 // 押した場所の部品は、この時点で1回だけ調べて持っておく
                 // （クリックの記録と、ドラッグ&ドロップの判定で共用する。
-                // 離した後に調べ直すと、別の物になっていることがあるため）
-                _pressElement = null;
-                _pressElementReady = false;
-                _pressPt = pt;
-                var pressPt = pt;
+                // 離した後に調べ直すと、別の物になっていることがあるため）。
+                // 入れ物は押すたびに新しい物にする（取り違え防止）。
+                var ctx = new PressContext(pt);
+                _pressCtx = ctx;
+                _dragCtx = ctx;
                 Task.Run(() =>
                 {
-                    try { _pressElement = Native.ElementAtPoint(pressPt); }
+                    try { ctx.Element = Native.ElementAtPoint(pt); }
                     catch { }
-                    _pressElementReady = true;
+                    ctx.Ready = true;
                 });
                 var fg = Native.GetForeground();
                 if (AppSettings.RecordClick && !IsExcluded(fg))
@@ -281,16 +297,17 @@ public sealed class Recorder : IDisposable
                     var now = DateTime.Now;
                     var doShot = now - _lastClickShot > TimeSpan.FromMilliseconds(350);
                     if (doShot) _lastClickShot = now;
+                    var pressCtx = ctx;
                     Task.Run(() =>
                     {
-                        // 部品は、押した時に調べた物を共用する
+                        // 部品は、この回に調べた物だけを使う
                         var waited = 0;
-                        while (!_pressElementReady && waited < 300)
+                        while (!pressCtx.Ready && waited < 300)
                         {
                             Thread.Sleep(15);
                             waited += 15;
                         }
-                        var element = _pressPt == pt ? _pressElement : Native.ElementAtPoint(pt);
+                        var element = pressCtx.Element;
                         // 押した場所の持ち主を調べる。部品から取れなければ、
                         // その場所の窓から取る。除く相手なら記録も画像も残さない。
                         // 持ち主が最後まで分からない時は、画像を残さない
@@ -343,7 +360,8 @@ public sealed class Recorder : IDisposable
                 if (dx * dx + dy * dy >= 100 && AppSettings.RecordDragDrop)
                 {
                     var fg = Native.GetForeground();
-                    Task.Run(() => HandleDragDrop(startPt, endPt, fg));
+                    var dragCtx = _dragCtx;
+                    Task.Run(() => HandleDragDrop(startPt, endPt, fg, dragCtx));
                 }
             }
             catch { }
@@ -357,16 +375,16 @@ public sealed class Recorder : IDisposable
     /// 差し込んで読む方法は使わない（安全ソフトに止められるやり方のため）。
     /// ファイルでも文字でもリンクでもない物（ブラウザのタブなど）は残さない。
     /// </summary>
-    private void HandleDragDrop(Point start, Point end, ForegroundInfo fgAtUp)
+    private void HandleDragDrop(Point start, Point end, ForegroundInfo fgAtUp, PressContext? ctx)
     {
-        // 掴んだ物は、押した時に調べた物を使う（離した後に調べ直さない）
+        // 掴んだ物は、その回に調べた物だけを使う（離した後に調べ直さない）
         var waited = 0;
-        while (!_pressElementReady && waited < 300)
+        while (ctx != null && !ctx.Ready && waited < 300)
         {
             Thread.Sleep(15);
             waited += 15;
         }
-        var startEl = _pressPt == start ? _pressElement : Native.ElementAtPoint(start);
+        var startEl = ctx?.Element;
         if (startEl == null || string.IsNullOrWhiteSpace(startEl.Name)) return;
         if (!DraggableTypes.Contains(startEl.ControlType)) return;
         var startOwner = startEl.ProcessName;
