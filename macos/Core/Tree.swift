@@ -119,11 +119,12 @@ enum TreeBuilder {
                     children: chunks(group.items.filter { $0.element.kind != .appSwitch }, by: \.element.kind).flatMap { run in
                         let isLong = run.items.count >= runLength
                         let nodes = run.items.map { item in
-                            TreeNode(
+                            let event = item.element.tidied
+                            return TreeNode(
                                 id: "e\(item.offset)",
-                                content: isLong ? .member(item.element) : .event(item.element),
+                                content: isLong ? .member(event) : .event(event),
                                 // まとめた枝は、開いた時に中身まで全部並べるので、もう一段は作らない
-                                children: isLong ? [] : inside(item.element, offset: item.offset)
+                                children: isLong ? [] : inside(event, offset: item.offset)
                             )
                         }
                         guard isLong else { return nodes }

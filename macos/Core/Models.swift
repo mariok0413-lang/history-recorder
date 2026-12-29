@@ -84,6 +84,22 @@ extension HistoryEvent {
         "universalAccessAuthWarn", "CoreServicesUIAgent", "ScreenSaverEngine",
     ]
 
+    /// 一覧に出す時の形。前に読み違えたボタンの名前から、絵の分を外す（保存データはそのまま）。
+    var tidied: HistoryEvent {
+        guard kind == .click, let name = elementName else { return self }
+        let tidy = ButtonName.tidy(name)
+        guard tidy != name else { return self }
+        var event = self
+        event.elementName = tidy
+        event.detail = tidy ?? ""
+        event.summary = Self.clickSummary(tidy)
+        return event
+    }
+
+    static func clickSummary(_ name: String?) -> String {
+        name.map { "「\($0.truncated(to: 60, suffix: "…"))」をクリック" } ?? "クリック"
+    }
+
     var isBackgroundSwitch: Bool { kind == .appSwitch && Self.backgroundTools.contains(appName) }
 
     /// 種類の名前はすぐ左に出ているので、要約の頭で同じ言葉を繰り返さない（保存データはそのまま）。

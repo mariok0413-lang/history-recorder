@@ -315,7 +315,7 @@ final class Recorder {
             }
             emit(HistoryEvent(
                 time: time, kind: .click, appName: isDock ? "Dock" : app.name, windowTitle: isDock ? "" : title,
-                summary: label.map { "「\($0.truncated(to: 60, suffix: "…"))」をクリック" } ?? "クリック",
+                summary: HistoryEvent.clickSummary(label),
                 detail: label ?? "", imageFile: image, elementName: label))
         }
     }

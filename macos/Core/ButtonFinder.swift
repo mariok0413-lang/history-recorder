@@ -49,10 +49,10 @@ enum ButtonFinder {
     }
 
     private static func clean(_ text: String) -> String? {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let text = ButtonName.tidy(text) else { return nil }
         // 「<」や「＋」などの絵を1文字と読み違えやすいので、数字のほかは1文字だけの名前を使わない
         guard text.count > 1 || text.allSatisfy(\.isNumber) else { return nil }
-        return text.isEmpty ? nil : text.truncated(to: 100, suffix: "…")
+        return text.truncated(to: 100, suffix: "…")
     }
 
     /// 初回だけ文字を読む準備に時間がかかるので、記録を始める時に済ませておく。
@@ -201,5 +201,36 @@ enum ButtonFinder {
             for c in 0..<3 { most = max(most, abs(Int(data[a * 4 + c]) - Int(data[b * 4 + c]))) }
             return most
         }
+    }
+}
+
+/// 読み取った名前の前後から、横にある絵（矢印・閉じる印・点など）を文字と読み違えた物を外す。
+enum ButtonName {
+    static func tidy(_ text: String) -> String? {
+        var name = text.trimmingCharacters(in: .whitespacesAndNewlines)[...]
+        while let first = name.first, isPicture(first, next: name.dropFirst().first, brackets: "」』）】〉》)]}", loose: "・•、。") {
+            name = name.dropFirst().drop(while: \.isWhitespace)
+        }
+        while let last = name.last, isPicture(last, next: name.dropLast().last, brackets: "「『（【〈《([{", loose: "・•、") {
+            name = name.dropLast()
+            while name.last?.isWhitespace == true { name = name.dropLast() }
+        }
+        // 記号しか残らないなら、名前ではなく絵
+        return name.contains { $0.isLetter || $0.isNumber } ? String(name) : nil
+    }
+
+    /// next は、名前の中側で隣り合う文字
+    private static func isPicture(_ mark: Character, next: Character?, brackets: String, loose: String) -> Bool {
+        // 相手のない括弧と、名前の端には来ない点
+        if brackets.contains(mark) || loose.contains(mark) { return true }
+        // 「+81」「×2」「C++」「10時〜」のように、くっついている時は名前の一部
+        if "+=-<^~〜～−×".contains(mark) { return next?.isWhitespace ?? true || "×<".contains(mark) && next?.isNumber != true }
+        if ">＞＜|｜".contains(mark) { return true }
+        guard mark.unicodeScalars.count <= 2, let scalar = mark.unicodeScalars.first else { return false }
+        // ℃ や ™ などの、文字の代わりに使う記号は残す
+        if (0x2100...0x214F).contains(scalar.value) || (0x3200...0x33FF).contains(scalar.value) || scalar.value < 0x2000 { return false }
+        // 矢印・図形・♥ や ♪ など
+        return scalar.properties.generalCategory == .otherSymbol || (0x2190...0x21FF).contains(scalar.value)
+            || (0x25A0...0x25FF).contains(scalar.value)
     }
 }

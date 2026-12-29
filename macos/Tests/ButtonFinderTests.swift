@@ -1,6 +1,32 @@
 import AppKit
 import Testing
 
+struct ButtonNameTests {
+    /// 前後に付いた絵の読み違いだけを外し、名前の一部の記号は残す
+    @Test(arguments: [
+        ("♥ 02:30:36 クリック 5件", "02:30:36 クリック 5件"), ("♪ 02:30:36", "02:30:36"), ("」 02:30:36", "02:30:36"),
+        ("> 設定", "設定"), ("← 戻る", "戻る"), ("ニュース ×", "ニュース"), ("ニュース✕", "ニュース"), ("保存 ■", "保存"),
+        ("日時：すべて 〜", "日時：すべて"), ("・項目", "項目"), ("▶ ● 再生", "再生"),
+        ("+81", "+81"), ("×2", "×2"), ("C++", "C++"), ("20℃", "20℃"), ("削除…", "削除…"), ("@neko", "@neko"), ("#話題", "#話題"),
+        ("「保存」", "「保存」"), ("設定（詳細）", "設定（詳細）"), ("よろしい？", "よろしい？"), ("10時〜", "10時〜"), ("A > B", "A > B"),
+    ])
+    func tidiesNames(raw: String, expected: String) {
+        #expect(ButtonName.tidy(raw) == expected)
+    }
+
+    @Test func picturesAloneHaveNoName() {
+        for raw in ["♥", "> >", "・・・", "", "×"] { #expect(ButtonName.tidy(raw) == nil, "\(raw)") }
+    }
+
+    /// 前の記録も、一覧ではきれいに見せる
+    @Test func tidiesOldRecords() {
+        let old = HistoryEvent(time: .now, kind: .click, appName: "A", summary: "「♥ 開く」をクリック", detail: "♥ 開く", elementName: "♥ 開く")
+        #expect(old.tidied.summary == "「開く」をクリック" && old.tidied.detail == "開く")
+        let copy = HistoryEvent(time: .now, kind: .copy, appName: "A", summary: "コピー：♥ 開く", detail: "♥ 開く")
+        #expect(copy.tidied == copy) // コピーした文は、そのまま
+    }
+}
+
 struct ButtonFinderTests {
     private let size = CGSize(width: 560, height: 360)
 
