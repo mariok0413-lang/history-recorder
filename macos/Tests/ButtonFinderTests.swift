@@ -81,6 +81,17 @@ struct ButtonFinderTests {
         #expect(found.isButton == expected, "\(found)")
     }
 
+    /// 文章のどこを押しても、文字と文字の間の背景を、何行にもまたがる枠と間違えない
+    @Test func gapsInTextAreNotFrames() throws {
+        let pixels = try #require(ButtonFinder.Pixels(screen(background: 0.12, button: 0.2), size: size))
+        for y in stride(from: 246.0, through: 312, by: 2) {
+            for x in stride(from: 296.0, through: 500, by: 2) {
+                let frame = ButtonFinder.shape(in: pixels, click: CGPoint(x: x, y: y))
+                #expect((frame?.height ?? 0) <= 20 && (frame?.width ?? 0) <= 20, "x=\(x) y=\(y) frame=\(String(describing: frame))")
+            }
+        }
+    }
+
     @Test func leavesTypedTextAlone() async {
         let image = screen(background: 0.12, button: 0.2)
         let found = await ButtonFinder.find(in: image, size: size, click: CGPoint(x: 250, y: 176), readsName: false)

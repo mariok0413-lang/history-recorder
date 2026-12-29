@@ -101,7 +101,10 @@ enum ButtonFinder {
         let common = counts.sorted { ($0.value.value, $0.key) > ($1.value.value, $1.key) }.prefix(3)
             .enumerated().filter { $0.offset == 0 || $0.element.value.value * 10 >= xs.count * ys.count }
             .map(\.element.value.sample)
-        var seen = [Bool](repeating: false, count: p.width * p.height)
+        // 0 はまだ見ていない所。1から順に、何回目に広げた時に見たかを書く
+        var seen = [Int](repeating: 0, count: p.width * p.height)
+        var turn = 0
+        var background: Set<Int> = [] // 背景だと分かって、途中でやめた回
         // 近い所から順に試す。「O」の穴のような小さすぎる所は枠にならず、次の場所へ進む。
         // 大きさでは選ばない（ボタンの後ろにあるカードなどを囲んでしまうため）
         var starts: [(x: Int, y: Int, distance: Int)] = []
@@ -115,8 +118,10 @@ enum ButtonFinder {
         }
         var small: CGRect?
         starts.sort { $0.distance < $1.distance }
-        for start in starts where !seen[start.y * p.width + start.x] {
-            guard let frame = spread(in: p, from: (x: start.x, y: start.y), click: click, seen: &seen) else { continue }
+        for start in starts where seen[start.y * p.width + start.x] == 0 {
+            turn += 1
+            guard let frame = spread(in: p, from: (x: start.x, y: start.y), click: click,
+                                     turn: turn, seen: &seen, background: &background) else { continue }
             if let letter = small {
                 // 小さい形をすっぽり囲むボタンがあれば、小さい形は文字だったとみなす
                 if frame.height <= 50, frame.contains(letter) { return frame }
@@ -129,24 +134,29 @@ enum ButtonFinder {
         return small
     }
 
-    private static func spread(in p: Pixels, from seed: (x: Int, y: Int), click: CGPoint, seen: inout [Bool]) -> CGRect? {
+    private static func spread(in p: Pixels, from seed: (x: Int, y: Int), click: CGPoint,
+                               turn: Int, seen: inout [Int], background: inout Set<Int>) -> CGRect? {
         let origin = seed.y * p.width + seed.x
 
         var stack = [origin]
-        seen[origin] = true
+        seen[origin] = turn
         var minX = seed.x, maxX = seed.x, minY = seed.y, maxY = seed.y, area = 0
         while let i = stack.popLast() {
             let x = i % p.width, y = i / p.width
             // 画像の端まで続くなら、ボタンではなく背景
-            if x == 0 || y == 0 || x == p.width - 1 || y == p.height - 1 { return nil }
+            if x == 0 || y == 0 || x == p.width - 1 || y == p.height - 1 { background.insert(turn); return nil }
             area += 1
             minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
-            if maxX - minX > 420 || maxY - minY > 130 { return nil }
-            for n in [i - 1, i + 1, i - p.width, i + p.width] where !seen[n] {
+            if maxX - minX > 420 || maxY - minY > 130 { background.insert(turn); return nil }
+            for n in [i - 1, i + 1, i - p.width, i + p.width] where seen[n] != turn {
                 let far = p.difference(n, origin)
                 // 半透明やグラデーションのボタンのため、なだらかな変化は少しだけ許す
                 if far <= 6 || (far <= 16 && p.difference(n, i) <= 1) {
-                    seen[n] = true
+                    // 途中でやめた背景とつながっているなら、ここも背景の続き。
+                    // 見ないと、やめた跡との間に残ったすき間を枠と間違える
+                    if background.contains(seen[n]) { background.insert(turn); return nil }
+                    guard seen[n] == 0 else { continue }
+                    seen[n] = turn
                     stack.append(n)
                 }
             }
