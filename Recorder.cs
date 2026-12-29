@@ -425,11 +425,15 @@ public sealed class Recorder : IDisposable
             return;
         }
         // 「どこから → どこへ」を出す（Mac版と共通の形）。
-        // 行き先：離した場所の部品がフォルダなどの項目ならその名前、
-        // それ以外はその場所の窓の名前（デスクトップは「デスクトップ」）。
+        // 行き先：離した場所の部品名は、フォルダと分かる時だけ使う
+        // （ファイルの上に離すと、そのファイル名が行き先になってしまうため。
+        // 運んだ物と同名の時と、拡張子のある名前の時は、窓の名前にする）。
         var toPlace = "";
         if (dropEl != null && DraggableTypes.Contains(dropEl.ControlType)
-            && !string.IsNullOrWhiteSpace(dropEl.Name))
+            && !string.IsNullOrWhiteSpace(dropEl.Name)
+            && string.Equals(dropOwner, "explorer", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(dropEl.Name, startEl.Name, StringComparison.OrdinalIgnoreCase)
+            && Path.GetExtension(dropEl.Name).Length == 0)
         {
             toPlace = dropEl.Name;
         }
@@ -438,15 +442,20 @@ public sealed class Recorder : IDisposable
             toPlace = PlaceNameAt(end);
         }
         var fromPlace = ctx?.FromPlace ?? "";
-        var fromLabel = !string.IsNullOrEmpty(fromPlace) ? fromPlace : startOwner;
-        var toLabel = !string.IsNullOrEmpty(toPlace) ? toPlace : dropOwner;
+        // 一覧に出す名前：エクスプローラーでは場所の名前（フォルダ名・
+        // デスクトップ）、ほかのアプリではアプリ名だけにする
+        // （窓の題名は長くなるので、詳細の中だけに出す）。
+        var fromLabel = startOwner == "explorer" && !string.IsNullOrEmpty(fromPlace) ? fromPlace : startOwner;
+        var toLabel = dropOwner == "explorer" && !string.IsNullOrEmpty(toPlace) ? toPlace : dropOwner;
         // 運んだ物の名前が長い時は36文字で切り、行き先が隠れないようにする
         var item = startEl.Name.Length > 36 ? startEl.Name[..36] + "…" : startEl.Name;
+        // 「ファイル：」は、エクスプローラー／デスクトップからつかんだ時だけ付ける
+        var prefix = startOwner == "explorer" ? "ファイル：" : "";
         var samePlace = string.Equals(startOwner, dropOwner, StringComparison.OrdinalIgnoreCase)
             && string.Equals(fromLabel, toLabel, StringComparison.OrdinalIgnoreCase);
         var summary = samePlace
-            ? $"ファイル：{item}（{toLabel} の中）"
-            : $"ファイル：{item}（{fromLabel} → {toLabel}）";
+            ? $"{prefix}{item}（{toLabel} の中）"
+            : $"{prefix}{item}（{fromLabel} → {toLabel}）";
         var fromPart = string.IsNullOrEmpty(fromPlace) ? startOwner : $"{startOwner}「{fromPlace}」";
         var toPart = string.IsNullOrEmpty(toPlace) ? dropOwner : $"{dropOwner}「{toPlace}」";
         var detail = $"{startEl.Name}\n\nどこから：{fromPart}\nどこへ：{toPart}";
