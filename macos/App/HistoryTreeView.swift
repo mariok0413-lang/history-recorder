@@ -286,7 +286,7 @@ private struct GuideLines: Shape {
 
 /// まとめた枝の中の1件。小さな画像と文を最初から並べ、画像は押すと大きくなる。
 private struct MemberView: View {
-    static let small = CGSize(width: 72, height: 46)
+    nonisolated static let small = CGSize(width: 72, height: 46)
 
     let event: HistoryEvent
     let window: String
@@ -399,7 +399,7 @@ private struct Blink: ViewModifier, @MainActor Animatable {
 
 /// クリックの画像。読み込む前から場所を取っておき、開く動きの途中で高さが変わらないようにする。
 private struct ClickImage: View {
-    static let large = CGSize(width: 560, height: 360)
+    nonisolated static let large = CGSize(width: 560, height: 360)
 
     let url: URL
     var isSmall = false

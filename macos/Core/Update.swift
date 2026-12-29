@@ -85,7 +85,7 @@ enum UpdateInstaller {
         let disk = try attach(dmg, at: volume)
         let fresh = work.appending(path: appName, directoryHint: .isDirectory)
         do {
-            defer { try? retry { try run("/usr/bin/hdiutil", "detach", "-quiet", "-force", disk) } }
+            defer { _ = try? retry { try run("/usr/bin/hdiutil", "detach", "-quiet", "-force", disk) } }
             try fm.copyItem(at: volume.appending(path: appName), to: fresh)
         }
         try check(fresh, version: update.version, sameAs: app)

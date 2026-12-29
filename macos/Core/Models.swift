@@ -217,7 +217,34 @@ enum Timestamp {
             else { return nil }
             zone = parsed
         }
+        // 時差が書いてあれば、足し算だけで決まる。件数が多い日でもすぐ読めるよう、時間のかかる formatter は使わない
+        guard rest.isEmpty else {
+            return seconds(base).map { Date(timeIntervalSince1970: $0 - Double(zone.secondsFromGMT())).addingTimeInterval(fraction) }
+        }
         return formatter("yyyy-MM-dd'T'HH:mm:ss", zone).date(from: base)?.addingTimeInterval(fraction)
+    }
+
+    /// 「yyyy-MM-ddTHH:mm:ss」を、時差を考えない 1970 年からの秒数にする。あり得ない日時なら nil
+    private static func seconds(_ text: String) -> Double? {
+        let c = Array(text.utf8)
+        guard c.count == 19, c[4] == 0x2D, c[7] == 0x2D, c[10] == 0x54, c[13] == 0x3A, c[16] == 0x3A else { return nil }
+        func number(_ range: Range<Int>) -> Int? {
+            var value = 0
+            for i in range {
+                guard (0x30...0x39).contains(c[i]) else { return nil }
+                value = value * 10 + Int(c[i] - 0x30)
+            }
+            return value
+        }
+        guard let y = number(0..<4), let m = number(5..<7), let d = number(8..<10),
+              let hour = number(11..<13), let minute = number(14..<16), let second = number(17..<19),
+              y > 0, (1...12).contains(m), hour < 24, minute < 60, second < 60 else { return nil }
+        let isLeap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0)
+        let days = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        guard d >= 1, d <= days[m - 1] else { return nil }
+        let past = y - 1
+        let day = past * 365 + past / 4 - past / 100 + past / 400 + days[..<(m - 1)].reduce(0, +) + d - 1 - 719_162
+        return Double(day * 86400 + hour * 3600 + minute * 60 + second)
     }
 
     static func dayName(_ date: Date) -> String { format(date, "yyyy-MM-dd") }

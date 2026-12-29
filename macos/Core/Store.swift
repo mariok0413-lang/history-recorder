@@ -51,9 +51,14 @@ struct Store: Sendable {
             try data.write(to: url)
             return
         }
-        let handle = try FileHandle(forWritingTo: url)
+        let handle = try FileHandle(forUpdating: url)
         defer { try? handle.close() }
-        try handle.seekToEnd()
+        // 電源が落ちるなどして最後の行が書きかけの時は、行を分けて、今回の記録まで読めなくならないようにする
+        let end = try handle.seekToEnd()
+        if end > 0 {
+            try handle.seek(toOffset: end - 1)
+            if try handle.read(upToCount: 1) != Data([0x0A]) { data.insert(0x0A, at: 0) }
+        }
         try handle.write(contentsOf: data)
     }
 

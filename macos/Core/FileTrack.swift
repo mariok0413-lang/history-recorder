@@ -32,6 +32,6 @@ struct FileTrack: Sendable {
         var disk = disk
         var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
         guard fsgetpath(&buffer, buffer.count, &disk, number) > 0 else { return nil }
-        return String(cString: buffer)
+        return String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
     }
 }

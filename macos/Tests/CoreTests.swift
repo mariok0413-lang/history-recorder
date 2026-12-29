@@ -10,6 +10,22 @@ private func temporaryStore() throws -> Store {
 }
 
 struct TimestampTests {
+    /// 速い読み方でも、Mac の標準の読み方と同じ日時になる
+    @Test func readsTimesLikeFormatter() {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.calendar = Calendar(identifier: .gregorian)
+        f.dateFormat = "yyyy-MM-dd'T'HH:mm:ssxxx"
+        for text in ["2026-12-30T04:08:09", "2024-02-29T23:59:59", "2000-02-29T00:00:00", "1970-01-01T00:00:00", "2100-03-01T12:00:00", "1999-12-31T23:59:59"] {
+            for zone in ["+09:00", "-03:30", "+00:00"] {
+                #expect(Timestamp.date(from: text + zone) == f.date(from: text + zone), "\(text)\(zone)")
+            }
+        }
+        for bad in ["2026-02-29T00:00:00Z", "2026-13-01T00:00:00Z", "2026-12-30T24:00:00Z", "2026-12-30 04:08:09Z", "2026-12-3aT04:08:09Z"] {
+            #expect(Timestamp.date(from: bad) == nil, "\(bad)")
+        }
+    }
+
     @Test(arguments: [
         "2026-12-27T21:09:00.5000000+09:00", "2026-12-27T21:09:00.5+09:00",
         "2026-12-27T21:09:00.5", "2026-12-27T12:09:00.5Z", "2026-12-27T07:09:00.5-05:00",

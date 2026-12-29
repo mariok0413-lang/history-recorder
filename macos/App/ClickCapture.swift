@@ -15,15 +15,17 @@ enum ClickCapture {
     }
 
     /// 押した瞬間に近い画面を残すため、部品を調べ終わるのを待たずに撮る。この時点では保存しない。
-    static func shoot(click: CGPoint) async -> Shot? {
+    static func shoot(click: CGPoint, hiding excluded: Set<String> = []) async -> Shot? {
         guard CGPreflightScreenCaptureAccess() else { return nil }
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard let display = content.displays.first(where: { $0.frame.contains(click) }) else { return nil }
-            // 自分自身とパスワード管理アプリのウィンドウは、近くにあっても写さない
+            // 自分自身とパスワード管理アプリ、「記録しないアプリ」のウィンドウは、近くにあっても写さない
             let hidden = content.applications.filter {
                 $0.processID == ProcessInfo.processInfo.processIdentifier
                     || Privacy.isPasswordManager(names: [$0.applicationName], bundleID: $0.bundleIdentifier)
+                    || !excluded.isEmpty && (excluded.contains($0.applicationName)
+                        || NSRunningApplication(processIdentifier: $0.processID)?.localizedName.map(excluded.contains) == true)
             }
             let filter = SCContentFilter(display: display, excludingApplications: hidden, exceptingWindows: [])
             let crop = cropRect(click: click, screen: display.frame)

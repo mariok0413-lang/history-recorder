@@ -48,6 +48,8 @@ final class Recorder {
         guard !isRecording else { return }
         isRecording = true
         Task.detached(priority: .utility) { await ButtonFinder.warmUp() }
+        // 止めている間にコピーし直していたら、前にコピーした内容を次の貼り付けに付けない
+        if lastChangeCount != NSPasteboard.general.changeCount { copied(nil) }
         lastChangeCount = NSPasteboard.general.changeCount
         lastFront = frontApp()
         // 画面を隠している間も、見回りの間隔が延びないようにする（Mac のスリープは妨げない）
@@ -86,6 +88,9 @@ final class Recorder {
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
         activation = nil
         activity = nil
+        cutting = nil
+        menuPress = nil
+        press = nil
     }
 
     /// 許可が後から出た時に、監視を付け直す。
@@ -164,9 +169,7 @@ final class Recorder {
         cutting = nil
         let menu = menuPress.flatMap { Date.now.timeIntervalSince($0.time) < 1.5 ? $0.command : nil }
         guard options.cuts || options.copies, let app, !skips(app), !Privacy.isConcealed(types: types) else {
-            // 直後の貼り付けに、ひとつ前のコピーの内容を付けてしまわないよう消しておく
-            lastCopiedSummary = ""
-            lastCopiedFiles = []
+            copied(nil)
             return
         }
         let time = Date.now
@@ -174,17 +177,21 @@ final class Recorder {
             async let content = Self.readClipboard(expecting: count)
             var isCut = cutByKey
             if !isCut, let menu { isCut = await menu.value == .cut }
-            guard let copied = await content, isCut ? options.cuts : options.copies else {
-                lastCopiedSummary = ""
-                lastCopiedFiles = []
-                return
-            }
-            lastCopiedSummary = copied.short
-            lastCopiedFiles = copied.files
+            let found = await content
+            let keeps = isCut ? options.cuts : options.copies
+            // 読んでいる間に次のコピーがあった時は、そちらの内容を上書きしない
+            if count == lastChangeCount { copied(keeps ? found : nil) }
+            guard keeps, let found else { return }
             let title = await Self.title(app)
             emit(HistoryEvent(time: time, kind: isCut ? .cut : .copy, appName: app.name, windowTitle: title,
-                              summary: copied.summary, detail: copied.detail))
+                              summary: found.summary, detail: found.detail))
         }
+    }
+
+    /// 次の貼り付けに付ける内容。分からない時は、ひとつ前のコピーの内容を付けてしまわないよう消しておく
+    private func copied(_ content: BoardContent?) {
+        lastCopiedSummary = content?.short ?? ""
+        lastCopiedFiles = content?.files ?? []
     }
 
     @concurrent private static func readClipboard(expecting count: Int) async -> BoardContent? {
@@ -277,7 +284,7 @@ final class Recorder {
         let time = Date.now, start = FileArrival.now
         let mayShoot = time.timeIntervalSince(lastShot) > 0.35
         if mayShoot { lastShot = time }
-        let imgDir = store.imgDir
+        let imgDir = store.imgDir, hidden = Set(options.excludedApps)
 
         // 文字を入力する場所では、打った文字を「名前」として残してしまわないよう読み取らない
         let isText = Self.cursorIs(.iBeam)
@@ -301,7 +308,7 @@ final class Recorder {
             defer { name.finish() }
             // クリックを記録しない設定の時は、メニューの上でなければ画面を写さない
             if !keepsClick, await !Self.isMenu(at: point) { return }
-            async let shooting = mayShoot ? ClickCapture.shoot(click: point) : nil
+            async let shooting = mayShoot ? ClickCapture.shoot(click: point, hiding: hidden) : nil
             // 後ろにあるウィンドウを押した時は、押された側のアプリの操作として扱う
             let app = await Self.owner(at: point) ?? front
             let shot = await shooting

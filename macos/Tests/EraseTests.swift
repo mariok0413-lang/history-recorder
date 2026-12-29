@@ -23,6 +23,16 @@ struct EraseTests {
         try Data("x".utf8).write(to: store.logDir.appending(path: "memo.txt"))
     }
 
+    /// 電源が落ちるなどして最後の行が途中で切れていても、次の記録は読める
+    @Test func appendsAfterBrokenLine() throws {
+        let time = try #require(Timestamp.date(from: "2026-12-05T10:00:00")), log = store.logURL(for: time)
+        try store.append(HistoryEvent(time: time, kind: .copy, appName: "前"))
+        try (Data(contentsOf: log) + Data(#"{"Time":"2026-12-05T10:0"#.utf8)).write(to: log)
+        for name in ["次", "その次"] { try store.append(HistoryEvent(time: time, kind: .copy, appName: name)) }
+        #expect(store.load(day: time).map(\.appName) == ["前", "次", "その次"])
+        #expect(try String(contentsOf: log, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false).count == 5)
+    }
+
     private func names(_ dir: URL) throws -> [String] { try fm.contentsOfDirectory(atPath: dir.path).sorted() }
     private func erase(_ filter: TreeFilter, in span: TimeSpan = TimeSpan()) throws -> Int {
         let expected = store.tally().count(filter, in: span)

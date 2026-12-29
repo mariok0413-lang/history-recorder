@@ -87,6 +87,21 @@ final class EdgePanelController {
             MainActor.assumeIsolated { self?.handle(type) }
             return event
         }) { monitors.append(m) }
+        monitors.append(NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.screensChanged() }
+        })
+    }
+
+    /// 出している間に、画面の大きさや数が変わった時は、今ある画面の端へ合わせ直す
+    private func screensChanged() {
+        cancelOpening()
+        guard isOpen, let panel else { return }
+        guard let now = NSScreen.screens.first(where: { $0 == screen }) ?? NSScreen.main ?? NSScreen.screens.first else { return }
+        screen = now
+        width = fittedWidth(on: now)
+        panel.setFrame(frame(on: now), display: true)
     }
 
     /// 端に当てる方法を切っていても、キーやメニューからは右端に出す

@@ -111,7 +111,16 @@ enum TreeBuilder {
             $0.element.time != $1.element.time ? $0.element.time > $1.element.time : $0.offset < $1.offset
         }
         var roots: [TreeNode] = []
-        for minute in chunks(sorted, by: { interval.heading($0.element.time).start }) {
+        // 見出しは分までで決まるので、同じ分の物は作り直さない
+        var starts: [Int: String] = [:]
+        func start(_ time: Date) -> String {
+            let minute = Int((time.timeIntervalSince1970 / 60).rounded(.down))
+            if let known = starts[minute] { return known }
+            let made = interval.heading(time).start
+            starts[minute] = made
+            return made
+        }
+        for minute in chunks(sorted, by: { start($0.element.time) }) {
             let heading = interval.heading(minute.items[0].element.time)
             // 行き来した順ではなく、アプリごとに1つにまとめる。並びは、最後に使った物が上
             let apps = groups(minute.items, by: \.element.appName)

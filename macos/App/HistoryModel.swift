@@ -57,6 +57,8 @@ final class HistoryModel {
     /// まとめて消している間に起きた操作。終わってから書く
     @ObservationIgnored private var held: [HistoryEvent] = []
     private(set) var isErasing = false
+    /// 書いた記録の数。読んでいる間に増えたかを見るのに使う
+    @ObservationIgnored private var written = 0
 
     static let spring = Animation.smooth(duration: 0.42, extraBounce: 0.04)
     private static let intervalKey = "groupMinutes"
@@ -162,6 +164,7 @@ final class HistoryModel {
         if isErasing { return held.append(event) }
         do {
             try store.append(event)
+            written += 1
             if errorMessage != nil { withAnimation(Self.spring) { errorMessage = nil } }
         } catch {
             report(error)
@@ -220,10 +223,14 @@ final class HistoryModel {
         loading?.cancel()
         let store = store
         loading = Task {
-            let loaded = await Self.read(store, target)
-            guard !Task.isCancelled else { return }
-            // 読んでいる間に増えた分も拾う
-            events = showsToday ? store.load(day: target) : loaded
+            var loaded: [HistoryEvent], before: Int
+            // 読んでいる間に増えた分も拾えるよう、増えなくなるまで読み直す（画面は止めない）
+            repeat {
+                before = written
+                loaded = await Self.read(store, target)
+                guard !Task.isCancelled else { return }
+            } while before != written
+            events = loaded
             expanded = []
             withAnimation(Self.spring) { isLoaded = true }
             rebuild(followNewest: false)
