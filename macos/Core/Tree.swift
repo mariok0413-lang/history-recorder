@@ -40,7 +40,8 @@ enum TreeBuilder {
                 TreeNode(
                     id: "a\(group.items.last!.offset)",
                     content: .app(name: group.key[0], title: group.key[1]),
-                    children: group.items.map { item in
+                    // アプリの切り替えは枝ができること自体で分かるので、行は出さない（Windows版と同じ。記録には残る）
+                    children: group.items.filter { $0.element.kind != .appSwitch }.map { item in
                         TreeNode(
                             id: "e\(item.offset)",
                             content: .event(item.element),

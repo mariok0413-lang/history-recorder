@@ -88,6 +88,17 @@ struct TreeTests {
         #expect(new[0].children.last?.id == old[0].children[0].id)
     }
 
+    /// 切り替えただけのアプリも枝は残り、あとで操作が増えても同じ枝のまま
+    @Test func appSwitchIsTheBranchItself() {
+        let start = HistoryEvent(time: Timestamp.date(from: "2026-12-27T10:00:01")!, kind: .appSwitch, appName: "A")
+        let old = TreeBuilder.build([start])
+        #expect(old[0].children.map(\.children.count) == [0])
+        #expect(TreeBuilder.rows(old, expanded: ["m2026/12/27 10:00", "a0"]).map(\.isExpandable) == [true, false])
+        let new = TreeBuilder.build([start, event("10:00:02", "A")])
+        #expect(new[0].children.map(\.children.count) == [1])
+        #expect(new[0].children[0].id == old[0].children[0].id)
+    }
+
     @Test func rowsCarryGuideLines() {
         let roots = TreeBuilder.build([event("10:00:01", "A", detail: "x"), event("10:00:02", "B")])
         let all = TreeBuilder.rows(roots, expanded: ["m2026/12/27 10:00", "a0", "a1", "e0"])
