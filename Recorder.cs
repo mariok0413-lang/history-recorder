@@ -48,8 +48,12 @@ public sealed class Recorder : IDisposable
         return PasswordManagers.Any(m => p.Contains(m));
     }
 
+    // 自分自身は、名前ではなくプロセスIDで見分ける
+    // （HistoryRecorder (1).exe のようにファイル名が変わったコピーでも記録しない）
     private static bool IsExcluded(ForegroundInfo fg) =>
-        fg.ProcessName == OwnProcess || IsPasswordManager(fg.ProcessName);
+        fg.ProcessId == Environment.ProcessId ||
+        fg.ProcessName == OwnProcess ||
+        IsPasswordManager(fg.ProcessName);
 
     public void Start()
     {

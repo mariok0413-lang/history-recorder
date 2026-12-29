@@ -1,23 +1,33 @@
 using System.Diagnostics;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
-using Avalonia.Styling;
 using Avalonia.Threading;
 
 namespace HistoryRecorder;
 
+/// <summary>
+/// 画面右端のパネル。タイトルバーはなく、トレイアイコンで開閉する。
+/// 外を押すか Esc で閉じる（固定中は外を押しても閉じない）。
+/// パネルを閉じても記録は続く。
+/// </summary>
 public partial class MainWindow : Window
 {
     private Recorder? _recorder;
     private DateTime _shownDay = DateTime.Today;
     private DispatcherTimer? _refreshTimer;
     private bool _refreshQueued;
+    private bool _pinned;
+    private bool _allowClose;
+
+    public event Action? RecordingStateChanged;
+    public bool IsRecording => _recorder?.IsRecording ?? false;
 
     private TreeView HistoryTreeEl => this.FindControl<TreeView>("HistoryTree")!;
     private TextBlock DateLabelEl => this.FindControl<TextBlock>("DateLabel")!;
     private Button RecordToggleEl => this.FindControl<Button>("RecordToggleButton")!;
+    private Button PinButtonEl => this.FindControl<Button>("PinButton")!;
 
     public MainWindow()
     {
@@ -30,34 +40,106 @@ public partial class MainWindow : Window
             try { Process.Start(new ProcessStartInfo("explorer.exe", Store.RootDir) { UseShellExecute = true }); } catch { }
         };
         RecordToggleEl.Click += (_, _) => ToggleRecording();
-
-        Opened += (_, _) =>
+        PinButtonEl.Click += (_, _) =>
         {
-            FadeIn();
-            if (Clipboard != null)
-            {
-                _recorder = new Recorder(Clipboard);
-                _recorder.OnEvent += OnRecorded;
-                _recorder.Start();
-            }
-            Reload();
+            _pinned = !_pinned;
+            PinButtonEl.Content = _pinned ? "固定中" : "固定する";
         };
-        Closed += (_, _) => _recorder?.Dispose();
+
+        // 外を押したら閉じる（固定中は閉じない）
+        Deactivated += (_, _) => { if (!_pinned) Hide(); };
+        // Esc では固定中でも閉じる
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) Hide(); };
+        // トレイの「終了」以外ではウィンドウを閉じきらない
+        Closing += (_, e) =>
+        {
+            if (!_allowClose)
+            {
+                e.Cancel = true;
+                Hide();
+            }
+        };
+    }
+
+    /// <summary>起動時に1回。パネルを出さずに記録だけ始める。</summary>
+    public void StartRecording()
+    {
+        if (_recorder != null) return;
+        if (Clipboard == null) return; // 取れない環境では、最初に開いた時に始める
+        _recorder = new Recorder(Clipboard);
+        _recorder.OnEvent += OnRecorded;
+        _recorder.Start();
+        Reload();
+        RecordingStateChanged?.Invoke();
+    }
+
+    public void ToggleRecording()
+    {
+        if (_recorder == null)
+        {
+            StartRecording();
+            return;
+        }
+        if (_recorder.IsRecording)
+        {
+            _recorder.Stop();
+            RecordToggleEl.Content = "▶ 記録を始める";
+        }
+        else
+        {
+            _recorder.Start();
+            RecordToggleEl.Content = "⏸ 記録を止める";
+        }
+        RecordingStateChanged?.Invoke();
+    }
+
+    public void TogglePanel()
+    {
+        if (IsVisible) Hide();
+        else ShowPanel();
+    }
+
+    public void ShowPanel()
+    {
+        if (_recorder == null) StartRecording();
+        _shownDay = DateTime.Today;
+        Reload();
+        PositionPanel();
+        Show();
+        Activate();
+        FadeIn();
+    }
+
+    private void PositionPanel()
+    {
+        var screen = Screens.Primary;
+        if (screen == null) return;
+        var wa = screen.WorkingArea;
+        var scaling = screen.Scaling;
+        Height = Math.Max(420, wa.Height / scaling - 16);
+        var widthPx = (int)Math.Round(Width * scaling);
+        var heightPx = (int)Math.Round(Height * scaling);
+        Position = new PixelPoint(
+            wa.X + wa.Width - widthPx - 8,
+            wa.Y + Math.Max(0, (wa.Height - heightPx) / 2));
+    }
+
+    /// <summary>トレイの「終了」から呼ぶ。本当に閉じる。</summary>
+    public void Shutdown()
+    {
+        _allowClose = true;
+        _recorder?.Dispose();
+        Close();
     }
 
     private void FadeIn()
     {
-        // Timer-driven fade. The previous version used an Avalonia
-        // Animation starting from Opacity = 0; on the test PC the
-        // animation clock never advanced, so the window stayed
-        // transparent forever (frame only, no content). A
-        // DispatcherTimer runs on the UI thread independently of the
-        // animation clock, and the guard timer guarantees the window
-        // always ends up fully visible.
+        // Timer-driven fade (see v0.1.0 note: the animation clock could
+        // stall on the test PC; a DispatcherTimer always completes).
         Opacity = 0;
         var ease = new Avalonia.Animation.Easings.CubicEaseOut();
         var sw = Stopwatch.StartNew();
-        const double durationMs = 380;
+        const double durationMs = 220;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         timer.Tick += (_, _) =>
         {
@@ -76,24 +158,10 @@ public partial class MainWindow : Window
         guard.Start();
     }
 
-    private void ToggleRecording()
-    {
-        if (_recorder == null) return;
-        if (_recorder.IsRecording)
-        {
-            _recorder.Stop();
-            RecordToggleEl.Content = "▶ 記録を始める";
-        }
-        else
-        {
-            _recorder.Start();
-            RecordToggleEl.Content = "⏸ 記録を止める";
-        }
-    }
-
     private void OnRecorded(HistoryEvent ev)
     {
         Store.Append(ev);
+        if (!IsVisible) return;
         if (_shownDay.Date != DateTime.Today) return;
         if (_refreshQueued) return;
         _refreshQueued = true;

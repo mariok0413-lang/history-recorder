@@ -1,0 +1,102 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="HistoryRecorderSetup.MainWindow"
+        Title="History Recorder Setup"
+        Width="640" Height="480"
+        CanResize="False"
+        SystemDecorations="None"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Yu Gothic UI, Meiryo UI, Segoe UI, sans-serif">
+  <Border CornerRadius="12" Background="#FFFFFF" ClipToBounds="True"
+          BorderBrush="#C7C7CC" BorderThickness="1">
+    <Grid RowDefinitions="38,*,30">
+      <!-- title bar -->
+      <Grid Name="TitleBar" Grid.Row="0">
+        <Border BorderBrush="#E5E5EA" BorderThickness="0,0,0,1" />
+        <TextBlock Name="TitleText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   FontSize="13" FontWeight="SemiBold" Foreground="#1D1D1F" />
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                    HorizontalAlignment="Right" Margin="0,0,6,0">
+          <Button Name="MinButton" Classes="winbtn-plain" Content="─" />
+          <Button Name="CloseButton" Classes="winbtn-plain" Content="✕" />
+        </StackPanel>
+      </Grid>
+
+      <!-- pages -->
+      <Panel Grid.Row="1">
+
+        <!-- ===== Page 1: welcome ===== -->
+        <Grid Name="Page1" Margin="48,24,48,12" RowDefinitions="Auto,*,Auto">
+          <StackPanel Grid.Row="0">
+            <StackPanel Orientation="Horizontal" Spacing="16">
+              <Image Name="AppIcon" Width="64" Height="64" />
+              <StackPanel VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="History Recorder" FontSize="24" FontWeight="Bold" Foreground="#1D1D1F" />
+                <TextBlock Name="VersionText" FontSize="12" Foreground="#6E6E73" />
+              </StackPanel>
+            </StackPanel>
+            <TextBlock Name="HeadingText" FontSize="16" FontWeight="SemiBold" Foreground="#1D1D1F" Margin="0,24,0,0" />
+            <TextBlock Name="DescText" FontSize="13" Foreground="#3A3A3C" TextWrapping="Wrap"
+                       LineHeight="21" Margin="0,6,0,0" />
+            <TextBlock Name="LocLabel" FontSize="12" Foreground="#6E6E73" Margin="0,22,0,6" />
+            <Border Background="#F5F5F7" BorderBrush="#D2D2D7" BorderThickness="1"
+                    CornerRadius="6" Padding="10,7">
+              <TextBlock Name="PathText" FontSize="12" Foreground="#1D1D1F" TextWrapping="Wrap" />
+            </Border>
+            <CheckBox Name="AutoStartCheck" Margin="0,16,0,0" />
+            <CheckBox Name="StartMenuCheck" Margin="0,8,0,0" />
+          </StackPanel>
+          <Button Name="InstallButton" Grid.Row="2" Classes="mac-primary"
+                  HorizontalAlignment="Right" />
+        </Grid>
+
+        <!-- ===== Page 2: progress ===== -->
+        <Grid Name="Page2" IsVisible="False" Margin="48,24,48,12" RowDefinitions="Auto,Auto,Auto,*">
+          <TextBlock Name="InstallingText" Grid.Row="0" FontSize="16" FontWeight="SemiBold" Foreground="#1D1D1F" />
+          <ProgressBar Name="InstallProgress" Grid.Row="1" Minimum="0" Maximum="100" Value="0"
+                       Height="6" CornerRadius="3" Margin="0,18,0,0"
+                       Background="#E5E5EA" Foreground="#0A84FF" />
+          <TextBlock Name="PercentText" Grid.Row="2" FontSize="12" Foreground="#6E6E73" Margin="0,8,0,0" />
+          <Border Grid.Row="3" Background="#F5F5F7" BorderBrush="#D2D2D7" BorderThickness="1"
+                  CornerRadius="8" Padding="14,10" Margin="0,16,0,0">
+            <ScrollViewer Name="LogScroll" VerticalScrollBarVisibility="Auto">
+              <StackPanel Name="LogPanel" Spacing="4" />
+            </ScrollViewer>
+          </Border>
+        </Grid>
+
+        <!-- ===== Page 3: complete ===== -->
+        <StackPanel Name="Page3" IsVisible="False" VerticalAlignment="Center" Spacing="8" Margin="48,0">
+          <Border Name="CheckCircle" Width="72" Height="72" CornerRadius="36" Background="#34C759" HorizontalAlignment="Center">
+            <TextBlock Text="✓" FontSize="36" Foreground="White"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Name="CompleteText" FontSize="19" FontWeight="Bold" Foreground="#1D1D1F"
+                     HorizontalAlignment="Center" Margin="0,10,0,0" />
+          <TextBlock Name="CompleteHintText" FontSize="13" Foreground="#6E6E73"
+                     HorizontalAlignment="Center" />
+          <CheckBox Name="LaunchCheck" HorizontalAlignment="Center" Margin="0,12,0,0" />
+          <Button Name="DoneButton" Classes="mac-primary" HorizontalAlignment="Center" Margin="0,14,0,0" />
+        </StackPanel>
+
+        <!-- ===== Uninstall confirmation ===== -->
+        <StackPanel Name="PageUninstall" IsVisible="False" VerticalAlignment="Center" Spacing="10" Margin="48,0">
+          <TextBlock Name="UninstallHeadingText" FontSize="19" FontWeight="Bold" Foreground="#1D1D1F"
+                     HorizontalAlignment="Center" />
+          <TextBlock Name="UninstallBodyText" FontSize="13" Foreground="#3A3A3C"
+                     HorizontalAlignment="Center" />
+          <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" Margin="0,18,0,0">
+            <Button Name="CancelButton" Classes="mac-secondary" />
+            <Button Name="UninstallButton" Classes="mac-destructive" />
+          </StackPanel>
+        </StackPanel>
+      </Panel>
+
+      <!-- status line -->
+      <TextBlock Name="StatusText" Grid.Row="2" FontSize="11" Foreground="#86868B"
+                 Margin="16,0,0,0" VerticalAlignment="Center" />
+    </Grid>
+  </Border>
+</Window>

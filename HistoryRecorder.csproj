@@ -6,11 +6,17 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>HistoryRecorder</AssemblyName>
     <RootNamespace>HistoryRecorder</RootNamespace>
-    <Version>0.1.0</Version>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Version>0.2.0</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\app.ico" />
+    <AvaloniaResource Include="Assets\tray-record.ico" />
+    <AvaloniaResource Include="Assets\tray-stop.ico" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.2.5" />
     <PackageReference Include="Avalonia.Desktop" Version="11.2.5" />

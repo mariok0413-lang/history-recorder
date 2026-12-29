@@ -3,40 +3,49 @@
         xmlns:local="using:HistoryRecorder"
         x:Class="HistoryRecorder.MainWindow"
         Title="History Recorder"
-        Width="860" Height="640" MinWidth="560" MinHeight="420"
-        WindowStartupLocation="CenterScreen">
-  <DockPanel>
-    <Border DockPanel.Dock="Top" Background="#F5F5F7" BorderBrush="#E5E5EA" BorderThickness="0,0,0,1">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="14,10">
-        <TextBlock Text="History Recorder" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-          <Button x:Name="PrevDayButton" Content="◀ 前の日" />
-          <TextBlock x:Name="DateLabel" VerticalAlignment="Center" FontWeight="SemiBold" Margin="4,0" />
-          <Button x:Name="NextDayButton" Content="次の日 ▶" />
-        </StackPanel>
-        <Button x:Name="OpenFolderButton" Grid.Column="3" Content="保存先を開く" Margin="10,0,0,0" VerticalAlignment="Center" />
-        <Button x:Name="RecordToggleButton" Grid.Column="4" Content="⏸ 記録を止める" Margin="8,0,0,0" VerticalAlignment="Center" />
-      </Grid>
-    </Border>
-    <TreeView x:Name="HistoryTree" Margin="6">
-      <TreeView.DataTemplates>
-        <TreeDataTemplate DataType="local:MinuteNode" ItemsSource="{Binding Children}">
-          <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" Margin="2,3" />
-        </TreeDataTemplate>
-        <TreeDataTemplate DataType="local:AppNode" ItemsSource="{Binding Children}">
-          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="2,2" />
-        </TreeDataTemplate>
-        <TreeDataTemplate DataType="local:EventNode" ItemsSource="{Binding Children}">
-          <TextBlock Text="{Binding Title}" Margin="2,1" />
-        </TreeDataTemplate>
-        <DataTemplate DataType="local:EventDetailNode">
-          <StackPanel Margin="2,2,8,6" MaxWidth="640">
-            <Image Source="{Binding Image}" MaxWidth="560" Stretch="Uniform"
-                   IsVisible="{Binding HasImage}" HorizontalAlignment="Left" Margin="0,0,0,6" />
-            <TextBlock Text="{Binding DetailText}" TextWrapping="Wrap" Foreground="#444444" />
+        Width="600" Height="700"
+        CanResize="False"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True">
+  <Border CornerRadius="12" Background="#FBFBFD" BorderBrush="#D8D8D2" BorderThickness="1"
+          BoxShadow="0 6 24 0 #33000000" Margin="4">
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Background="#F5F5F7" BorderBrush="#E5E5EA" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" Margin="14,10">
+          <TextBlock Text="History Recorder" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button x:Name="PrevDayButton" Content="◀ 前の日" />
+            <TextBlock x:Name="DateLabel" VerticalAlignment="Center" FontWeight="SemiBold" Margin="4,0" />
+            <Button x:Name="NextDayButton" Content="次の日 ▶" />
           </StackPanel>
-        </DataTemplate>
-      </TreeView.DataTemplates>
-    </TreeView>
-  </DockPanel>
+          <Button x:Name="OpenFolderButton" Grid.Column="3" Content="保存先を開く" Margin="10,0,0,0" VerticalAlignment="Center" />
+          <Button x:Name="RecordToggleButton" Grid.Column="4" Content="⏸ 記録を止める" Margin="8,0,0,0" VerticalAlignment="Center" />
+          <Button x:Name="PinButton" Grid.Column="5" Content="固定する" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+      <TreeView x:Name="HistoryTree" Margin="6">
+        <TreeView.DataTemplates>
+          <TreeDataTemplate DataType="local:MinuteNode" ItemsSource="{Binding Children}">
+            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" Margin="2,3" />
+          </TreeDataTemplate>
+          <TreeDataTemplate DataType="local:AppNode" ItemsSource="{Binding Children}">
+            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="2,2" />
+          </TreeDataTemplate>
+          <TreeDataTemplate DataType="local:EventNode" ItemsSource="{Binding Children}">
+            <TextBlock Text="{Binding Title}" Margin="2,1" />
+          </TreeDataTemplate>
+          <DataTemplate DataType="local:EventDetailNode">
+            <StackPanel Margin="2,2,8,6" MaxWidth="560">
+              <Image Source="{Binding Image}" MaxWidth="480" Stretch="Uniform"
+                     IsVisible="{Binding HasImage}" HorizontalAlignment="Left" Margin="0,0,0,6" />
+              <TextBlock Text="{Binding DetailText}" TextWrapping="Wrap" Foreground="#444444" />
+            </StackPanel>
+          </DataTemplate>
+        </TreeView.DataTemplates>
+      </TreeView>
+    </DockPanel>
+  </Border>
 </Window>
