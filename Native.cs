@@ -111,6 +111,31 @@ public static class Native
         catch { return ""; }
     }
 
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder lpString, int nMaxCount);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+    private const uint GA_ROOT = 2;
+
+    /// <summary>その場所にある一番外側の窓の題名と種類。
+    /// 「そのアプリの一番前の窓」ではなく「その場所の窓」から取る
+    /// （エクスプローラーを2つ並べて運ぶ時に、場所を取り違えないため）。</summary>
+    public static (string Title, string ClassName) WindowInfoAtPoint(System.Drawing.Point pt)
+    {
+        try
+        {
+            var h = WindowFromPoint(pt);
+            if (h == IntPtr.Zero) return ("", "");
+            var root = GetAncestor(h, GA_ROOT);
+            if (root == IntPtr.Zero) root = h;
+            var title = new System.Text.StringBuilder(512);
+            GetWindowText(root, title, title.Capacity);
+            var cls = new System.Text.StringBuilder(256);
+            GetClassName(root, cls, cls.Capacity);
+            return (title.ToString(), cls.ToString());
+        }
+        catch { return ("", ""); }
+    }
+
     // ---------- クリップボード ----------
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
 

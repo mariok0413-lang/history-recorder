@@ -40,7 +40,19 @@ public sealed class Recorder : IDisposable
         public PressContext(Point pt) => Pt = pt;
         public Point Pt { get; }
         public ElementInfo? Element;
+        /// <summary>押した場所の名前（窓の題名。デスクトップなら「デスクトップ」）。
+        /// 離した後だと窓が動いたり閉じたりしているため、押した時に取る。</summary>
+        public string FromPlace = "";
         public volatile bool Ready;
+    }
+
+    /// <summary>その場所の名前：デスクトップは「デスクトップ」、
+    /// それ以外はその場所にある窓の題名（エクスプローラーならフォルダ名）。</summary>
+    private static string PlaceNameAt(Point pt)
+    {
+        var (title, cls) = Native.WindowInfoAtPoint(pt);
+        if (cls is "Progman" or "WorkerW") return "デスクトップ";
+        return title;
     }
 
     private PressContext? _pressCtx;
@@ -287,7 +299,11 @@ public sealed class Recorder : IDisposable
                 _dragCtx = ctx;
                 Task.Run(() =>
                 {
-                    try { ctx.Element = Native.ElementAtPoint(pt); }
+                    try
+                    {
+                        ctx.Element = Native.ElementAtPoint(pt);
+                        ctx.FromPlace = PlaceNameAt(pt);
+                    }
                     catch { }
                     ctx.Ready = true;
                 });
@@ -408,10 +424,32 @@ public sealed class Recorder : IDisposable
         {
             return;
         }
-        // 別のアプリへ運んだ時は、元のアプリを付ける（同じアプリ内なら付けない）
-        var summary = string.Equals(startOwner, dropOwner, StringComparison.OrdinalIgnoreCase)
-            ? startEl.Name
-            : $"{startEl.Name}（{startOwner} から）";
+        // 「どこから → どこへ」を出す（Mac版と共通の形）。
+        // 行き先：離した場所の部品がフォルダなどの項目ならその名前、
+        // それ以外はその場所の窓の名前（デスクトップは「デスクトップ」）。
+        var toPlace = "";
+        if (dropEl != null && DraggableTypes.Contains(dropEl.ControlType)
+            && !string.IsNullOrWhiteSpace(dropEl.Name))
+        {
+            toPlace = dropEl.Name;
+        }
+        else
+        {
+            toPlace = PlaceNameAt(end);
+        }
+        var fromPlace = ctx?.FromPlace ?? "";
+        var fromLabel = !string.IsNullOrEmpty(fromPlace) ? fromPlace : startOwner;
+        var toLabel = !string.IsNullOrEmpty(toPlace) ? toPlace : dropOwner;
+        // 運んだ物の名前が長い時は36文字で切り、行き先が隠れないようにする
+        var item = startEl.Name.Length > 36 ? startEl.Name[..36] + "…" : startEl.Name;
+        var samePlace = string.Equals(startOwner, dropOwner, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(fromLabel, toLabel, StringComparison.OrdinalIgnoreCase);
+        var summary = samePlace
+            ? $"ファイル：{item}（{toLabel} の中）"
+            : $"ファイル：{item}（{fromLabel} → {toLabel}）";
+        var fromPart = string.IsNullOrEmpty(fromPlace) ? startOwner : $"{startOwner}「{fromPlace}」";
+        var toPart = string.IsNullOrEmpty(toPlace) ? dropOwner : $"{dropOwner}「{toPlace}」";
+        var detail = $"{startEl.Name}\n\nどこから：{fromPart}\nどこへ：{toPart}";
         var ev = new HistoryEvent
         {
             Time = DateTime.Now,
@@ -419,7 +457,7 @@ public sealed class Recorder : IDisposable
             AppName = dropOwner,
             WindowTitle = dropOwner == fgAtUp.ProcessName ? fgAtUp.WindowTitle : "",
             Summary = summary,
-            Detail = startEl.Name,
+            Detail = detail,
             ElementName = startEl.Name
         };
         Dispatcher.UIThread.Post(() => Emit(ev));
