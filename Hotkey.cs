@@ -51,21 +51,42 @@ public static class Hotkey
         _thread.Start();
     }
 
+    private static int VkFromLetter()
+    {
+        var c = AppSettings.HotkeyLetter.Length > 0 ? AppSettings.HotkeyLetter[0] : 'H';
+        return c is >= 'A' and <= 'Z' ? c : Native.VK_H;
+    }
+
     private static void Run()
     {
         // このスレッドにメッセージの受け取り口を作る
         PeekMessage(out _, IntPtr.Zero, 0, 0, 0);
+        var vk = VkFromLetter();
         Conflict = !RegisterHotKey(IntPtr.Zero, HotkeyId,
-            MOD_ALT | MOD_CONTROL | MOD_NOREPEAT, Native.VK_H);
+            MOD_ALT | MOD_CONTROL | MOD_NOREPEAT, vk);
         try
         {
-            while (GetMessage(out var msg, IntPtr.Zero, 0, 0))
+            // 設定でキーの文字が変わったら、登録し直す
+            // （メッセージを待ちながら、時々確かめる形）
+            while (true)
             {
-                if (msg.Message == WM_HOTKEY && (int)msg.WParam == HotkeyId)
+                while (PeekMessage(out var msg, IntPtr.Zero, 0, 0, 1))
                 {
-                    // 使う設定の時だけ開く（登録は常にしておき、判定はこちらでする）
-                    if (AppSettings.UseHotkey) _onPressed?.Invoke();
+                    if (msg.Message == WM_HOTKEY && (int)msg.WParam == HotkeyId)
+                    {
+                        // 使う設定の時だけ開く（登録は常にしておき、判定はこちらでする）
+                        if (AppSettings.UseHotkey) _onPressed?.Invoke();
+                    }
                 }
+                var want = VkFromLetter();
+                if (want != vk)
+                {
+                    UnregisterHotKey(IntPtr.Zero, HotkeyId);
+                    vk = want;
+                    Conflict = !RegisterHotKey(IntPtr.Zero, HotkeyId,
+                        MOD_ALT | MOD_CONTROL | MOD_NOREPEAT, vk);
+                }
+                Thread.Sleep(50);
             }
         }
         finally

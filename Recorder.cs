@@ -47,11 +47,15 @@ public sealed class Recorder : IDisposable
     }
 
     /// <summary>その場所の名前：デスクトップは「デスクトップ」、
-    /// それ以外はその場所にある窓の題名（エクスプローラーならフォルダ名）。</summary>
+    /// それ以外はその場所にある窓の題名（エクスプローラーならフォルダ名）。
+    /// 題名に打った文字が出るアプリ（メモ帳など）の場所では、題名を
+    /// 残さず空にする（GetForeground と同じ決め）。</summary>
     private static string PlaceNameAt(Point pt)
     {
         var (title, cls) = Native.WindowInfoAtPoint(pt);
         if (cls is "Progman" or "WorkerW") return "デスクトップ";
+        var owner = Native.WindowOwnerProcessName(pt);
+        if (Native.IsTitleHiddenProcess(owner)) return "";
         return title;
     }
 
@@ -340,8 +344,15 @@ public sealed class Recorder : IDisposable
                         var type = element?.ControlType ?? "";
                         // 通常は、ボタン・項目・リンクなどだけを記録する
                         if (!AppSettings.RecordAllClicks && !ClickableTypes.Contains(type)) return;
-                        // 文字を入力する所は、名前を読まない
-                        var name = type is "Edit" or "Document" ? "" : element?.Name ?? "";
+                        // 文字を入力する所は、名前を読まない。
+                        // 題名に打った文字が出るアプリ（メモ帳など）でも、
+                        // 部品の名前（タブの題名など）を残さない
+                        var name = type is "Edit" or "Document" || Native.IsTitleHiddenProcess(owner)
+                            ? "" : element?.Name ?? "";
+                        // 右クリックのメニューから「貼り付け」「切り取り」を
+                        // 選んだ時は、クリックに加えてその操作も残す（Mac版と共通）
+                        var menuPaste = type == "MenuItem" && MenuNameMatches(name, "貼り付け", "ペースト", "Paste");
+                        var menuCut = type == "MenuItem" && MenuNameMatches(name, "切り取り", "カット", "Cut");
                         string? image = null;
                         if (doShot && !string.IsNullOrEmpty(owner)) image = Native.CaptureWithTarget(pt, element);
                         var ev = new HistoryEvent
@@ -358,6 +369,29 @@ public sealed class Recorder : IDisposable
                             ImageFile = image
                         };
                         Dispatcher.UIThread.Post(() => Emit(ev));
+                        // メニューの「切り取り」は、キーの切り取りと同じ印を付ける
+                        // （直後のクリップボードの変化が、コピーでなく切り取りになる）
+                        if (menuCut)
+                        {
+                            _cutPendingApp = fg.ProcessName;
+                            _cutBaseSeq = Native.GetClipboardSequenceNumber();
+                            _cutPendingUntil = DateTime.Now.AddSeconds(2);
+                        }
+                        if (menuPaste && AppSettings.RecordPaste)
+                        {
+                            var pasteEv = new HistoryEvent
+                            {
+                                Time = now,
+                                Kind = EventKind.Paste,
+                                AppName = fg.ProcessName,
+                                WindowTitle = fg.WindowTitle,
+                                Summary = string.IsNullOrEmpty(_lastCopiedSummary)
+                                    ? "貼り付け"
+                                    : $"貼り付け：{_lastCopiedSummary}",
+                                Detail = _lastCopiedSummary
+                            };
+                            Dispatcher.UIThread.Post(() => Emit(pasteEv));
+                        }
                     });
                 }
             }
@@ -429,11 +463,20 @@ public sealed class Recorder : IDisposable
         // （ファイルの上に離すと、そのファイル名が行き先になってしまうため。
         // 運んだ物と同名の時と、拡張子のある名前の時は、窓の名前にする）。
         var toPlace = "";
+        // フォルダかどうかは、まず項目の種類（ItemType）で見る。
+        // 「ファイル フォルダー」のようなフォルダの表記ならフォルダ。
+        // 種類が取れたのにフォルダでなければファイルなので、窓の名前にする。
+        // 種類自体が取れない時だけ、拡張子の有無で見分ける（従来のやり方）。
+        var looksFolder = false;
+        if (dropEl != null && !string.IsNullOrEmpty(dropEl.ItemType))
+            looksFolder = dropEl.ItemType.Contains("フォルダ");
+        else if (dropEl != null)
+            looksFolder = Path.GetExtension(dropEl.Name).Length == 0;
         if (dropEl != null && DraggableTypes.Contains(dropEl.ControlType)
             && !string.IsNullOrWhiteSpace(dropEl.Name)
             && string.Equals(dropOwner, "explorer", StringComparison.OrdinalIgnoreCase)
             && !string.Equals(dropEl.Name, startEl.Name, StringComparison.OrdinalIgnoreCase)
-            && Path.GetExtension(dropEl.Name).Length == 0)
+            && looksFolder)
         {
             toPlace = dropEl.Name;
         }
@@ -470,6 +513,30 @@ public sealed class Recorder : IDisposable
             ElementName = startEl.Name
         };
         Dispatcher.UIThread.Post(() => Emit(ev));
+    }
+
+    /// <summary>メニューの項目名が、目的の操作かどうかを見る。
+    /// 名前の後ろに「(P)」や「Ctrl+V」が付く形は拾うが、
+    /// 「貼り付け先」のような別の言葉は拾わない。</summary>
+    private static bool MenuNameMatches(string name, params string[] keywords)
+    {
+        var n = name.Trim();
+        foreach (var k in keywords)
+        {
+            if (n.Equals(k, StringComparison.OrdinalIgnoreCase)) return true;
+            if (n.Length > k.Length && n.StartsWith(k, StringComparison.OrdinalIgnoreCase))
+            {
+                var c = n[k.Length];
+                if (c is '(' or '（' or '…') return true;
+                if (char.IsWhiteSpace(c))
+                {
+                    var rest = n[(k.Length)..].TrimStart();
+                    if (rest.StartsWith("Ctrl", StringComparison.OrdinalIgnoreCase)
+                        || rest.StartsWith("(", StringComparison.Ordinal)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     // ---------- 貼り付け（キーの組み合わせだけを見る） ----------

@@ -89,7 +89,9 @@ public partial class MainWindow : Window
         {
             _pinned = !_pinned;
             ToolTip.SetTip(PinButtonEl, _pinned ? "固定中" : "固定する");
+            // 固定中は Windows の強調色。赤は「記録中」だけに使う
             PinIconEl.Foreground = _pinned ? AccentBrush() : Brushes.Black;
+            PinIconEl.Opacity = _pinned ? 1.0 : 0.55;
         };
         this.FindControl<Button>("SettingsButton")!.Click += (_, _) => ShowSettings();
         this.FindControl<Button>("SettingsBackButton")!.Click += (_, _) => CloseSettings();
@@ -112,13 +114,16 @@ public partial class MainWindow : Window
         InitSettingsControls();
         InstallUiHooks();
         FilterClearButtonEl.Foreground = AccentBrush();
-        // パネルを押したら、入力を奪わない形は終わりにする（文字入力などのため）
+        // パネルを押したら、入力を奪わない形は終わりにする（文字入力などのため）。
+        // 形を戻しただけでは窓が前に来ず、Esc が届かないことがあったので、
+        // 戻した後に窓を前に出す（Activate）まで行う。
         PointerPressed += (_, _) =>
         {
             if (!_noActivate) return;
             _noActivate = false;
             var handle = this.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
             Native.SetNoActivate(handle, false);
+            Activate();
         };
         // 日付が変わった時の掃除は、パネルを開かなくても効くよう、別に見る
         _cleanupTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
@@ -183,14 +188,16 @@ public partial class MainWindow : Window
         if (_recorder.IsRecording)
         {
             _recorder.Stop();
-            RecordIconEl.Text = "\uE768";
+            RecordIconEl.Foreground = new SolidColorBrush(Color.Parse("#8E8E93"));
             RecordStateTextEl.Text = "停止中";
+            RecordStateTextEl.Foreground = new SolidColorBrush(Color.Parse("#8E8E93"));
         }
         else
         {
             _recorder.Start();
-            RecordIconEl.Text = "\uE769";
+            RecordIconEl.Foreground = new SolidColorBrush(Color.Parse("#FF383C"));
             RecordStateTextEl.Text = "記録中";
+            RecordStateTextEl.Foreground = new SolidColorBrush(Color.Parse("#FF383C"));
         }
         RecordingStateChanged?.Invoke();
     }
@@ -721,7 +728,17 @@ public partial class MainWindow : Window
         HotkeyComboEl.SelectionChanged += (_, _) =>
         {
             if (_loadingSettings) return;
-            AppSettings.SetUseHotkey(HotkeyComboEl.SelectedIndex == 0);
+            // 0〜3 はキーの文字（H / F / D / Q）、4 は「使わない」
+            if (HotkeyComboEl.SelectedIndex is >= 0 and <= 3)
+            {
+                AppSettings.SetUseHotkey(true);
+                AppSettings.SetHotkeyLetter("HFDQ"[HotkeyComboEl.SelectedIndex].ToString());
+            }
+            else
+            {
+                AppSettings.SetUseHotkey(false);
+            }
+            HotkeyWarnTextEl.IsVisible = Hotkey.Conflict;
         };
         this.FindControl<Button>("ExcludedPickButton")!.Click += (_, _) =>
         {
@@ -789,7 +806,9 @@ public partial class MainWindow : Window
         AutoStartSwitchEl.IsChecked = App.IsAutoStartEnabled();
         EdgeShowSwitchEl.IsChecked = AppSettings.EdgeShow;
         EdgeDelayComboEl.SelectedIndex = AppSettings.EdgeDelayMs switch { 300 => 0, 500 => 1, 1000 => 2, 2000 => 3, _ => 1 };
-        HotkeyComboEl.SelectedIndex = AppSettings.UseHotkey ? 0 : 1;
+        HotkeyComboEl.SelectedIndex = AppSettings.UseHotkey
+            ? AppSettings.HotkeyLetter switch { "F" => 1, "D" => 2, "Q" => 3, _ => 0 }
+            : 4;
         HotkeyWarnTextEl.IsVisible = Hotkey.Conflict;
         RecordCopySwitchEl.IsChecked = AppSettings.RecordCopy;
         RecordCutSwitchEl.IsChecked = AppSettings.RecordCut;

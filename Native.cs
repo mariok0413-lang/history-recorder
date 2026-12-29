@@ -20,6 +20,10 @@ public sealed class ElementInfo
     public string ControlType { get; init; } = "";
     /// <summary>その部品を持っているアプリのプロセス名。取れない時は空。</summary>
     public string ProcessName { get; init; } = "";
+    /// <summary>項目の種類の説明（エクスプローラーでは「ファイル フォルダー」
+    /// 「テキスト ドキュメント」など、Windows の表示言語で返る）。
+    /// フォルダかファイルかの見分けに使う。取れない時は空。</summary>
+    public string ItemType { get; init; } = "";
     public Rectangle Bounds { get; init; }
     public bool HasBounds { get; init; }
 }
@@ -30,6 +34,17 @@ public static class Native
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, char[] text, int count);
+
+    /// <summary>窓の題名に「打った文字そのもの」が出てしまうアプリ。
+    /// メモ帳は保存前の文の最初の行が題名に出るため、題名を記録すると
+    /// 「打った文字は記録しない」という約束に触れてしまう。
+    /// このアプリでは題名を残さず、アプリの名前だけにする
+    /// （保存したファイルの名前も出なくなるが、保存前かどうかを
+    /// 確実に見分けるのは難しいので、安全な方に倒す。Mac版と共通の決め）。</summary>
+    private static readonly string[] TitleHiddenProcesses = { "Notepad", "Microsoft.Notes", "StikyNot" };
+
+    public static bool IsTitleHiddenProcess(string processName) =>
+        TitleHiddenProcesses.Any(p => string.Equals(p, processName, StringComparison.OrdinalIgnoreCase));
 
     public static ForegroundInfo GetForeground()
     {
@@ -44,6 +59,7 @@ public static class Native
             var title = len > 0 ? new string(buf, 0, len) : "";
             var procName = "";
             try { procName = Process.GetProcessById((int)pid).ProcessName; } catch { }
+            if (IsTitleHiddenProcess(procName)) title = "";
             return new ForegroundInfo { ProcessName = procName, ProcessId = (int)pid, WindowTitle = title };
         }
         catch { return info; }
@@ -197,6 +213,48 @@ public static class Native
     }
 
     // ---------- UI Automation：クリック位置の部品 ----------
+    /// <summary>「押した物」として意味のある部品の種類。点の場所にある
+    /// 小さい部品（文字や内側の部品）から、親をたどって探す時に使う。</summary>
+    private static readonly HashSet<string> InterestingTypes = new()
+    {
+        "Button", "CheckBox", "ComboBox", "Hyperlink", "ListItem", "MenuItem",
+        "RadioButton", "TabItem", "TreeItem", "DataItem", "SplitButton"
+    };
+
+    private static ElementInfo DescribeElement(IUIAutomationElement el)
+    {
+        var name = "";
+        try { name = el.CurrentName ?? ""; } catch { }
+        var controlType = "";
+        try { controlType = ControlTypeName(el.CurrentControlType); } catch { }
+        var ownerName = "";
+        try
+        {
+            var pid = el.CurrentProcessId;
+            if (pid > 0) ownerName = Process.GetProcessById(pid).ProcessName;
+        }
+        catch { }
+        var itemType = "";
+        try { itemType = el.CurrentItemType ?? ""; } catch { }
+        var hasBounds = false;
+        var bounds = Rectangle.Empty;
+        try
+        {
+            var r = el.CurrentBoundingRectangle;
+            if (r.right > r.left && r.bottom > r.top)
+            {
+                bounds = Rectangle.FromLTRB(r.left, r.top, r.right, r.bottom);
+                hasBounds = true;
+            }
+        }
+        catch { }
+        return new ElementInfo
+        {
+            Name = name, ControlType = controlType, ProcessName = ownerName,
+            ItemType = itemType, Bounds = bounds, HasBounds = hasBounds
+        };
+    }
+
     public static ElementInfo? ElementAtPoint(Point pt)
     {
         try
@@ -204,30 +262,26 @@ public static class Native
             var uia = new CUIAutomation();
             var el = uia.ElementFromPoint(new tagPOINT { x = pt.X, y = pt.Y });
             if (el == null) return null;
-            var name = "";
-            try { name = el.CurrentName ?? ""; } catch { }
-            var controlType = "";
-            try { controlType = ControlTypeName(el.CurrentControlType); } catch { }
-            var ownerName = "";
-            try
+            var rawType = "";
+            try { rawType = ControlTypeName(el.CurrentControlType); } catch { }
+            // 文字を入力する所が点の場所そのものなら、親はたどらない
+            // （入力欄の名前は読まない決めを、親の部品で破らないため）
+            if (rawType is "Edit" or "Document") return DescribeElement(el);
+            // 点の場所にあるのが内側の小さい部品の時は、親を最大8段まで
+            // たどって「押した物」らしい部品を探す。エクスプローラーの
+            // 一覧では、項目の内側の部品が返って項目と判定できない
+            // ことがあり、そのままだとドラッグが記録されなかったため。
+            var cur = el;
+            for (var i = 0; i < 8 && cur != null; i++)
             {
-                var pid = el.CurrentProcessId;
-                if (pid > 0) ownerName = Process.GetProcessById(pid).ProcessName;
+                var t = "";
+                try { t = ControlTypeName(cur.CurrentControlType); } catch { }
+                if (InterestingTypes.Contains(t)) return DescribeElement(cur);
+                if (i == 7) break;
+                try { cur = uia.RawViewWalker.GetParentElement(cur); }
+                catch { break; }
             }
-            catch { }
-            var hasBounds = false;
-            var bounds = Rectangle.Empty;
-            try
-            {
-                var r = el.CurrentBoundingRectangle;
-                if (r.right > r.left && r.bottom > r.top)
-                {
-                    bounds = Rectangle.FromLTRB(r.left, r.top, r.right, r.bottom);
-                    hasBounds = true;
-                }
-            }
-            catch { }
-            return new ElementInfo { Name = name, ControlType = controlType, ProcessName = ownerName, Bounds = bounds, HasBounds = hasBounds };
+            return DescribeElement(el);
         }
         catch { return null; }
     }

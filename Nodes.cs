@@ -33,6 +33,16 @@ public sealed class AppNode : TreeNode
     public required List<TreeNode> Items { get; init; }
     public override IReadOnlyList<TreeNode> Children => Items;
     public override string Title => Label;
+
+    /// <summary>アプリ名の部分（太字で出す）。</summary>
+    public string NamePart => AppName;
+    /// <summary>窓の題名の部分（普通の太さ・薄い色で出す）。幅に合わせて省いた物。</summary>
+    public string TitlePart { get; init; } = "";
+    /// <summary>中身のある枝かどうか。切り替わっただけの枝は、
+    /// 矢印なし・普通の太さ・薄い色にする（Mac版と共通）。</summary>
+    public bool HasChildren => Items.Count > 0;
+    public FontWeight LabelWeight => HasChildren ? FontWeight.SemiBold : FontWeight.Normal;
+    public double LabelOpacity => HasChildren ? 1.0 : 0.55;
 }
 
 /// <summary>文字の幅を測って、長い題名を「…」で省くための道具。</summary>
@@ -69,8 +79,80 @@ public sealed class EventNode : TreeNode
 {
     public required HistoryEvent Event { get; init; }
     public override string Title => Event.DisplayLine;
-    public override IReadOnlyList<TreeNode> Children =>
-        EventDetailNode.HasDetail(Event) ? new TreeNode[] { new EventDetailNode(Event) } : Array.Empty<TreeNode>();
+
+    // 操作の行は「時刻（薄い色）・絵・操作の名前（色つき）・内容」に
+    // 分けて出す（Mac版と共通。色は Mac版が実際に使っている物）
+    public string TimeText => Event.Time.ToString("HH:mm:ss");
+    public string OpName => Event.KindLabel;
+    public string ContentText => Event.Summary ?? "";
+    public string OpIcon => Event.Kind switch
+    {
+        EventKind.Click => "",   // マウス
+        EventKind.Copy => "",    // 重なった紙
+        EventKind.Cut => "",     // はさみ
+        EventKind.Paste => "",   // クリップボード
+        EventKind.DragDrop => "", // 手
+        _ => ""
+    };
+    public IBrush OpBrush
+    {
+        get
+        {
+            var dark = Avalonia.Application.Current?.ActualThemeVariant
+                == Avalonia.Styling.ThemeVariant.Dark;
+            var hex = Event.Kind switch
+            {
+                EventKind.Click => dark ? "#FF9230" : "#FF8D28",
+                EventKind.Copy => dark ? "#0091FF" : "#0088FF",
+                EventKind.Cut => dark ? "#FF375F" : "#FF2D55",
+                EventKind.Paste => dark ? "#00D2E0" : "#00C3D0",
+                EventKind.DragDrop => dark ? "#DB34F2" : "#CB30E0",
+                _ => "#888888"
+            };
+            return new SolidColorBrush(Color.Parse(hex));
+        }
+    }
+
+    public override IReadOnlyList<TreeNode> Children
+    {
+        get
+        {
+            // ドラッグ&ドロップは「ドラッグ」「ドロップ」の枝に分けて出す
+            if (Event.Kind == EventKind.DragDrop && DragPartNode.TryParse(Event, out var parts))
+                return parts;
+            return EventDetailNode.HasDetail(Event)
+                ? new TreeNode[] { new EventDetailNode(Event) }
+                : Array.Empty<TreeNode>();
+        }
+    }
+}
+
+/// <summary>ドラッグ&ドロップの内訳の行（ドラッグ／ドロップ）。
+/// 保存の形式は変えず、詳細の「どこから：」「どこへ：」の行から組み立てる。
+/// その行が無い古い記録は、今まで通り詳細をそのまま出す。</summary>
+public sealed class DragPartNode : TreeNode
+{
+    public required string Head { get; init; }
+    public required string Item { get; init; }
+    public required string Place { get; init; }
+
+    public static bool TryParse(HistoryEvent ev, out List<TreeNode> parts)
+    {
+        parts = new List<TreeNode>();
+        if (string.IsNullOrWhiteSpace(ev.Detail)) return false;
+        var lines = ev.Detail.Replace("\r\n", "\n").Split('\n');
+        var item = lines[0].Trim();
+        string? from = null, to = null;
+        foreach (var line in lines)
+        {
+            if (line.StartsWith("どこから：")) from = line["どこから：".Length..].Trim();
+            if (line.StartsWith("どこへ：")) to = line["どこへ：".Length..].Trim();
+        }
+        if (item.Length == 0 || from == null || to == null) return false;
+        parts.Add(new DragPartNode { Head = "ドラッグ", Item = item, Place = from });
+        parts.Add(new DragPartNode { Head = "ドロップ", Item = item, Place = to });
+        return true;
+    }
 }
 
 public sealed class EventDetailNode : TreeNode
@@ -145,6 +227,9 @@ public static class TreeBuilder
                     Label = appLabel,
                     AppName = ev.AppName,
                     DisplayLabel = displayLabel,
+                    TitlePart = string.IsNullOrWhiteSpace(ev.WindowTitle)
+                        ? ""
+                        : TextMeasure.TruncateToWidth(ev.WindowTitle, TextMeasure.TitleMaxWidth, 14, FontWeight.Normal),
                     Items = curEvents,
                     Key = curMinute + "\n" + appLabel
                 });

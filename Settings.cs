@@ -20,6 +20,9 @@ public static class AppSettings
     public static int EdgeDelayMs { get; private set; } = 500;
     /// <summary>開くキー（Ctrl+Alt+H）を使う。</summary>
     public static bool UseHotkey { get; private set; } = true;
+    /// <summary>開くキーの文字（H / F / D / Q）。Ctrl+Alt と組み合わせる。
+    /// 片手で押しやすい組み合わせを選べるようにしたもの。</summary>
+    public static string HotkeyLetter { get; private set; } = "H";
 
     // 記録する物
     public static bool RecordCopy { get; private set; } = true;
@@ -48,6 +51,8 @@ public static class AppSettings
             EdgeShow = Bool(root, "EdgeShow", true);
             EdgeDelayMs = Int(root, "EdgeDelayMs", 500);
             UseHotkey = Bool(root, "UseHotkey", true);
+            if (root["HotkeyLetter"]?.GetValue<string>() is { Length: 1 } hl
+                && hl[0] is 'H' or 'F' or 'D' or 'Q') HotkeyLetter = hl;
             RecordCopy = Bool(root, "RecordCopy", true);
             RecordCut = Bool(root, "RecordCut", true);
             RecordDragDrop = Bool(root, "RecordDragDrop", true);
@@ -80,6 +85,7 @@ public static class AppSettings
                 ["EdgeShow"] = EdgeShow,
                 ["EdgeDelayMs"] = EdgeDelayMs,
                 ["UseHotkey"] = UseHotkey,
+                ["HotkeyLetter"] = HotkeyLetter,
                 ["RecordCopy"] = RecordCopy,
                 ["RecordCut"] = RecordCut,
                 ["RecordDragDrop"] = RecordDragDrop,
@@ -103,6 +109,7 @@ public static class AppSettings
     public static void SetEdgeShow(bool v) { EdgeShow = v; Save(); }
     public static void SetEdgeDelayMs(int v) { EdgeDelayMs = v; Save(); }
     public static void SetUseHotkey(bool v) { UseHotkey = v; Save(); }
+    public static void SetHotkeyLetter(string v) { HotkeyLetter = v; Save(); }
     public static void SetRecordCopy(bool v) { RecordCopy = v; Save(); }
     public static void SetRecordCut(bool v) { RecordCut = v; Save(); }
     public static void SetRecordDragDrop(bool v) { RecordDragDrop = v; Save(); }

@@ -10,33 +10,33 @@
         Background="Transparent"
         ShowInTaskbar="False"
         Topmost="True">
-  <Border CornerRadius="12" Background="#FBFBFD" BorderBrush="#D8D8D2" BorderThickness="1"
+  <Border CornerRadius="20" Background="#FBFBFD" BorderBrush="#D8D8D2" BorderThickness="1"
           BoxShadow="0 6 24 0 #33000000" Margin="4">
     <Grid>
       <!-- ===== 通常の表示（記録のツリー） ===== -->
       <DockPanel x:Name="MainView">
-        <Border DockPanel.Dock="Top" Background="#F5F5F7" BorderBrush="#E5E5EA" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0">
+        <Border DockPanel.Dock="Top" Background="#F5F5F7" BorderBrush="#E5E5EA" BorderThickness="0,0,0,1" CornerRadius="20,20,0,0">
           <StackPanel Margin="14,10" Spacing="8">
             <!-- 上段：前の日・日付・次の日 … 記録中／停止中・固定する・歯車 -->
             <DockPanel>
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
                 <Button x:Name="RecordToggleButton" Background="Transparent" BorderThickness="0" Padding="8,4">
                   <StackPanel Orientation="Horizontal" Spacing="5">
-                    <TextBlock x:Name="RecordIcon" Text="&#xE769;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" />
-                    <TextBlock x:Name="RecordStateText" Text="記録中" VerticalAlignment="Center" />
+                    <TextBlock x:Name="RecordIcon" Text="●" FontSize="10" Foreground="#FF383C" VerticalAlignment="Center" />
+                    <TextBlock x:Name="RecordStateText" Text="記録中" Foreground="#FF383C" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
                 <Button x:Name="PinButton" Background="Transparent" BorderThickness="0" Padding="8,4" ToolTip.Tip="固定する">
-                  <TextBlock x:Name="PinIcon" Text="&#xE718;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
+                  <TextBlock x:Name="PinIcon" Text="&#xE840;" FontFamily="Segoe MDL2 Assets" FontSize="14" Opacity="0.55" />
                 </Button>
                 <Button x:Name="SettingsButton" Background="Transparent" BorderThickness="0" Padding="8,4" ToolTip.Tip="設定">
                   <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
                 </Button>
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="2">
-                <Button x:Name="PrevDayButton" Background="Transparent" BorderThickness="0" Padding="8,4" Content="◀ 前の日" />
+                <Button x:Name="PrevDayButton" Background="Transparent" BorderThickness="0" Padding="10,4" Content="‹" FontSize="17" ToolTip.Tip="前の日" />
                 <TextBlock x:Name="DateLabel" VerticalAlignment="Center" FontWeight="SemiBold" Margin="4,0" />
-                <Button x:Name="NextDayButton" Background="Transparent" BorderThickness="0" Padding="8,4" Content="次の日 ▶" />
+                <Button x:Name="NextDayButton" Background="Transparent" BorderThickness="0" Padding="10,4" Content="›" FontSize="17" ToolTip.Tip="次の日" />
               </StackPanel>
             </DockPanel>
             <!-- 絞り込みの行 -->
@@ -59,15 +59,31 @@
           <TreeView x:Name="HistoryTree" Margin="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <TreeView.DataTemplates>
               <TreeDataTemplate DataType="local:MinuteNode" ItemsSource="{Binding Children}">
-                <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" Margin="2,3" />
+                <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="16" Margin="2,4" />
               </TreeDataTemplate>
               <TreeDataTemplate DataType="local:AppNode" ItemsSource="{Binding Children}">
-                <TextBlock Text="{Binding DisplayLabel}" FontWeight="SemiBold" Margin="2,2"
-                           ToolTip.Tip="{Binding Label}" />
+                <StackPanel Orientation="Horizontal" Margin="2,2" ToolTip.Tip="{Binding Label}">
+                  <TextBlock Text="{Binding NamePart}" FontWeight="{Binding LabelWeight}" Opacity="{Binding LabelOpacity}" />
+                  <TextBlock Text="{Binding TitlePart}" Margin="6,0,0,0" Opacity="0.55" />
+                </StackPanel>
               </TreeDataTemplate>
               <TreeDataTemplate DataType="local:EventNode" ItemsSource="{Binding Children}">
-                <TextBlock Text="{Binding Title}" Margin="2,1" />
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="2,2">
+                  <TextBlock Text="{Binding TimeText}" Opacity="0.5" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding OpIcon}" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                             Foreground="{Binding OpBrush}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding OpName}" Foreground="{Binding OpBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <TextBlock Text="｜" Opacity="0.4" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding ContentText}" VerticalAlignment="Center" />
+                </StackPanel>
               </TreeDataTemplate>
+              <DataTemplate DataType="local:DragPartNode">
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="2,1">
+                  <TextBlock Text="{Binding Head}" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Item}" />
+                  <TextBlock Text="{Binding Place}" Opacity="0.55" />
+                </StackPanel>
+              </DataTemplate>
               <DataTemplate DataType="local:EventDetailNode">
                 <StackPanel Margin="2,2,8,6" MaxWidth="560">
                   <Image Source="{Binding Image}" MaxWidth="480" Stretch="Uniform"
@@ -85,7 +101,7 @@
 
       <!-- ===== 設定（パネルの中で切り替わる） ===== -->
       <DockPanel x:Name="SettingsView" IsVisible="False">
-        <Border DockPanel.Dock="Top" Background="#F5F5F7" BorderBrush="#E5E5EA" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0">
+        <Border DockPanel.Dock="Top" Background="#F5F5F7" BorderBrush="#E5E5EA" BorderThickness="0,0,0,1" CornerRadius="20,20,0,0">
           <DockPanel Margin="14,10">
             <TextBlock Text="設定" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
             <Button x:Name="SettingsBackButton" Content="← 戻る" DockPanel.Dock="Left" Margin="0,0,10,0"
@@ -121,6 +137,9 @@
                 <DockPanel>
                   <ComboBox x:Name="HotkeyCombo" DockPanel.Dock="Right" Width="150">
                     <ComboBoxItem Content="Ctrl＋Alt＋H" />
+                    <ComboBoxItem Content="Ctrl＋Alt＋F" />
+                    <ComboBoxItem Content="Ctrl＋Alt＋D" />
+                    <ComboBoxItem Content="Ctrl＋Alt＋Q" />
                     <ComboBoxItem Content="使わない" />
                   </ComboBox>
                   <TextBlock Text="開くキー" VerticalAlignment="Center" />
