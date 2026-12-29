@@ -25,7 +25,7 @@ struct SettingsView: View {
             Divider().opacity(0.5)
             Form {
                 Section("起動") {
-                    Toggle("PCを付けた時に自動で開く", isOn: Binding(get: { login == .enabled || login == .requiresApproval }, set: setLogin))
+                    Toggle("PCを付けた時に自動で開く", isOn: Binding(get: { login == .enabled || login == .requiresApproval }, set: { setLogin($0) }))
                     if login == .requiresApproval {
                         LabeledContent("Mac の「ログイン項目」で許可すると有効になります") {
                             Button("開く") { SMAppService.openSystemSettingsLoginItems() }
@@ -74,7 +74,7 @@ struct SettingsView: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Section("保存") {
-                    Picker("古い記録を自動で消す", selection: Binding(get: { asking ?? options.retention }, set: choose)) {
+                    Picker("古い記録を自動で消す", selection: Binding(get: { asking ?? options.retention }, set: { choose($0) })) {
                         ForEach(RecordingOptions.Retention.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     if let asking {
