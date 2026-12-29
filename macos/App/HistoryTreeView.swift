@@ -271,6 +271,8 @@ private extension EventKind {
         case .click: "cursorarrow.click"
         case .fileCreated: "doc.badge.plus"
         case .fileSaved: "square.and.arrow.down"
+        case .cut: "scissors"
+        case .drag: "hand.draw"
         default: "questionmark.circle"
         }
     }
@@ -281,6 +283,8 @@ private extension EventKind {
         case .copy: .blue
         case .paste: .teal
         case .click: .orange
+        case .cut: .pink
+        case .drag: .purple
         default: .secondary
         }
     }

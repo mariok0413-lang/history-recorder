@@ -47,9 +47,11 @@ struct SettingsView: View {
                 }
                 Section {
                     Toggle("コピー", isOn: $options.copies)
+                    Toggle("切り取り", isOn: $options.cuts)
                     Toggle("貼り付け", isOn: $options.pastes)
                     Toggle("クリック", isOn: $options.clicks)
                     Toggle("ボタン以外のクリックも記録", isOn: $options.allClicks).disabled(!options.clicks)
+                    Toggle("ドラッグ&ドロップ", isOn: $options.drags)
                     LabeledContent("記録しないアプリ") {
                         Menu("足す") {
                             ForEach(candidates, id: \.self) { name in

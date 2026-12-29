@@ -1,31 +1,32 @@
 import AppKit
 
-/// 貼り付け（⌘V）が押されたことだけを知らせる。「入力監視」の許可がある時だけ動く。
+/// 貼り付け（⌘V）か切り取り（⌘X）が押されたことだけを知らせる。「入力監視」の許可がある時だけ動く。
 /// 見るだけの監視なので、キー入力を変えたり止めたりはできない。
 @MainActor
-final class PasteWatcher {
+final class ShortcutWatcher {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
-    private let onPaste: () -> Void
+    private let onShortcut: (Privacy.Shortcut) -> Void
 
-    init(onPaste: @escaping () -> Void) { self.onPaste = onPaste }
+    init(onShortcut: @escaping (Privacy.Shortcut) -> Void) { self.onShortcut = onShortcut }
 
     func start() {
         guard tap == nil, CGPreflightListenEventAccess() else { return }
         let callback: CGEventTapCallBack = { _, type, event, info in
             if let info {
-                let watcher = Unmanaged<PasteWatcher>.fromOpaque(info).takeUnretainedValue()
+                let watcher = Unmanaged<ShortcutWatcher>.fromOpaque(info).takeUnretainedValue()
                 let command = event.flags.contains(.maskCommand)
                 // ⌘ が押されていないキーは、何のキーかも調べずに捨てる
-                let isPaste = type == .keyDown && command && {
+                var shortcut: Privacy.Shortcut?
+                if type == .keyDown, command {
                     let key = NSEvent(cgEvent: event)
-                    return Privacy.isPaste(command: true, control: event.flags.contains(.maskControl),
-                                           characters: key?.charactersIgnoringModifiers, keyCode: key?.keyCode ?? 0)
-                }()
+                    shortcut = Privacy.shortcut(control: event.flags.contains(.maskControl),
+                                                characters: key?.charactersIgnoringModifiers, keyCode: key?.keyCode ?? 0)
+                }
                 let wasDisabled = type == .tapDisabledByTimeout || type == .tapDisabledByUserInput
-                MainActor.assumeIsolated {
+                MainActor.assumeIsolated { [shortcut] in
                     if wasDisabled, let tap = watcher.tap { CGEvent.tapEnable(tap: tap, enable: true) }
-                    if isPaste { watcher.onPaste() }
+                    if let shortcut { watcher.onShortcut(shortcut) }
                 }
             }
             return Unmanaged.passUnretained(event)

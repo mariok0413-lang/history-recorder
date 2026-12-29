@@ -22,10 +22,15 @@ enum Privacy {
         types.contains("org.nspasteboard.ConcealedType") || types.contains("org.nspasteboard.TransientType")
     }
 
-    /// 貼り付け（⌘V）の組み合わせか。それ以外のキーは呼び出し側で何も残さず捨てる。
-    static func isPaste(command: Bool, control: Bool, characters: String?, keyCode: UInt16) -> Bool {
-        guard command, !control else { return false }
-        if let c = characters?.lowercased(), !c.isEmpty, c.allSatisfy(\.isASCII) { return c == "v" }
-        return keyCode == 9 // かな入力などで文字が英字にならない時は、V のキーの位置で見る
+    enum Shortcut { case paste, cut }
+
+    /// ⌘ と一緒に押されたキーが、貼り付け（V）か切り取り（X）か。それ以外は nil で、呼び出し側は何も残さず捨てる。
+    static func shortcut(control: Bool, characters: String?, keyCode: UInt16) -> Shortcut? {
+        guard !control else { return nil }
+        if let c = characters?.lowercased(), !c.isEmpty, c.allSatisfy(\.isASCII) {
+            return c == "v" ? .paste : c == "x" ? .cut : nil
+        }
+        // かな入力などで文字が英字にならない時は、キーの位置で見る
+        return keyCode == 9 ? .paste : keyCode == 7 ? .cut : nil
     }
 }

@@ -10,6 +10,8 @@ struct EventKind: RawRepresentable, Hashable, Sendable {
     static let click = EventKind(rawValue: 3)
     static let fileCreated = EventKind(rawValue: 4)
     static let fileSaved = EventKind(rawValue: 5)
+    static let cut = EventKind(rawValue: 6)
+    static let drag = EventKind(rawValue: 7)
 
     var label: String {
         switch self {
@@ -19,6 +21,8 @@ struct EventKind: RawRepresentable, Hashable, Sendable {
         case .click: "クリック"
         case .fileCreated: "ファイル作成"
         case .fileSaved: "ファイル保存"
+        case .cut: "切り取り"
+        case .drag: "ドラッグ&ドロップ"
         default: "操作 \(rawValue)"
         }
     }

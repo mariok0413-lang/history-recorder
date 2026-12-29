@@ -114,7 +114,7 @@ private struct PermissionCard: View {
         switch item {
         case .screen: "クリックした場所の画像と、ウィンドウの名前を残すため。録画はしません。"
         case .clipboard: "コピーした内容を記録するため"
-        case .paste: "⌘V で貼り付けたことも記録したい時だけ。打った文字は残しません。"
+        case .paste: "貼り付け（⌘V）と切り取り（⌘X）も記録したい時だけ。打った文字は残しません。"
         }
     }
 

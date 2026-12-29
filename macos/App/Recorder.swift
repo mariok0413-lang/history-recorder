@@ -1,7 +1,7 @@
 import AppKit
 
 /// 記録の本体。クリック・貼り付けの監視と、クリップボード・前面アプリの見回りをまとめる。
-/// キーボードは「貼り付け（⌘V）」かどうかだけを見て、それ以外の入力は一切残さない。
+/// キーボードは「貼り付け（⌘V）」か「切り取り（⌘X）」かどうかだけを見て、それ以外の入力は一切残さない。
 @MainActor
 final class Recorder {
     private(set) var isRecording = false
@@ -21,7 +21,16 @@ final class Recorder {
     private var lastShot = Date.distantPast
 
     private let options: RecordingOptions
-    private lazy var pasteWatcher = PasteWatcher { [weak self] in self?.pasted() }
+    private lazy var shortcuts = ShortcutWatcher { [weak self] shortcut in
+        switch shortcut {
+        case .paste: self?.pasted()
+        case .cut: self?.cutPressed()
+        }
+    }
+    /// ⌘X を押した時刻とアプリ。直後にクリップボードが変わったら、コピーではなく切り取り
+    private var cutting: (time: Date, pid: pid_t)?
+    /// マウスを押した時の様子。離すまでにドラッグ用の置き場所が変わっていたら、何かを運んだと分かる
+    private var press: (count: Int, point: CGPoint, app: Task<AppInfo?, Never>)?
 
     init(store: Store, options: RecordingOptions) {
         self.store = store
@@ -87,13 +96,20 @@ final class Recorder {
     private func installMonitors() {
         if let m = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown, handler: { [weak self] event in
             guard let point = event.cgEvent?.location else { return }
-            MainActor.assumeIsolated { self?.clicked(at: point) }
+            MainActor.assumeIsolated {
+                self?.pressed(at: point)
+                self?.clicked(at: point)
+            }
         }) { monitors.append(m) }
-        pasteWatcher.start()
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp, handler: { [weak self] event in
+            guard let point = event.cgEvent?.location else { return }
+            MainActor.assumeIsolated { self?.released(at: point) }
+        }) { monitors.append(m) }
+        shortcuts.start()
     }
 
     private func removeMonitors() {
-        pasteWatcher.stop()
+        shortcuts.stop()
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
     }
@@ -125,7 +141,13 @@ final class Recorder {
         emit(HistoryEvent(time: .now, kind: .appSwitch, appName: app.name, windowTitle: title, summary: title))
     }
 
-    // MARK: - コピー
+    // MARK: - コピー・切り取り
+
+    private func cutPressed() {
+        guard let app = frontApp() else { return }
+        checkClipboard(from: app) // 先に済ませていたコピーを、切り取りと取り違えない
+        cutting = (.now, app.pid)
+    }
 
     private func checkClipboard(from app: AppInfo?) {
         let count = NSPasteboard.general.changeCount
@@ -133,7 +155,9 @@ final class Recorder {
         lastChangeCount = count
 
         let types = NSPasteboard.general.types?.map(\.rawValue) ?? []
-        guard options.copies, let app, !skips(app), !Privacy.isConcealed(types: types) else {
+        let isCut = cutting.map { $0.pid == app?.pid && Date.now.timeIntervalSince($0.time) < 1 } ?? false
+        cutting = nil
+        guard isCut ? options.cuts : options.copies, let app, !skips(app), !Privacy.isConcealed(types: types) else {
             // 直後の貼り付けに、ひとつ前のコピーの内容を付けてしまわないよう消しておく
             lastCopiedSummary = ""
             return
@@ -146,37 +170,13 @@ final class Recorder {
             }
             lastCopiedSummary = copied.short
             let title = await Self.title(app)
-            emit(HistoryEvent(time: time, kind: .copy, appName: app.name, windowTitle: title,
+            emit(HistoryEvent(time: time, kind: isCut ? .cut : .copy, appName: app.name, windowTitle: title,
                               summary: copied.summary, detail: copied.detail))
         }
     }
 
-    private struct Copied: Sendable {
-        var short: String
-        var summary: String
-        var detail: String
-    }
-
-    @concurrent
-    private static func readClipboard(expecting count: Int) async -> Copied? {
-        let board = NSPasteboard.general
-        // Finder でのコピーはファイル名も文字として入るため、ファイルを先に見る
-        let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
-        let urls = board.readObjects(forClasses: [NSURL.self], options: options) as? [URL] ?? []
-        let text = urls.isEmpty ? board.string(forType: .string) : nil
-        // 読んでいる間に中身が入れ替わっていたら使わない（新しい方は次の見回りで判定する）
-        guard board.changeCount == count else { return nil }
-
-        if !urls.isEmpty {
-            let names = urls.map(\.lastPathComponent)
-            return Copied(
-                short: names.joined(separator: ", "),
-                summary: urls.count == 1 ? "ファイル：\(names[0])" : "ファイル \(urls.count) 件",
-                detail: urls.map { $0.path(percentEncoded: false) }.joined(separator: "\n"))
-        }
-        guard let text, !text.isEmpty else { return nil }
-        let summary = text.firstLine.truncated(to: 60, suffix: "…")
-        return Copied(short: summary, summary: summary, detail: text.truncated(to: 4000, suffix: "\n…（以下省略）"))
+    @concurrent private static func readClipboard(expecting count: Int) async -> BoardContent? {
+        BoardContent.read(.general, expecting: count)
     }
 
     // MARK: - 貼り付け
@@ -193,6 +193,47 @@ final class Recorder {
             emit(HistoryEvent(time: time, kind: .paste, appName: app.name, windowTitle: title,
                               summary: copied.isEmpty ? "貼り付け" : "貼り付け：\(copied)", detail: copied))
         }
+    }
+
+    // MARK: - ドラッグ&ドロップ
+
+    private func pressed(at point: CGPoint) {
+        guard options.drags else { return press = nil }
+        press = (NSPasteboard(name: .drag).changeCount, point, Task { await Self.place(at: point) })
+    }
+
+    private func released(at point: CGPoint) {
+        guard let press else { return }
+        self.press = nil
+        let board = NSPasteboard(name: .drag)
+        let count = board.changeCount
+        // 範囲選択やウィンドウの移動では、ドラッグ用の置き場所は変わらない
+        guard options.drags, count != press.count, hypot(point.x - press.point.x, point.y - press.point.y) > 4,
+              !Privacy.isConcealed(types: board.types?.map(\.rawValue) ?? []) else { return }
+        let time = Date.now
+        Task {
+            async let target = Self.place(at: point)
+            // 運んだ元か先のどちらかが記録しない相手なら、中身も読まない
+            guard let source = await press.app.value, let app = await target, !skips(source), !skips(app),
+                  let moved = await Self.readDrag(expecting: count) else { return }
+            let from = source.pid == app.pid ? "" : "（\(source.name) から）"
+            emit(HistoryEvent(time: time, kind: .drag, appName: app.name, windowTitle: await Self.title(app),
+                              summary: moved.summary + from, detail: moved.detail))
+        }
+    }
+
+    /// 物をつかんだ・離した場所の持ち主。デスクトップは窓の一覧に出ないので、Finder として扱う。
+    private static func place(at point: CGPoint) async -> AppInfo? {
+        if isInDock(point) { return running("com.apple.dock") }
+        return await owner(at: point) ?? running("com.apple.finder")
+    }
+
+    private static func running(_ bundleID: String) -> AppInfo? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first.map(AppInfo.init)
+    }
+
+    @concurrent private static func readDrag(expecting count: Int) async -> BoardContent? {
+        BoardContent.read(NSPasteboard(name: .drag), expecting: count)
     }
 
     // MARK: - クリック

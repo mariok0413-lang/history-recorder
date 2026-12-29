@@ -155,12 +155,14 @@ struct PrivacyTests {
     }
 
     @Test func onlyCommandVIsPaste() {
-        #expect(Privacy.isPaste(command: true, control: false, characters: "v", keyCode: 9))
-        #expect(Privacy.isPaste(command: true, control: false, characters: "V", keyCode: 9))
-        #expect(Privacy.isPaste(command: true, control: false, characters: "ひ", keyCode: 9))
-        #expect(!Privacy.isPaste(command: false, control: false, characters: "v", keyCode: 9))
-        #expect(!Privacy.isPaste(command: true, control: false, characters: "k", keyCode: 9))
-        #expect(!Privacy.isPaste(command: true, control: false, characters: "c", keyCode: 8))
+        #expect(Privacy.shortcut(control: false, characters: "v", keyCode: 9) == .paste)
+        #expect(Privacy.shortcut(control: false, characters: "V", keyCode: 9) == .paste)
+        #expect(Privacy.shortcut(control: false, characters: "ひ", keyCode: 9) == .paste)
+        #expect(Privacy.shortcut(control: false, characters: "k", keyCode: 9) == nil)
+        #expect(Privacy.shortcut(control: false, characters: "c", keyCode: 8) == nil)
+        #expect(Privacy.shortcut(control: false, characters: "x", keyCode: 7) == .cut)
+        #expect(Privacy.shortcut(control: false, characters: "さ", keyCode: 7) == .cut)
+        #expect(Privacy.shortcut(control: true, characters: "x", keyCode: 7) == nil)
     }
 
     @Test func truncationKeepsEmojiWhole() {

@@ -29,7 +29,7 @@ struct TreeRow: Identifiable, Hashable, Sendable {
 
 /// 見る物だけに絞る条件。空なら「すべて」。記録そのものには触らない。
 struct TreeFilter: Equatable, Sendable {
-    static let kinds: [EventKind] = [.click, .copy, .paste]
+    static let kinds: [EventKind] = [.click, .copy, .cut, .paste, .drag]
 
     var apps: Set<String> = []
     var kinds: Set<EventKind> = []
