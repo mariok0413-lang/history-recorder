@@ -68,6 +68,7 @@ public sealed class Recorder : IDisposable
     {
         if (IsRecording) return;
         IsRecording = true;
+        _lastFg = null;
         _lastClipSeq = Native.GetClipboardSequenceNumber();
 
         _mouseProc = MouseHookCallback;
@@ -160,7 +161,8 @@ public sealed class Recorder : IDisposable
                 if (formats.Contains("CanIncludeInClipboardHistory"))
                 {
                     var raw = await _clipboard.GetDataAsync("CanIncludeInClipboardHistory") as byte[];
-                    if (raw is { Length: >= 4 } && BitConverter.ToUInt32(raw, 0) == 0)
+                    // 印があるのに中身が読めなかった時も、迷ったら記録しない側にする
+                    if (raw is not { Length: >= 4 } || BitConverter.ToUInt32(raw, 0) == 0)
                     {
                         _lastCopiedSummary = "";
                         return;

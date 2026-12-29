@@ -26,7 +26,7 @@ public static class Paths
     public const string RunValueName = "HistoryRecorder";
     public const string UninstallKeyPath =
         @"Software\Microsoft\Windows\CurrentVersion\Uninstall\HistoryRecorder";
-    public const string DisplayVersion = "0.2.3";
+    public const string DisplayVersion = "0.2.4";
 }
 
 public static class Installer
