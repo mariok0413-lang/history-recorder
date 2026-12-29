@@ -6,6 +6,23 @@ struct BoardContent: Equatable, Sendable {
     var summary: String
     var detail: String
 
+    /// 物をつかんだ、または離した場所
+    struct Place {
+        var app: String
+        var title: String
+        var isFolder: Bool
+
+        /// 一覧に出す短い名前。フォルダならその名前、ほかはアプリの名前
+        var name: String { isFolder && !title.isEmpty ? title : app }
+        var full: String { title.isEmpty ? app : "\(app)「\(title)」" }
+    }
+
+    /// 「何を（どこから → どこへ）」の形にする。長い名前は、行き先が隠れないように縮める（全部は詳細に残る）。
+    func moving(from: Place, to: Place) -> (summary: String, detail: String) {
+        let route = from.name == to.name ? "\(to.name) の中" : "\(from.name) → \(to.name)"
+        return ("\(summary.truncated(to: 36, suffix: "…"))（\(route)）", "\(detail)\n\nどこから：\(from.full)\nどこへ：\(to.full)")
+    }
+
     static func text(_ text: String) -> BoardContent {
         let summary = text.firstLine.truncated(to: 60, suffix: "…")
         return BoardContent(short: summary, summary: summary, detail: text.truncated(to: 4000, suffix: "\n…（以下省略）"))

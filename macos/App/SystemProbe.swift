@@ -53,6 +53,17 @@ enum SystemProbe {
         return covered
     }
 
+    /// そのアプリのウィンドウのうち、その場所に見えている物の題名。Finder ならフォルダの名前になる。
+    static func windowTitle(pid: pid_t, at point: CGPoint) -> String {
+        for window in windows() where window[kCGWindowOwnerPID as String] as? pid_t == pid {
+            guard let dictionary = window[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: dictionary), bounds.contains(point),
+                  let title = window[kCGWindowName as String] as? String, !title.isEmpty else { continue }
+            return title
+        }
+        return ""
+    }
+
     /// その場所に見えているウィンドウの持ち主。point は左上が原点の画面座標。
     static func owner(at point: CGPoint) -> AppInfo? {
         for window in windows() {

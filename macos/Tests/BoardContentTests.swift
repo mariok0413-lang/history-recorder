@@ -27,6 +27,20 @@ struct BoardContentTests {
         #expect(BoardContent.read(board, expecting: board.changeCount - 1) == nil)
     }
 
+    @Test func dragSaysWhereFromAndWhereTo() {
+        let photo = BoardContent(short: "写真.png", summary: "ファイル：写真.png", detail: "/例/写真.png")
+        let desktop = BoardContent.Place(app: "Finder", title: "デスクトップ", isFolder: true)
+        let papers = BoardContent.Place(app: "Finder", title: "書類", isFolder: true)
+        let mail = BoardContent.Place(app: "メール", title: "新規メッセージ", isFolder: false)
+        #expect(photo.moving(from: desktop, to: papers).summary == "ファイル：写真.png（デスクトップ → 書類）")
+        #expect(photo.moving(from: desktop, to: mail).summary == "ファイル：写真.png（デスクトップ → メール）")
+        #expect(photo.moving(from: mail, to: mail).summary == "ファイル：写真.png（メール の中）")
+        #expect(photo.moving(from: desktop, to: mail).detail
+            == "/例/写真.png\n\nどこから：Finder「デスクトップ」\nどこへ：メール「新規メッセージ」")
+        let long = BoardContent.text(String(repeating: "あ", count: 50)).moving(from: desktop, to: papers).summary
+        #expect(long.hasSuffix("…（デスクトップ → 書類）"))
+    }
+
     @Test func newKindsKeepTheirNumbers() {
         #expect(EventKind.cut.rawValue == 6)
         #expect(EventKind.drag.rawValue == 7)

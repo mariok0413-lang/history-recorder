@@ -30,7 +30,7 @@ final class Recorder {
     /// ⌘X を押した時刻とアプリ。直後にクリップボードが変わったら、コピーではなく切り取り
     private var cutting: (time: Date, pid: pid_t)?
     /// マウスを押した時の様子。離すまでにドラッグ用の置き場所が変わっていたら、何かを運んだと分かる
-    private var press: (count: Int, point: CGPoint, app: Task<AppInfo?, Never>)?
+    private var press: (count: Int, point: CGPoint, place: Task<Place?, Never>)?
 
     init(store: Store, options: RecordingOptions) {
         self.store = store
@@ -214,18 +214,31 @@ final class Recorder {
         Task {
             async let target = Self.place(at: point)
             // 運んだ元か先のどちらかが記録しない相手なら、中身も読まない
-            guard let source = await press.app.value, let app = await target, !skips(source), !skips(app),
+            guard let source = await press.place.value, let target = await target, !skips(source.app), !skips(target.app),
                   let moved = await Self.readDrag(expecting: count) else { return }
-            let from = source.pid == app.pid ? "" : "（\(source.name) から）"
-            emit(HistoryEvent(time: time, kind: .drag, appName: app.name, windowTitle: await Self.title(app),
-                              summary: moved.summary + from, detail: moved.detail))
+            let moving = moved.moving(from: source.route, to: target.route)
+            emit(HistoryEvent(time: time, kind: .drag, appName: target.app.name, windowTitle: target.title,
+                              summary: moving.summary, detail: moving.detail))
         }
     }
 
     /// 物をつかんだ・離した場所の持ち主。デスクトップは窓の一覧に出ないので、Finder として扱う。
-    private static func place(at point: CGPoint) async -> AppInfo? {
-        if isInDock(point) { return running("com.apple.dock") }
-        return await owner(at: point) ?? running("com.apple.finder")
+    private static func place(at point: CGPoint) async -> Place? {
+        if isInDock(point) { return running("com.apple.dock").map { Place(app: $0, title: "", isFolder: false) } }
+        let finder = running("com.apple.finder")
+        guard let app = await owner(at: point) else {
+            return finder.map { Place(app: $0, title: "デスクトップ", isFolder: true) }
+        }
+        return Place(app: app, title: await title(app, at: point), isFolder: app.pid == finder?.pid)
+    }
+
+    private struct Place: Sendable {
+        var app: AppInfo
+        var title: String
+        /// Finder の中なら、題名はフォルダの名前
+        var isFolder: Bool
+
+        var route: BoardContent.Place { .init(app: app.name, title: title, isFolder: isFolder) }
     }
 
     private static func running(_ bundleID: String) -> AppInfo? {
@@ -296,5 +309,8 @@ final class Recorder {
 
     // ほかのアプリの返事を待つ処理は、画面の動きを止めないよう裏で行う
     @concurrent private static func title(_ app: AppInfo) async -> String { SystemProbe.windowTitle(pid: app.pid) }
+    @concurrent private static func title(_ app: AppInfo, at point: CGPoint) async -> String {
+        SystemProbe.windowTitle(pid: app.pid, at: point)
+    }
     @concurrent private static func owner(at point: CGPoint) async -> AppInfo? { SystemProbe.owner(at: point) }
 }
