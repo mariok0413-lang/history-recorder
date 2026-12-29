@@ -11,9 +11,11 @@ on:
 permissions:
   contents: read
 
+# Apple シリコンの macos-26 は混んで順番が来ないことがあるので、Intel の方を使う。
+# どちらで作っても、アプリは両方の Mac で動く形（ユニバーサル）になる。
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 20
     defaults:
       run:
@@ -29,7 +31,7 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/mac-v') || github.event_name == 'workflow_dispatch'
     needs: test
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 20
     permissions:
       contents: write
