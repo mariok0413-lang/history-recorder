@@ -80,7 +80,9 @@ struct RowWidths {
         switch row.content {
         case .minute(let text): text
         case .run(_, _, let count): "\(row.id)/\(count)"
-        case .member: "\(row.id)/m"
+        case .member: "\(row.id)/m/\(row.window)"
+        case .event: "\(row.id)/\(row.window)"
+        case .app(_, let title, let count): "\(row.id)/\(title)/\(count)"
         case .switched: "\(row.id)/s"
         default: row.id
         }
@@ -91,17 +93,19 @@ struct RowWidths {
         let base = 28 + CGFloat(row.depth) * Metrics.indent + Metrics.chevron + 6 + 6
         switch row.content {
         case .minute(let text): return base + size(text, heading)
-        case .app(let name, let title): return base + size(name, bold) + (title.isEmpty ? 0 : 8 + min(size(title, body), Self.title))
+        case .app(let name, let title, let count):
+            return base + size(name, bold) + (title.isEmpty ? 0 : 8 + min(size(title, body), Self.title)) + (count > 1 ? 8 + size("\(count)件", body) : 0)
         case .active: return base + 28 + size(EventKind.appSwitch.label, bold)
         case .switched(_, let name, let title):
             return base + size("00:00:00", body) + 8 + size(name, body) + (title.isEmpty ? 0 : 8 + min(size(title, body), Self.title))
         case .event(let event): // 時刻、絵、種類、要約
             return base + size("00:00:00", body) + 8 + 28 + size(event.kind.label, body) + 8 + size(event.rowText, body)
+                + (row.window.isEmpty ? 0 : 8 + min(size(row.window, body), Self.title))
         case .run(let kind, _, let count):
             return base + size("00:00:00", body) + 8 + 28 + size(kind.label, body) + 8 + size("\(count)件", body)
         case .member(let event):
             let text = event.listed
-            let widest = [text.title, event.place.map { $0.label + $0.text } ?? "", text.note].flatMap { $0.split(separator: "\n").prefix(8) }.map { size(String($0), body) }.max() ?? 0
+            let widest = [text.title, window(event, row.window), event.place.map { $0.label + $0.text } ?? "", text.note].flatMap { $0.split(separator: "\n").prefix(8) }.map { size(String($0), body) }.max() ?? 0
             return base + size("00:00:00", body) + 8 + (event.imageFile == nil ? 0 : MemberView.small.width + 8) + min(widest, title)
         case .step(let text): return base + size(text, bold)
         case .item(let name, let place): return base + size(name, body) + 8 + min(size(place, body), Self.title)
@@ -110,6 +114,11 @@ struct RowWidths {
             return base + min(max(event.isFilePath ? 0 : size(event.detail, body), size(event.place.map { $0.label + $0.text } ?? "", body)), detail)
         }
     }
+
+    /// 1行で書いた時の長さ
+    static func length(_ text: String) -> CGFloat { size(text, body) + 1 }
+
+    private static func window(_ event: HistoryEvent, _ title: String) -> String { MemberView.window(event, title).map { "ウインドウ：\($0)" } ?? "" }
 
     private static func size(_ text: String, _ font: NSFont) -> CGFloat {
         // 上限の幅を超える長さは測っても変わらないので、頭の方だけ見る
@@ -131,7 +140,7 @@ private struct TreeRowView: View {
                     .padding(.vertical, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else if case .member(let event) = row.content {
-                MemberView(event: event, imageURL: event.imageFile.flatMap(imageURL))
+                MemberView(event: event, window: row.window, imageURL: event.imageFile.flatMap(imageURL))
                     .padding(.leading, CGFloat(row.depth) * Metrics.indent + Metrics.chevron + 6)
                     .padding(.vertical, 5)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -175,14 +184,15 @@ private struct TreeRowView: View {
         switch row.content {
         case .minute(let text):
             Text(text).font(.title3.bold()).monospacedDigit()
-        case .app(let name, let title):
+        case .app(let name, let title, let count):
             HStack(spacing: 8) {
                 Text(name).fontWeight(.semibold).layoutPriority(1)
                 if !title.isEmpty {
                     Text(title).foregroundStyle(.secondary)
-                        .frame(maxWidth: RowWidths.title, alignment: .leading)
+                        .frame(maxWidth: min(RowWidths.title, RowWidths.length(title)), alignment: .leading)
                         .help(title) // 省いた時も、マウスを置けば全部読める
                 }
+                if count > 1 { Text("\(count)件").monospacedDigit().layoutPriority(1) }
             }
         case .active:
             Label(EventKind.appSwitch.label, systemImage: EventKind.appSwitch.symbol)
@@ -205,6 +215,11 @@ private struct TreeRowView: View {
                     .foregroundStyle(event.kind.color)
                     .fixedSize()
                 Text(event.rowText)
+                if !row.window.isEmpty {
+                    Text(row.window).foregroundStyle(.secondary)
+                        .frame(maxWidth: min(RowWidths.title, RowWidths.length(row.window)), alignment: .leading)
+                        .help(row.window)
+                }
             }
         case .run(let kind, let time, let count):
             HStack(spacing: 8) {
@@ -274,9 +289,15 @@ private struct MemberView: View {
     static let small = CGSize(width: 72, height: 46)
 
     let event: HistoryEvent
+    let window: String
     let imageURL: URL?
     @State private var showsLarge = false
     @State private var showsAll = false
+
+    /// 「アプリ：」の行に題名が出る時は、同じ事を2回書かない
+    static func window(_ event: HistoryEvent, _ title: String) -> String? {
+        title.isEmpty || event.place?.label == "アプリ：" ? nil : title
+    }
 
     var body: some View {
         let text = event.listed
@@ -301,6 +322,7 @@ private struct MemberView: View {
                         Button(showsAll ? "一部を表示" : "すべて表示") { withAnimation(HistoryModel.spring) { showsAll.toggle() } }
                             .buttonStyle(.link)
                     }
+                    if let window = Self.window(event, window) { PlaceLine(label: "ウインドウ：", text: window, limit: 2) }
                     if let place = event.place { PlaceLine(label: place.label, text: place.text, limit: showsAll ? nil : 8) }
                 }
                 .textSelection(.enabled)

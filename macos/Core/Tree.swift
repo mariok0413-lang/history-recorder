@@ -4,13 +4,14 @@ import Foundation
 struct TreeNode: Identifiable, Sendable {
     enum Content: Hashable, Sendable {
         case minute(String)
-        case app(name: String, title: String)
-        /// 続けて切り替えただけのアプリをまとめる「アクティブ」の枝
+        /// 題名は、どの操作も同じウインドウの時だけ。count は操作の数
+        case app(name: String, title: String, count: Int)
+        /// 切り替えただけのアプリをまとめる「アクティブ」の枝
         case active
         /// 「アクティブ」の中の1件。切り替えた時刻と、その時のアプリ
         case switched(time: Date, name: String, title: String)
         case event(HistoryEvent)
-        /// 続けてした同じ操作をまとめる枝。時刻は一番新しい操作の物
+        /// 同じ操作をまとめる枝。時刻は一番新しい操作の物
         case run(EventKind, time: Date, count: Int)
         /// まとめた枝の中の1件
         case member(HistoryEvent)
@@ -23,6 +24,8 @@ struct TreeNode: Identifiable, Sendable {
 
     let id: String
     let content: Content
+    /// ちがうウインドウの操作が混ざる枝で、その行がどのウインドウの物か
+    var window = ""
     var children: [TreeNode] = []
 }
 
@@ -30,6 +33,7 @@ struct TreeNode: Identifiable, Sendable {
 struct TreeRow: Identifiable, Hashable, Sendable {
     let id: String
     let content: TreeNode.Content
+    let window: String
     let depth: Int
     let isExpandable: Bool
     let isExpanded: Bool
@@ -96,7 +100,7 @@ enum GroupInterval: Int, CaseIterable, Sendable {
 }
 
 enum TreeBuilder {
-    /// 同じ操作がこの回数以上続いたら、1行にまとめる
+    /// 同じ操作がこの回数以上あれば、1行にまとめる
     static let runLength = 2
 
     /// 「時刻 → アプリ → 操作」に新しい順で組み立てる。
@@ -108,44 +112,62 @@ enum TreeBuilder {
         }
         var roots: [TreeNode] = []
         for minute in chunks(sorted, by: { interval.heading($0.element.time).start }) {
-            let apps = chunks(minute.items, by: { [$0.element.appName, $0.element.windowTitle] }).map { group in
-                let isSwitchOnly = group.items.allSatisfy { $0.element.kind == .appSwitch }
-                return TreeNode(
-                    id: "a\(group.items.last!.offset)",
-                    content: isSwitchOnly
-                        ? .switched(time: group.items.last!.element.time, name: group.key[0], title: group.key[1])
-                        : .app(name: group.key[0], title: group.key[1]),
-                    // 操作のある枝では、切り替えは枝ができること自体で分かるので行を出さない（記録には残る）
-                    children: chunks(group.items.filter { $0.element.kind != .appSwitch }, by: \.element.kind).flatMap { run in
-                        let isLong = run.items.count >= runLength
-                        let nodes = run.items.map { item in
-                            let event = item.element.tidied
-                            return TreeNode(
-                                id: "e\(item.offset)",
-                                content: isLong ? .member(event) : .event(event),
-                                // まとめた枝は、開いた時に中身まで全部並べるので、もう一段は作らない
-                                children: isLong ? [] : inside(event, offset: item.offset)
-                            )
-                        }
-                        guard isLong else { return nodes }
-                        return [TreeNode(
-                            id: "r\(run.items.last!.offset)",
-                            content: .run(run.key, time: run.items[0].element.time, count: nodes.count),
-                            children: nodes
-                        )]
-                    }
-                )
+            let heading = interval.heading(minute.items[0].element.time)
+            // 行き来した順ではなく、アプリごとに1つにまとめる。並びは、最後に使った物が上
+            let apps = groups(minute.items, by: \.element.appName)
+            var nodes: [(time: Date, node: TreeNode)] = []
+            var switchedOnly: Set<String> = []
+            for (name, items) in apps {
+                if let last = items.first(where: { $0.element.kind != .appSwitch }) {
+                    nodes.append((last.element.time, app(name, items)))
+                } else {
+                    switchedOnly.insert(name)
+                }
             }
-            roots.append(TreeNode(id: "m\(minute.key)", content: .minute(interval.heading(minute.items[0].element.time).text), children: gatherSwitches(apps)))
+            let switches = minute.items.filter { switchedOnly.contains($0.element.appName) }
+            if let newest = switches.first {
+                nodes.append((newest.element.time, TreeNode(id: "s\(heading.text)", content: .active, children: switched(switches))))
+            }
+            nodes.sort { $0.time > $1.time }
+            roots.append(TreeNode(id: "m\(minute.key)", content: .minute(heading.text), children: nodes.map(\.node)))
         }
         return roots
     }
 
-    /// 切り替えただけの枝が続く所を「アクティブ」にまとめる。操作のある枝が間に入ったら区切り、時間の順番を保つ。
-    private static func gatherSwitches(_ apps: [TreeNode]) -> [TreeNode] {
-        func isSwitch(_ node: TreeNode) -> Bool { if case .switched = node.content { true } else { false } }
-        return chunks(apps, by: isSwitch).flatMap { run in
-            run.key ? [TreeNode(id: "s\(run.items.last!.id)", content: .active, children: run.items)] : run.items
+    /// 操作のあるアプリの枝。切り替えは枝ができること自体で分かるので、行を出さない（記録には残る）
+    private static func app(_ name: String, _ all: [Item]) -> TreeNode {
+        let items = all.filter { $0.element.kind != .appSwitch }
+        let titles = Set(items.map(\.element.windowTitle))
+        return TreeNode(
+            id: "a\(all.last!.offset)",
+            content: .app(name: name, title: titles.count == 1 ? titles.first! : "", count: items.count),
+            children: groups(items, by: \.element.kind).flatMap { run in
+                let isLong = run.items.count >= runLength
+                let nodes = run.items.map { item in
+                    let event = item.element.tidied
+                    return TreeNode(
+                        id: "e\(item.offset)",
+                        content: isLong ? .member(event) : .event(event),
+                        window: titles.count > 1 ? event.windowTitle : "",
+                        // まとめた枝は、開いた時に中身まで全部並べるので、もう一段は作らない
+                        children: isLong ? [] : inside(event, offset: item.offset)
+                    )
+                }
+                guard isLong else { return nodes }
+                return [TreeNode(
+                    id: "r\(run.items.last!.offset)",
+                    content: .run(run.key, time: run.items[0].element.time, count: nodes.count),
+                    children: nodes
+                )]
+            }
+        )
+    }
+
+    /// 「アクティブ」の中身。同じウインドウが続く所は1件にする
+    private static func switched(_ items: [Item]) -> [TreeNode] {
+        chunks(items, by: { [$0.element.appName, $0.element.windowTitle] }).map { group in
+            TreeNode(id: "a\(group.items.last!.offset)",
+                     content: .switched(time: group.items.last!.element.time, name: group.key[0], title: group.key[1]))
         }
     }
 
@@ -201,7 +223,7 @@ enum TreeBuilder {
                 let isLast = i == nodes.count - 1
                 let isOpen = !node.children.isEmpty && expanded.contains(node.id)
                 rows.append(TreeRow(
-                    id: node.id, content: node.content, depth: depth,
+                    id: node.id, content: node.content, window: node.window, depth: depth,
                     isExpandable: !node.children.isEmpty, isExpanded: isOpen,
                     isLast: isLast, passThrough: passThrough
                 ))
@@ -212,6 +234,23 @@ enum TreeBuilder {
         }
         visit(roots, depth: 0, passThrough: [])
         return rows
+    }
+
+    private typealias Item = EnumeratedSequence<[HistoryEvent]>.Element
+
+    /// 離れていても、同じ物を1つに集める。並びは、先に出てきた順
+    private static func groups<K: Hashable>(_ items: [Item], by key: (Item) -> K) -> [(key: K, items: [Item])] {
+        var places: [K: Int] = [:], result: [(key: K, items: [Item])] = []
+        for item in items {
+            let k = key(item)
+            if let place = places[k] {
+                result[place].items.append(item)
+            } else {
+                places[k] = result.count
+                result.append((k, [item]))
+            }
+        }
+        return result
     }
 
     private static func chunks<T, K: Equatable>(_ items: [T], by key: (T) -> K) -> [(key: K, items: [T])] {

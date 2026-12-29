@@ -24,6 +24,8 @@ enum FileArrival {
         while ContinuousClock.now < end, !Task.isCancelled, watch.found.count < files.count {
             try? await Task.sleep(for: .milliseconds(100))
         }
+        // フォルダでは中の物の知らせが先に届くことがあるので、外側の知らせも待つ
+        if !watch.found.isEmpty { try? await Task.sleep(for: .milliseconds(400)) }
         let found = watch.found
         return files.compactMap { found[$0] }
     }
@@ -80,7 +82,7 @@ enum FileArrival {
         private func take(_ changes: [(path: String, flags: Int)]) {
             let made = kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRenamed | kFSEventStreamEventFlagItemCloned
             for change in changes where change.flags & made != 0 && change.flags & kFSEventStreamEventFlagItemRemoved == 0 {
-                guard !files.contains(change.path), !FileArrival.isBackstage(change.path) else { continue }
+                guard !files.contains(where: { change.path == $0 || change.path.hasPrefix($0 + "/") }), !FileArrival.isBackstage(change.path) else { continue }
                 for file in files where FileArrival.isCopy(change.path, of: file) {
                     // フォルダの中に同じ名前の物があっても、外側の方を選ぶ
                     places.withLock { if $0[file].map({ $0.count > change.path.count }) ?? true { $0[file] = change.path } }
