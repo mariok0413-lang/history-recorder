@@ -679,6 +679,8 @@ public partial class MainWindow : Window
     private ComboBox HotkeyComboEl => this.FindControl<ComboBox>("HotkeyCombo")!;
     private TextBlock HotkeyWarnTextEl => this.FindControl<TextBlock>("HotkeyWarnText")!;
     private ToggleSwitch RecordCopySwitchEl => this.FindControl<ToggleSwitch>("RecordCopySwitch")!;
+    private ToggleSwitch RecordCutSwitchEl => this.FindControl<ToggleSwitch>("RecordCutSwitch")!;
+    private ToggleSwitch RecordDragDropSwitchEl => this.FindControl<ToggleSwitch>("RecordDragDropSwitch")!;
     private ToggleSwitch RecordPasteSwitchEl => this.FindControl<ToggleSwitch>("RecordPasteSwitch")!;
     private ToggleSwitch RecordClickSwitchEl => this.FindControl<ToggleSwitch>("RecordClickSwitch")!;
     private ToggleSwitch RecordAllClicksSwitchEl => this.FindControl<ToggleSwitch>("RecordAllClicksSwitch")!;
@@ -700,6 +702,10 @@ public partial class MainWindow : Window
         { if (!_loadingSettings) AppSettings.SetEdgeShow(EdgeShowSwitchEl.IsChecked == true); };
         RecordCopySwitchEl.IsCheckedChanged += (_, _) =>
         { if (!_loadingSettings) AppSettings.SetRecordCopy(RecordCopySwitchEl.IsChecked == true); };
+        RecordCutSwitchEl.IsCheckedChanged += (_, _) =>
+        { if (!_loadingSettings) AppSettings.SetRecordCut(RecordCutSwitchEl.IsChecked == true); };
+        RecordDragDropSwitchEl.IsCheckedChanged += (_, _) =>
+        { if (!_loadingSettings) AppSettings.SetRecordDragDrop(RecordDragDropSwitchEl.IsChecked == true); };
         RecordPasteSwitchEl.IsCheckedChanged += (_, _) =>
         { if (!_loadingSettings) AppSettings.SetRecordPaste(RecordPasteSwitchEl.IsChecked == true); };
         RecordClickSwitchEl.IsCheckedChanged += (_, _) =>
@@ -786,6 +792,8 @@ public partial class MainWindow : Window
         HotkeyComboEl.SelectedIndex = AppSettings.UseHotkey ? 0 : 1;
         HotkeyWarnTextEl.IsVisible = Hotkey.Conflict;
         RecordCopySwitchEl.IsChecked = AppSettings.RecordCopy;
+        RecordCutSwitchEl.IsChecked = AppSettings.RecordCut;
+        RecordDragDropSwitchEl.IsChecked = AppSettings.RecordDragDrop;
         RecordPasteSwitchEl.IsChecked = AppSettings.RecordPaste;
         RecordClickSwitchEl.IsChecked = AppSettings.RecordClick;
         RecordAllClicksSwitchEl.IsChecked = AppSettings.RecordAllClicks;

@@ -23,8 +23,10 @@ public static class AppSettings
 
     // 記録する物
     public static bool RecordCopy { get; private set; } = true;
+    public static bool RecordCut { get; private set; } = true;
     public static bool RecordPaste { get; private set; } = true;
     public static bool RecordClick { get; private set; } = true;
+    public static bool RecordDragDrop { get; private set; } = true;
     /// <summary>ボタン以外のクリックも記録する（切が最初の値）。</summary>
     public static bool RecordAllClicks { get; private set; } = false;
     /// <summary>記録しないアプリ（プロセス名の一覧）。パスワード管理アプリの
@@ -47,6 +49,8 @@ public static class AppSettings
             EdgeDelayMs = Int(root, "EdgeDelayMs", 500);
             UseHotkey = Bool(root, "UseHotkey", true);
             RecordCopy = Bool(root, "RecordCopy", true);
+            RecordCut = Bool(root, "RecordCut", true);
+            RecordDragDrop = Bool(root, "RecordDragDrop", true);
             RecordPaste = Bool(root, "RecordPaste", true);
             RecordClick = Bool(root, "RecordClick", true);
             RecordAllClicks = Bool(root, "RecordAllClicks", false);
@@ -77,6 +81,8 @@ public static class AppSettings
                 ["EdgeDelayMs"] = EdgeDelayMs,
                 ["UseHotkey"] = UseHotkey,
                 ["RecordCopy"] = RecordCopy,
+                ["RecordCut"] = RecordCut,
+                ["RecordDragDrop"] = RecordDragDrop,
                 ["RecordPaste"] = RecordPaste,
                 ["RecordClick"] = RecordClick,
                 ["RecordAllClicks"] = RecordAllClicks,
@@ -98,6 +104,8 @@ public static class AppSettings
     public static void SetEdgeDelayMs(int v) { EdgeDelayMs = v; Save(); }
     public static void SetUseHotkey(bool v) { UseHotkey = v; Save(); }
     public static void SetRecordCopy(bool v) { RecordCopy = v; Save(); }
+    public static void SetRecordCut(bool v) { RecordCut = v; Save(); }
+    public static void SetRecordDragDrop(bool v) { RecordDragDrop = v; Save(); }
     public static void SetRecordPaste(bool v) { RecordPaste = v; Save(); }
     public static void SetRecordClick(bool v) { RecordClick = v; Save(); }
     public static void SetRecordAllClicks(bool v) { RecordAllClicks = v; Save(); }

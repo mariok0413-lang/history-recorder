@@ -138,12 +138,20 @@
                   <TextBlock Text="コピー" VerticalAlignment="Center" />
                 </DockPanel>
                 <DockPanel>
+                  <ToggleSwitch x:Name="RecordCutSwitch" DockPanel.Dock="Right" />
+                  <TextBlock Text="切り取り" VerticalAlignment="Center" />
+                </DockPanel>
+                <DockPanel>
                   <ToggleSwitch x:Name="RecordPasteSwitch" DockPanel.Dock="Right" />
                   <TextBlock Text="貼り付け" VerticalAlignment="Center" />
                 </DockPanel>
                 <DockPanel>
                   <ToggleSwitch x:Name="RecordClickSwitch" DockPanel.Dock="Right" />
                   <TextBlock Text="クリック" VerticalAlignment="Center" />
+                </DockPanel>
+                <DockPanel>
+                  <ToggleSwitch x:Name="RecordDragDropSwitch" DockPanel.Dock="Right" />
+                  <TextBlock Text="ドラッグ&amp;ドロップ" VerticalAlignment="Center" />
                 </DockPanel>
                 <DockPanel>
                   <ToggleSwitch x:Name="RecordAllClicksSwitch" DockPanel.Dock="Right" />

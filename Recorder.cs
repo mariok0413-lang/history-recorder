@@ -27,7 +27,13 @@ public sealed class Recorder : IDisposable
     private uint _lastClipSeq;
     private ForegroundInfo? _lastFg;
     private DateTime _cutPendingUntil = DateTime.MinValue;
+    private string _cutPendingApp = "";
+    private uint _cutBaseSeq;
+    private readonly SemaphoreSlim _clipGate = new(1, 1);
     private Point? _dragStart;
+    private ElementInfo? _pressElement;
+    private volatile bool _pressElementReady;
+    private Point _pressPt;
     private static readonly HashSet<string> DraggableTypes = new() { "ListItem", "DataItem", "TreeItem" };
     private string _lastAppKey = "";
     private string _lastCopiedSummary = "";
@@ -150,22 +156,20 @@ public sealed class Recorder : IDisposable
         if (seq == _lastClipSeq) return;
         _lastClipSeq = seq;
 
-        if (IsExcluded(fg) || !AppSettings.RecordCopy)
-        {
-            // 記録しなかったコピーは、貼り付けの時に前のコピーの内容が
-            // 付かないよう、控えを空にする
-            _lastCopiedSummary = "";
-            return;
-        }
-
-        // 直前に切り取りのキー（Ctrl+X / Shift+Delete）が押されていたら、
-        // このクリップボードの変化は「切り取り」として記録する（扱いはコピーと同じ）
-        var clipKind = DateTime.Now <= _cutPendingUntil ? EventKind.Cut : EventKind.Copy;
-        if (clipKind == EventKind.Cut) _cutPendingUntil = DateTime.MinValue;
-
+        if (!await _clipGate.WaitAsync(0)) return;
         try
         {
-            // 「記録しないで」という印の付いたコピーは中身を読まない
+            if (IsExcluded(fg))
+            {
+                // 記録しなかったコピーは、貼り付けの時に前のコピーの内容が
+                // 付かないよう、控えを空にする
+                _lastCopiedSummary = "";
+                return;
+            }
+
+            // 「記録しないで」という印の付いたコピーは中身を読まない。
+            // あわせて、ファイルの切り取りかどうか（Preferred DropEffect）も見る
+            var cutByEffect = false;
             var formats = await _clipboard.GetFormatsAsync();
             if (formats != null)
             {
@@ -184,7 +188,27 @@ public sealed class Recorder : IDisposable
                         return;
                     }
                 }
+                if (formats.Contains("Preferred DropEffect"))
+                {
+                    var raw = await _clipboard.GetDataAsync("Preferred DropEffect") as byte[];
+                    // 2 = MOVE（切り取り）。右クリックの切り取りもこの印で分かる
+                    if (raw is { Length: >= 4 } && BitConverter.ToUInt32(raw, 0) == 2) cutByEffect = true;
+                }
             }
+
+            // 切り取りの判定：ファイルは上の印、文字などはキーの印
+            // （キーを押したアプリと同じで、印より後の変化の時だけ）
+            var cutByKey = DateTime.Now <= _cutPendingUntil
+                && seq != _cutBaseSeq
+                && string.Equals(fg.ProcessName, _cutPendingApp, StringComparison.OrdinalIgnoreCase);
+            var clipKind = cutByEffect || cutByKey ? EventKind.Cut : EventKind.Copy;
+            if (clipKind == EventKind.Cut)
+            {
+                _cutPendingUntil = DateTime.MinValue;
+                _cutPendingApp = "";
+            }
+            if (clipKind == EventKind.Copy && !AppSettings.RecordCopy) { _lastCopiedSummary = ""; return; }
+            if (clipKind == EventKind.Cut && !AppSettings.RecordCut) { _lastCopiedSummary = ""; return; }
 
             var text = await _clipboard.GetTextAsync();
             if (!string.IsNullOrEmpty(text))
@@ -225,6 +249,7 @@ public sealed class Recorder : IDisposable
             }
         }
         catch { /* クリップボードが他アプリに掴まれている時などは読み飛ばす */ }
+        finally { _clipGate.Release(); }
     }
 
     // ---------- クリック／ドラッグ&ドロップ ----------
@@ -237,6 +262,19 @@ public sealed class Recorder : IDisposable
                 var data = Marshal.PtrToStructure<Native.MsLlHookStruct>(lParam);
                 var pt = data.Pt;
                 _dragStart = pt;
+                // 押した場所の部品は、この時点で1回だけ調べて持っておく
+                // （クリックの記録と、ドラッグ&ドロップの判定で共用する。
+                // 離した後に調べ直すと、別の物になっていることがあるため）
+                _pressElement = null;
+                _pressElementReady = false;
+                _pressPt = pt;
+                var pressPt = pt;
+                Task.Run(() =>
+                {
+                    try { _pressElement = Native.ElementAtPoint(pressPt); }
+                    catch { }
+                    _pressElementReady = true;
+                });
                 var fg = Native.GetForeground();
                 if (AppSettings.RecordClick && !IsExcluded(fg))
                 {
@@ -245,7 +283,14 @@ public sealed class Recorder : IDisposable
                     if (doShot) _lastClickShot = now;
                     Task.Run(() =>
                     {
-                        var element = Native.ElementAtPoint(pt);
+                        // 部品は、押した時に調べた物を共用する
+                        var waited = 0;
+                        while (!_pressElementReady && waited < 300)
+                        {
+                            Thread.Sleep(15);
+                            waited += 15;
+                        }
+                        var element = _pressPt == pt ? _pressElement : Native.ElementAtPoint(pt);
                         // 押した場所の持ち主を調べる。部品から取れなければ、
                         // その場所の窓から取る。除く相手なら記録も画像も残さない。
                         // 持ち主が最後まで分からない時は、画像を残さない
@@ -295,7 +340,7 @@ public sealed class Recorder : IDisposable
                 var dx = endPt.X - startPt.X;
                 var dy = endPt.Y - startPt.Y;
                 // 一定より動かして離した時だけ、ドラッグ&ドロップとして見る
-                if (dx * dx + dy * dy >= 100 && AppSettings.RecordClick)
+                if (dx * dx + dy * dy >= 100 && AppSettings.RecordDragDrop)
                 {
                     var fg = Native.GetForeground();
                     Task.Run(() => HandleDragDrop(startPt, endPt, fg));
@@ -314,14 +359,23 @@ public sealed class Recorder : IDisposable
     /// </summary>
     private void HandleDragDrop(Point start, Point end, ForegroundInfo fgAtUp)
     {
-        var startEl = Native.ElementAtPoint(start);
+        // 掴んだ物は、押した時に調べた物を使う（離した後に調べ直さない）
+        var waited = 0;
+        while (!_pressElementReady && waited < 300)
+        {
+            Thread.Sleep(15);
+            waited += 15;
+        }
+        var startEl = _pressPt == start ? _pressElement : Native.ElementAtPoint(start);
         if (startEl == null || string.IsNullOrWhiteSpace(startEl.Name)) return;
         if (!DraggableTypes.Contains(startEl.ControlType)) return;
         var startOwner = startEl.ProcessName;
-        if (!string.IsNullOrEmpty(startOwner)
-            && (IsPasswordManager(startOwner)
-                || AppSettings.IsUserExcluded(startOwner)
-                || startOwner == OwnProcess))
+        if (string.IsNullOrEmpty(startOwner)) startOwner = Native.WindowOwnerProcessName(start);
+        // 掴んだ物の持ち主が分からない時は、記録しない
+        if (string.IsNullOrEmpty(startOwner)) return;
+        if (IsPasswordManager(startOwner)
+            || AppSettings.IsUserExcluded(startOwner)
+            || startOwner == OwnProcess)
         {
             return;
         }
@@ -336,13 +390,17 @@ public sealed class Recorder : IDisposable
         {
             return;
         }
+        // 別のアプリへ運んだ時は、元のアプリを付ける（同じアプリ内なら付けない）
+        var summary = string.Equals(startOwner, dropOwner, StringComparison.OrdinalIgnoreCase)
+            ? startEl.Name
+            : $"{startEl.Name}（{startOwner} から）";
         var ev = new HistoryEvent
         {
             Time = DateTime.Now,
             Kind = EventKind.DragDrop,
             AppName = dropOwner,
             WindowTitle = dropOwner == fgAtUp.ProcessName ? fgAtUp.WindowTitle : "",
-            Summary = startEl.Name,
+            Summary = summary,
             Detail = startEl.Name,
             ElementName = startEl.Name
         };
@@ -357,11 +415,21 @@ public sealed class Recorder : IDisposable
             try
             {
                 var data = Marshal.PtrToStructure<Native.KbLlHookStruct>(lParam);
-                // 切り取りのキーを見たら印を付ける（次のクリップボードの変化が切り取り）
+                // 切り取りのキーを見たら印を付ける（次のクリップボードの変化が切り取り）。
+                // 印を付ける前に、まだ処理していないクリップボードの変化を先に
+                // 済ませておく（前のコピーを切り取りと間違えないため）。
+                // 判定には、印を付けた時点の番号より後の変化だけを使う。
                 var isCut =
                     (data.VkCode == Native.VK_X && Native.IsKeyDown(Native.VK_CONTROL)) ||
                     (data.VkCode == Native.VK_DELETE && Native.IsKeyDown(Native.VK_SHIFT));
-                if (isCut) _cutPendingUntil = DateTime.Now.AddSeconds(2);
+                if (isCut)
+                {
+                    var fgNow = Native.GetForeground();
+                    _ = CheckClipboardAsync(fgNow);
+                    _cutPendingApp = fgNow.ProcessName;
+                    _cutBaseSeq = Native.GetClipboardSequenceNumber();
+                    _cutPendingUntil = DateTime.Now.AddSeconds(2);
+                }
                 var isPaste =
                     (data.VkCode == Native.VK_V && Native.IsKeyDown(Native.VK_CONTROL)) ||
                     (data.VkCode == Native.VK_INSERT && Native.IsKeyDown(Native.VK_SHIFT));
