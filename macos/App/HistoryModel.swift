@@ -14,6 +14,7 @@ final class HistoryModel {
     private(set) var movingForward = true
     var showsGuide = false
     let options = RecordingOptions()
+    let updater = Updater()
     /// ツリーに出す物の絞り込み。日付を変えても続き、開き直すと「すべて」に戻る
     var filter = TreeFilter() {
         didSet { if isLoaded, filter != oldValue { rebuild(followNewest: false) } }
@@ -69,6 +70,7 @@ final class HistoryModel {
                 cleaned = today
                 deleteOldLogs()
             }
+            updater.checkIfDue()
             try? await Task.sleep(for: .seconds(1))
             if permissions.refresh() { recorder.permissionsChanged() }
         }

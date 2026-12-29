@@ -103,6 +103,7 @@ struct SettingsView: View {
                     }
                     LabeledContent("保存先") { Button("開く") { model.openFolder() } }
                 }
+                UpdateSettings(updater: model.updater)
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)

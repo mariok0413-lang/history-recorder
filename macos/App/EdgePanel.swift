@@ -285,6 +285,7 @@ private struct EdgePanelView: View {
         VStack(spacing: 0) {
             header
             FilterBar(model: model)
+            UpdateNotice(updater: model.updater)
             Divider().opacity(0.5)
             ZStack {
                 if !model.rows.isEmpty {
