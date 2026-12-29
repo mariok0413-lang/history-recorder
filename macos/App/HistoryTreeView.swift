@@ -57,6 +57,8 @@ struct RowWidths {
     private static let heading = NSFont.boldSystemFont(ofSize: NSFont.preferredFont(forTextStyle: .title3).pointSize)
     /// 開いた画像を見やすく出せる幅（Windows 版と同じ）
     private static let detail: CGFloat = 480
+    /// ウィンドウの題名はこの長さまで。長い題名1つのために、パネルが広がりすぎないようにする
+    static let title: CGFloat = 320
 
     mutating func widest(_ rows: [TreeRow], day: String) -> CGFloat {
         if day != self.day { (self.day, known) = (day, [:]) }
@@ -74,7 +76,7 @@ struct RowWidths {
         let base = 28 + CGFloat(row.depth) * Metrics.indent + Metrics.chevron + 6 + 6
         switch row.content {
         case .minute(let text): return base + size(text, heading)
-        case .app(let name, let title): return base + size(name, bold) + (title.isEmpty ? 0 : 8 + size(title, body))
+        case .app(let name, let title): return base + size(name, bold) + (title.isEmpty ? 0 : 8 + min(size(title, body), Self.title))
         case .event(let event): // 時刻、絵、種類、要約
             return base + size("00:00:00", body) + 8 + 28 + size(event.kind.label, body) + 8 + size(event.rowText, body)
         case .detail(let event): return base + (event.imageFile == nil ? min(size(event.detail, body), detail) : detail)
@@ -143,7 +145,11 @@ private struct TreeRowView: View {
         case .app(let name, let title):
             HStack(spacing: 8) {
                 Text(name).fontWeight(.semibold).layoutPriority(1)
-                if !title.isEmpty { Text(title).foregroundStyle(.secondary) }
+                if !title.isEmpty {
+                    Text(title).foregroundStyle(.secondary)
+                        .frame(maxWidth: RowWidths.title, alignment: .leading)
+                        .help(title) // 省いた時も、マウスを置けば全部読める
+                }
             }
         case .event(let event):
             HStack(spacing: 8) {
