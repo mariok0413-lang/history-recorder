@@ -101,11 +101,13 @@ struct RowWidths {
             return base + size("00:00:00", body) + 8 + 28 + size(kind.label, body) + 8 + size("\(count)件", body)
         case .member(let event):
             let text = event.listed
-            let widest = [text.title, text.note].flatMap { $0.split(separator: "\n").prefix(8) }.map { size(String($0), body) }.max() ?? 0
+            let widest = [text.title, event.place.map { "場所：\($0)" } ?? "", text.note].flatMap { $0.split(separator: "\n").prefix(8) }.map { size(String($0), body) }.max() ?? 0
             return base + size("00:00:00", body) + 8 + (event.imageFile == nil ? 0 : MemberView.small.width + 8) + min(widest, title)
         case .step(let text): return base + size(text, bold)
         case .item(let name, let place): return base + size(name, body) + 8 + min(size(place, body), Self.title)
-        case .detail(let event): return base + (event.imageFile == nil ? min(size(event.detail, body), detail) : detail)
+        case .detail(let event):
+            guard event.imageFile == nil else { return base + detail }
+            return base + min(max(size(event.detail, body), size(event.place.map { "場所：\($0)" } ?? "", body)), detail)
         }
     }
 
@@ -299,6 +301,7 @@ private struct MemberView: View {
                         Button(showsAll ? "一部を表示" : "すべて表示") { withAnimation(HistoryModel.spring) { showsAll.toggle() } }
                             .buttonStyle(.link)
                     }
+                    if let place = event.place { PlaceLine(place: place) }
                 }
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
@@ -369,7 +372,19 @@ private struct DetailView: View {
                     .frame(maxWidth: 640, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let place = event.place { PlaceLine(place: place).frame(maxWidth: 640, alignment: .leading) }
         }
+    }
+}
+
+/// 「場所：Finder　書類」の行
+private struct PlaceLine: View {
+    let place: String
+
+    var body: some View {
+        Text("\(Text("場所：").foregroundStyle(.secondary))\(place)")
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

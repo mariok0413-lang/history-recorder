@@ -174,6 +174,19 @@ struct TreeTests {
             == ["a.txt", "元 → 先\nドラッグ：/元/a.txt\nドロップ：/先/a.txt"])
     }
 
+    /// コピー・切り取り・貼り付けは、どこでしたかを出す。題名を残さないアプリは名前だけ
+    @Test func showsWhereItHappened() {
+        func made(_ kind: EventKind, _ app: String, _ title: String) -> HistoryEvent {
+            HistoryEvent(time: .now, kind: kind, appName: app, windowTitle: title, summary: kind.label)
+        }
+        for kind in [EventKind.copy, .cut, .paste] {
+            #expect(made(kind, "Finder", "書類").place == "Finder　書類")
+            #expect(made(kind, "メモ", "").place == "メモ")
+            #expect(made(kind, "Finder", "書類").hasDetail) // 中身が分からない貼り付けも、開いて場所を見られる
+        }
+        for kind in [EventKind.click, .drag, .appSwitch] { #expect(made(kind, "Finder", "書類").place == nil) }
+    }
+
     /// 開いて見ている操作がまとまる時は、まとめた枝も開いておく。自分で閉じた枝は開け直さない
     @Test func newRunKeepsOpenDetailsVisible() {
         let two = [event("10:00:01", "A", detail: "x"), event("10:00:02", "A")]

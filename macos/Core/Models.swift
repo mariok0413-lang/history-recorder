@@ -40,7 +40,14 @@ struct HistoryEvent: Hashable, Sendable {
     var elementName: String?
 
     var hasDetail: Bool {
-        !detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || imageFile != nil
+        !detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || imageFile != nil || place != nil
+    }
+
+    /// コピー・切り取り・貼り付けをした場所。「Finder　書類」のように、アプリとウインドウの題名で表す。
+    var place: String? {
+        guard [.copy, .cut, .paste].contains(kind) else { return nil }
+        let names = [appName, windowTitle].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        return names.isEmpty ? nil : names.joined(separator: "　")
     }
 }
 
