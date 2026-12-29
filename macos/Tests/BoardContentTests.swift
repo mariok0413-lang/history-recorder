@@ -65,6 +65,16 @@ struct BoardContentTests {
         #expect(windows.drag == .init(item: "a.png", payload: "a.png", from: "explorer「書類」", to: "chrome"))
     }
 
+    @Test func menuItemsAreRecognized() {
+        for name in ["貼り付け", "貼り付け お6V", "ペースト ⌘V", "ペーストしてスタイルを合わせる", "Paste and Match Style"] {
+            #expect(Privacy.menuCommand(name) == .paste)
+        }
+        for name in ["切り取り", "カット ⌘X", "Cut"] { #expect(Privacy.menuCommand(name) == .cut) }
+        for name in ["コピー", "ペーストボード", "貼り付け先", "カットアウト", "Cute", "すべて選択", ""] {
+            #expect(Privacy.menuCommand(name) == nil)
+        }
+    }
+
     @Test func newKindsKeepTheirNumbers() {
         #expect(EventKind.cut.rawValue == 6)
         #expect(EventKind.drag.rawValue == 7)

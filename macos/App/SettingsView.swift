@@ -49,6 +49,14 @@ struct SettingsView: View {
                     Toggle("コピー", isOn: $options.copies)
                     Toggle("切り取り", isOn: $options.cuts)
                     Toggle("貼り付け", isOn: $options.pastes)
+                    // 入りにしていても、許可がないと記録できない。黙って抜けるのを防ぐ
+                    if options.pastes || options.cuts, !model.permissions.granted.contains(.paste) {
+                        LabeledContent {
+                            Button("許可する") { model.permissions.request(.paste) }
+                        } label: {
+                            warning("貼り付けと切り取りの記録には、「入力監視」の許可が必要です")
+                        }
+                    }
                     Toggle("クリック", isOn: $options.clicks)
                     Toggle("ボタン以外のクリックも記録", isOn: $options.allClicks).disabled(!options.clicks)
                     Toggle("ドラッグ&ドロップ", isOn: $options.drags)

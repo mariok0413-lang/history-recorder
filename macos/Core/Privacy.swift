@@ -33,4 +33,21 @@ enum Privacy {
         // かな入力などで文字が英字にならない時は、キーの位置で見る
         return keyCode == 9 ? .paste : keyCode == 7 ? .cut : nil
     }
+
+    /// メニューの中で押した項目の名前が、貼り付けか切り取りか。
+    /// 名前は画面から読み取るので、右端の「⌘V」が「お6V」のように付いてくることがある。
+    static func menuCommand(_ name: String) -> Shortcut? {
+        let text = name.trimmingCharacters(in: .whitespaces).lowercased()
+        func matches(_ words: [String]) -> Bool {
+            words.contains { word in
+                guard text.hasPrefix(word) else { return false }
+                // 「ペーストボード」「貼り付け先」のような、別の言葉は含めない
+                return text.dropFirst(word.count).first.map { $0.isWhitespace || $0 == "⌘" } ?? true
+            }
+        }
+        if matches(["貼り付け", "貼付け", "ペースト", "paste"]) || text.hasPrefix("ペーストして") || text.hasPrefix("貼り付けて") {
+            return .paste
+        }
+        return matches(["切り取り", "切り取る", "カット", "cut"]) ? .cut : nil
+    }
 }

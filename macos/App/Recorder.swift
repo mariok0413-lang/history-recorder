@@ -29,6 +29,8 @@ final class Recorder {
     }
     /// ⌘X を押した時刻とアプリ。直後にクリップボードが変わったら、コピーではなく切り取り
     private var cutting: (time: Date, pid: pid_t)?
+    /// メニューの項目を押した時刻と、それが貼り付け・切り取りだったか（名前の読み取りが終わると決まる）
+    private var menuPress: (time: Date, command: Task<Privacy.Shortcut?, Never>)?
     /// マウスを押した時の様子。離すまでにドラッグ用の置き場所が変わっていたら、何かを運んだと分かる
     private var press: (count: Int, point: CGPoint, place: Task<Place?, Never>)?
 
@@ -155,16 +157,20 @@ final class Recorder {
         lastChangeCount = count
 
         let types = NSPasteboard.general.types?.map(\.rawValue) ?? []
-        let isCut = cutting.map { $0.pid == app?.pid && Date.now.timeIntervalSince($0.time) < 1 } ?? false
+        let cutByKey = cutting.map { $0.pid == app?.pid && Date.now.timeIntervalSince($0.time) < 1 } ?? false
         cutting = nil
-        guard isCut ? options.cuts : options.copies, let app, !skips(app), !Privacy.isConcealed(types: types) else {
+        let menu = menuPress.flatMap { Date.now.timeIntervalSince($0.time) < 1.5 ? $0.command : nil }
+        guard options.cuts || options.copies, let app, !skips(app), !Privacy.isConcealed(types: types) else {
             // 直後の貼り付けに、ひとつ前のコピーの内容を付けてしまわないよう消しておく
             lastCopiedSummary = ""
             return
         }
         let time = Date.now
         reading = Task {
-            guard let copied = await Self.readClipboard(expecting: count) else {
+            async let content = Self.readClipboard(expecting: count)
+            var isCut = cutByKey
+            if !isCut, let menu { isCut = await menu.value == .cut }
+            guard let copied = await content, isCut ? options.cuts : options.copies else {
                 lastCopiedSummary = ""
                 return
             }
@@ -181,10 +187,9 @@ final class Recorder {
 
     // MARK: - 貼り付け
 
-    private func pasted() {
+    private func pasted(at time: Date = .now) {
         checkClipboard(from: frontApp())
         guard options.pastes, let app = frontApp(), !skips(app) else { return }
-        let time = Date.now
         let reading = reading
         Task {
             await reading?.value // コピー直後の貼り付けでも、今コピーした内容と結び付ける
@@ -252,7 +257,7 @@ final class Recorder {
     // MARK: - クリック
 
     private func clicked(at point: CGPoint) {
-        guard options.clicks, let front = frontApp(), !front.isExcluded else { return }
+        guard options.clicks || options.pastes || options.cuts, let front = frontApp(), !front.isExcluded else { return }
         let time = Date.now
         let mayShoot = time.timeIntervalSince(lastShot) > 0.35
         if mayShoot { lastShot = time }
@@ -263,8 +268,23 @@ final class Recorder {
         let isLink = Self.cursorIs(.pointingHand)
         let isDock = Self.isInDock(point)
         let keepsAll = options.allClicks
+        let keepsClick = options.clicks
+        let (names, name) = AsyncStream.makeStream(of: String?.self)
+        let command = Task { () -> Privacy.Shortcut? in
+            guard await Self.isMenu(at: point) else { return nil }
+            for await name in names { return name.flatMap(Privacy.menuCommand) }
+            return nil
+        }
+        menuPress = (time, command)
+        Task {
+            // 前面のアプリが変わっていたら、どこに貼り付けたか分からないので残さない
+            if await command.value == .paste, frontApp()?.pid == front.pid { pasted(at: time) }
+        }
 
         Task {
+            defer { name.finish() }
+            // クリックを記録しない設定の時は、メニューの上でなければ画面を写さない
+            if !keepsClick, await !Self.isMenu(at: point) { return }
             async let shooting = mayShoot ? ClickCapture.shoot(click: point) : nil
             // 後ろにあるウィンドウを押した時は、押された側のアプリの操作として扱う
             let app = await Self.owner(at: point) ?? front
@@ -272,22 +292,24 @@ final class Recorder {
             guard !skips(app), isRecording else { return }
             let title = await Self.title(app)
             var image: String?
-            var name: String?
+            var label: String?
             if let shot {
                 let local = CGPoint(x: point.x - shot.crop.minX, y: point.y - shot.crop.minY)
                 let found = await ButtonFinder.find(in: shot.image, size: shot.crop.size, click: local, readsName: !isText)
+                name.yield(found.name)
+                guard keepsClick else { return }
                 // 何でもない所のクリックは、画像も残さずに捨てる
                 guard keepsAll || isLink || isDock || (found.isButton && !isText) else { return }
-                name = found.name
+                label = found.name
                 let bounds = found.frame?.offsetBy(dx: shot.crop.minX, dy: shot.crop.minY)
                 image = await ClickCapture.save(shot, click: point, bounds: bounds, time: time, to: imgDir)
-            } else if !keepsAll, CGPreflightScreenCaptureAccess() {
+            } else if !keepsClick || !keepsAll && CGPreflightScreenCaptureAccess() {
                 return // ダブルクリックの2回目など。1回目が記録されているので重ねない
             }
             emit(HistoryEvent(
                 time: time, kind: .click, appName: isDock ? "Dock" : app.name, windowTitle: isDock ? "" : title,
-                summary: name.map { "「\($0.truncated(to: 60, suffix: "…"))」をクリック" } ?? "クリック",
-                detail: name ?? "", imageFile: image, elementName: name))
+                summary: label.map { "「\($0.truncated(to: 60, suffix: "…"))」をクリック" } ?? "クリック",
+                detail: label ?? "", imageFile: image, elementName: label))
         }
     }
 
@@ -312,5 +334,6 @@ final class Recorder {
     @concurrent private static func title(_ app: AppInfo, at point: CGPoint) async -> String {
         SystemProbe.windowTitle(pid: app.pid, at: point)
     }
+    @concurrent private static func isMenu(at point: CGPoint) async -> Bool { SystemProbe.isMenu(at: point) }
     @concurrent private static func owner(at point: CGPoint) async -> AppInfo? { SystemProbe.owner(at: point) }
 }

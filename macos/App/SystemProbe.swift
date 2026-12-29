@@ -64,6 +64,19 @@ enum SystemProbe {
         return ""
     }
 
+    /// その場所にあるのが、開いているメニュー（右クリックや、メニューバーの一覧）か。
+    static func isMenu(at point: CGPoint) -> Bool {
+        for window in windows() {
+            guard window[kCGWindowAlpha as String] as? Double ?? 1 > 0,
+                  let dictionary = window[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: dictionary), bounds.contains(point) else { continue }
+            let layer = window[kCGWindowLayer as String] as? Int ?? 0
+            if layer == Int(CGWindowLevelForKey(.popUpMenuWindow)) { return true }
+            if layer == 0 { return false } // 手前から見て、普通のウィンドウに当たったら終わり
+        }
+        return false
+    }
+
     /// その場所に見えているウィンドウの持ち主。point は左上が原点の画面座標。
     static func owner(at point: CGPoint) -> AppInfo? {
         for window in windows() {
