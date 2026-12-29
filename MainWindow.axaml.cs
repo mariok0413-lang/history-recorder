@@ -1,8 +1,11 @@
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Threading;
 
 namespace HistoryRecorder;
@@ -21,6 +24,7 @@ public partial class MainWindow : Window
     private bool _refreshQueued;
     private bool _pinned;
     private bool _allowClose;
+    private List<TreeNode> _roots = new();
 
     public event Action? RecordingStateChanged;
     public bool IsRecording => _recorder?.IsRecording ?? false;
@@ -201,6 +205,50 @@ public partial class MainWindow : Window
     {
         DateLabelEl.Text = $"{_shownDay:yyyy/MM/dd}";
         var events = Store.LoadDay(_shownDay);
-        HistoryTreeEl.ItemsSource = TreeBuilder.Build(events);
+        _roots = TreeBuilder.Build(events);
+        HistoryTreeEl.ItemsSource = _roots;
+        AdjustWidth();
+    }
+
+    // 横スクロールは出さない。その代わり、階層の深さと文字の長さに合わせて
+    // パネルの幅を広げる（最小600、最大でも画面の作業領域の92%まで）。
+    private void AdjustWidth()
+    {
+        const double minWidth = 600;
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        var maxWidth = minWidth;
+        if (screen != null)
+            maxWidth = Math.Max(minWidth, Math.Min(1200, screen.WorkingArea.Width / screen.Scaling * 0.92));
+        var target = Math.Clamp(MeasureNodes(_roots, 0) + 56, minWidth, maxWidth);
+        if (Math.Abs(Width - target) < 0.5) return;
+        Width = target;
+        if (IsVisible) PositionPanel();
+    }
+
+    private double MeasureNodes(IEnumerable<TreeNode> nodes, int depth)
+    {
+        var max = 0.0;
+        foreach (var node in nodes)
+        {
+            var w = depth * 20.0 + MeasureText(node);
+            if (node is EventDetailNode { HasImage: true }) w = Math.Max(w, depth * 20.0 + 480);
+            max = Math.Max(max, w);
+            if (node.Children.Count > 0)
+                max = Math.Max(max, MeasureNodes(node.Children, depth + 1));
+        }
+        return max;
+    }
+
+    private static double MeasureText(TreeNode node)
+    {
+        var (size, weight) = node switch
+        {
+            MinuteNode => (14.0, FontWeight.Bold),
+            AppNode => (14.0, FontWeight.SemiBold),
+            _ => (14.0, FontWeight.Normal),
+        };
+        var ft = new FormattedText(node.Title, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(Typeface.Default.FontFamily, FontStyle.Normal, weight), size, Brushes.Black);
+        return ft.Width + 28; // 開閉の印と余白ぶん
     }
 }

@@ -35,7 +35,7 @@
           </DockPanel>
         </StackPanel>
       </Border>
-      <TreeView x:Name="HistoryTree" Margin="6">
+      <TreeView x:Name="HistoryTree" Margin="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <TreeView.DataTemplates>
           <TreeDataTemplate DataType="local:MinuteNode" ItemsSource="{Binding Children}">
             <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" Margin="2,3" />
