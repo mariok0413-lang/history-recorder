@@ -10,6 +10,10 @@ struct TreeNode: Identifiable, Sendable {
         /// 「アクティブ」の中の1件。切り替えた時刻と、その時のアプリ
         case switched(time: Date, name: String, title: String)
         case event(HistoryEvent)
+        /// 続けてした同じ操作をまとめる枝。時刻は一番新しい操作の物
+        case run(EventKind, time: Date, count: Int)
+        /// まとめた枝の中の1件
+        case member(HistoryEvent)
         case detail(HistoryEvent)
         /// ドラッグ&ドロップの中の「ドラッグ」「ドロップ」
         case step(String)
@@ -53,6 +57,9 @@ struct TreeFilter: Equatable, Sendable {
 }
 
 enum TreeBuilder {
+    /// 同じ操作がこの回数以上続いたら、1行にまとめる
+    static let runLength = 3
+
     /// 「分 → アプリ → 操作」に新しい順で組み立てる。
     /// id は古い側の記録を基準に決めるので、新しい記録が増えても変わらない（開閉の状態が保たれる）。
     static func build(_ events: [HistoryEvent], filter: TreeFilter = TreeFilter()) -> [TreeNode] {
@@ -70,12 +77,21 @@ enum TreeBuilder {
                         ? .switched(time: group.items.last!.element.time, name: group.key[0], title: group.key[1])
                         : .app(name: group.key[0], title: group.key[1]),
                     // 操作のある枝では、切り替えは枝ができること自体で分かるので行を出さない（記録には残る）
-                    children: group.items.filter { $0.element.kind != .appSwitch }.map { item in
-                        TreeNode(
-                            id: "e\(item.offset)",
-                            content: .event(item.element),
-                            children: inside(item.element, offset: item.offset)
-                        )
+                    children: chunks(group.items.filter { $0.element.kind != .appSwitch }, by: \.element.kind).flatMap { run in
+                        let isLong = run.items.count >= runLength
+                        let nodes = run.items.map { item in
+                            TreeNode(
+                                id: "e\(item.offset)",
+                                content: isLong ? .member(item.element) : .event(item.element),
+                                children: inside(item.element, offset: item.offset)
+                            )
+                        }
+                        guard isLong else { return nodes }
+                        return [TreeNode(
+                            id: "r\(run.items.last!.offset)",
+                            content: .run(run.key, time: run.items[0].element.time, count: nodes.count),
+                            children: nodes
+                        )]
                     }
                 )
             }
@@ -124,6 +140,17 @@ enum TreeBuilder {
             if !found.isEmpty { return found }
         }
         return []
+    }
+
+    /// 新しくまとまった枝のうち、中で開いている物がある枝。見ている途中の詳細が、急に隠れないように開いておく。
+    static func newRuns(in roots: [TreeNode], since previous: [TreeNode], holding expanded: Set<String>) -> Set<String> {
+        func runs(_ roots: [TreeNode]) -> [TreeNode] {
+            roots.flatMap(\.children).flatMap(\.children).filter { if case .run = $0.content { true } else { false } }
+        }
+        let known = Set(runs(previous).map(\.id))
+        return Set(runs(roots).filter { run in
+            !known.contains(run.id) && run.children.contains { expanded.contains($0.id) }
+        }.map(\.id))
     }
 
     static func rows(_ roots: [TreeNode], expanded: Set<String>) -> [TreeRow] {

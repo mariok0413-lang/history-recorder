@@ -64,11 +64,22 @@ struct RowWidths {
         if day != self.day { (self.day, known) = (day, [:]) }
         var most: CGFloat = 0
         for row in rows {
-            let width = known[row.id] ?? Self.measure(row)
-            known[row.id] = width
+            let key = Self.key(row)
+            let width = known[key] ?? Self.measure(row)
+            known[key] = width
             most = max(most, width)
         }
         return most
+    }
+
+    /// 同じ記録でも、まとまると見せ方が変わるので、別に覚える
+    private static func key(_ row: TreeRow) -> String {
+        switch row.content {
+        case .run(_, _, let count): "\(row.id)/\(count)"
+        case .member: "\(row.id)/m"
+        case .switched: "\(row.id)/s"
+        default: row.id
+        }
     }
 
     private static func measure(_ row: TreeRow) -> CGFloat {
@@ -82,6 +93,9 @@ struct RowWidths {
             return base + size("00:00:00", body) + 8 + size(name, body) + (title.isEmpty ? 0 : 8 + min(size(title, body), Self.title))
         case .event(let event): // 時刻、絵、種類、要約
             return base + size("00:00:00", body) + 8 + 28 + size(event.kind.label, body) + 8 + size(event.rowText, body)
+        case .run(let kind, _, let count):
+            return base + size("00:00:00", body) + 8 + 28 + size(kind.label, body) + 8 + size("\(count)件", body)
+        case .member(let event): return base + size("00:00:00", body) + 8 + size(event.memberText, body)
         case .step(let text): return base + size(text, bold)
         case .item(let name, let place): return base + size(name, body) + 8 + min(size(place, body), Self.title)
         case .detail(let event): return base + (event.imageFile == nil ? min(size(event.detail, body), detail) : detail)
@@ -177,6 +191,19 @@ private struct TreeRowView: View {
                     .foregroundStyle(event.kind.color)
                     .fixedSize()
                 Text(event.rowText)
+            }
+        case .run(let kind, let time, let count):
+            HStack(spacing: 8) {
+                Text(Timestamp.format(time, "HH:mm:ss")).monospacedDigit().foregroundStyle(.secondary)
+                Label(kind.label, systemImage: kind.symbol)
+                    .foregroundStyle(kind.color)
+                    .fixedSize()
+                Text("\(count)件").monospacedDigit()
+            }
+        case .member(let event):
+            HStack(spacing: 8) {
+                Text(Timestamp.format(event.time, "HH:mm:ss")).monospacedDigit().foregroundStyle(.secondary)
+                Text(event.memberText)
             }
         case .step(let text):
             Text(text).fontWeight(.semibold).foregroundStyle(EventKind.drag.color)
@@ -288,6 +315,9 @@ private extension HistoryEvent {
         let prefix = kind.label + "："
         return text.hasPrefix(prefix) ? String(text.dropFirst(prefix.count)) : text
     }
+
+    /// まとめた枝の中では種類の名前を省く。中身の分からない操作だけは、空の行にならないように名前を出す。
+    var memberText: String { rowText.isEmpty ? kind.label : rowText }
 }
 
 private extension EventKind {

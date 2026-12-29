@@ -133,6 +133,30 @@ struct TreeTests {
         #expect(TreeBuilder.build(events + [active("10:00:06", "A")])[0].children[0].id == "sa4")
     }
 
+    /// 同じ操作が3回以上続いたら、まとめて件数を出す。別の操作が入ったら区切る
+    @Test func gathersRepeatedOperations() {
+        func copy(_ text: String) -> HistoryEvent {
+            HistoryEvent(time: Timestamp.date(from: "2026-12-27T\(text)")!, kind: .copy, appName: "A")
+        }
+        let two = [event("10:00:01", "A"), event("10:00:02", "A")]
+        #expect(TreeBuilder.build(two)[0].children[0].children.map(\.id) == ["e1", "e0"])
+        let events = two + [event("10:00:03", "A", detail: "x"), copy("10:00:04"), event("10:00:05", "A")]
+        let ops = TreeBuilder.build(events)[0].children[0].children
+        #expect(ops.map(\.id) == ["e4", "e3", "r0"])
+        #expect(ops[2].content == .run(.click, time: events[2].time, count: 3))
+        #expect(ops[2].children.map(\.id) == ["e2", "e1", "e0"])
+        #expect(ops[2].children[0].children.map(\.id) == ["d2"]) // 詳細はその中で開ける
+    }
+
+    /// 開いて見ている操作がまとまる時は、まとめた枝も開いておく。自分で閉じた枝は開け直さない
+    @Test func newRunKeepsOpenDetailsVisible() {
+        let two = [event("10:00:01", "A", detail: "x"), event("10:00:02", "A")]
+        let old = TreeBuilder.build(two), new = TreeBuilder.build(two + [event("10:00:03", "A")])
+        #expect(TreeBuilder.newRuns(in: new, since: old, holding: ["e0"]) == ["r0"])
+        #expect(TreeBuilder.newRuns(in: new, since: old, holding: []) == [])
+        #expect(TreeBuilder.newRuns(in: new, since: new, holding: ["e0"]) == [])
+    }
+
     @Test func filterHidesOnlyWhatDoesNotMatch() {
         let at = { (t: String) in Timestamp.date(from: "2026-12-27T\(t)")! }
         let events = [

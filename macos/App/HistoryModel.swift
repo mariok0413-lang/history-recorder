@@ -202,7 +202,9 @@ final class HistoryModel {
 
     private func rebuild(followNewest: Bool) {
         let previous = roots.first
-        roots = TreeBuilder.build(events, filter: filter)
+        let built = TreeBuilder.build(events, filter: filter)
+        expanded.formUnion(TreeBuilder.newRuns(in: built, since: roots, holding: expanded))
+        roots = built
         dayApps = Set(events.map(\.appName).filter { !$0.isEmpty })
         // 一番新しい時刻は開いておく。前の時刻を閉じていた人には、勝手に開いて見せない。
         if let newest = roots.first {
