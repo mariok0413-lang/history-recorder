@@ -47,6 +47,20 @@ public static class Native
         catch { return info; }
     }
 
+    // ---------- 前面ウィンドウの受け渡し ----------
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    /// <summary>今前面にいる窓のハンドル。端から出した時に、入力の向きを戻すために使う。</summary>
+    public static IntPtr ForegroundHandle()
+    {
+        try { return GetForegroundWindow(); } catch { return IntPtr.Zero; }
+    }
+
+    public static void SetForeground(IntPtr hWnd)
+    {
+        try { SetForegroundWindow(hWnd); } catch { }
+    }
+
     // ---------- クリップボード ----------
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
 

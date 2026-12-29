@@ -110,6 +110,9 @@ public partial class MainWindow : Window
         Deactivated += (_, _) =>
         {
             if (_pinned || !IsVisible) return;
+            // 端から出した時は入力を持っていないので、ここでは閉じない
+            // （閉じるのは、マウスが離れた時と Esc とアイコン・キー）
+            if (_openMode == OpenMode.Edge) return;
             _hideTimer?.Stop();
             _hideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             _hideTimer.Tick += (_, _) =>
@@ -186,8 +189,20 @@ public partial class MainWindow : Window
         CloseSettingsViewOnly();
         Reload();
         PositionPanel();
-        Show();
-        Activate();
+        if (mode == OpenMode.Edge)
+        {
+            // 端から出した時は、使っているアプリから入力を奪わない。
+            // 出す直前に前面だった窓へ、入力の向きを戻す。
+            // Esc も自分の物にしない（相手のアプリに届く）。
+            var prev = Native.ForegroundHandle();
+            Show();
+            if (prev != IntPtr.Zero) Native.SetForeground(prev);
+        }
+        else
+        {
+            Show();
+            Activate();
+        }
         FadeIn();
     }
 
@@ -384,12 +399,17 @@ public partial class MainWindow : Window
         FilterListItemsEl.Children.Clear();
         if (mode == "app")
         {
-            // その日に記録のあるアプリ名だけを出す
+            // その日に記録のあるアプリ名を出す。選んでいるアプリは、その日に
+            // 記録がなくても一覧に残す（残さないと外せなくなるため）
             var apps = _roots.OfType<MinuteNode>()
                 .SelectMany(m => m.Children.OfType<AppNode>())
                 .Select(a => a.AppName)
                 .Distinct()
                 .ToList();
+            foreach (var selected in _filterApps)
+            {
+                if (!apps.Contains(selected)) apps.Add(selected);
+            }
             if (apps.Count == 0)
             {
                 FilterListItemsEl.Children.Add(new TextBlock { Text = "この日の記録はありません" });
@@ -655,10 +675,12 @@ public partial class MainWindow : Window
                 AutoDeleteConfirmPanelEl.IsVisible = false;
                 return;
             }
-            if (days == 0)
+            // 確かめるのは、消す範囲が広がる時だけ。日数を長くする時と
+            // 「消さない」に戻す時は、その場で決まる。
+            var widens = days > 0 && (AppSettings.AutoDeleteDays == 0 || days < AppSettings.AutoDeleteDays);
+            if (!widens)
             {
-                // 「消さない」への変更は、消す操作ではないので確認なし
-                AppSettings.SetAutoDeleteDays(0);
+                AppSettings.SetAutoDeleteDays(days);
                 AutoDeleteConfirmPanelEl.IsVisible = false;
                 return;
             }
