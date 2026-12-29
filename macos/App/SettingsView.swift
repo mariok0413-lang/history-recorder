@@ -101,6 +101,7 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    EraseHistory(model: model)
                     LabeledContent("保存先") { Button("開く") { model.openFolder() } }
                 }
                 UpdateSettings(updater: model.updater)

@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// ツリーに出す物を、アプリと操作で絞り込む行。
+/// アプリと操作で絞り込む行。ツリーに出す物と、まとめて消す物を選ぶのに使う。
 struct FilterBar: View {
-    @Bindable var model: HistoryModel
+    @Binding var filter: TreeFilter
+    let apps: [String]
     @State private var open: Group?
 
     private enum Group { case apps, kinds }
@@ -10,12 +11,12 @@ struct FilterBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                button(.apps, "アプリ", chosen: model.filter.apps.sorted())
-                button(.kinds, "操作", chosen: TreeFilter.kinds.filter(model.filter.kinds.contains).map(\.label))
-                if model.filter.isActive {
+                button(.apps, "アプリ", chosen: filter.apps.sorted())
+                button(.kinds, "操作", chosen: TreeFilter.kinds.filter(filter.kinds.contains).map(\.label))
+                if filter.isActive {
                     Button("解除") {
                         withAnimation(HistoryModel.spring) { open = nil }
-                        model.filter = TreeFilter()
+                        filter = TreeFilter()
                     }
                     .buttonStyle(.borderless)
                     .transition(.opacity)
@@ -27,7 +28,7 @@ struct FilterBar: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading, spacing: 6) {
                         switch open {
                         case .apps:
-                            ForEach(model.appNames, id: \.self) { name in
+                            ForEach(apps, id: \.self) { name in
                                 Toggle(name, isOn: contains(name, in: \.apps)).lineLimit(1).help(name)
                             }
                         case .kinds:
@@ -45,9 +46,7 @@ struct FilterBar: View {
                 .transition(.offset(y: -8).combined(with: .opacity))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .animation(HistoryModel.spring, value: model.filter.isActive)
+        .animation(HistoryModel.spring, value: filter.isActive)
     }
 
     private func button(_ group: Group, _ title: String, chosen: [String]) -> some View {
@@ -70,9 +69,9 @@ struct FilterBar: View {
 
     private func contains<T: Hashable>(_ item: T, in set: WritableKeyPath<TreeFilter, Set<T>>) -> Binding<Bool> {
         Binding {
-            model.filter[keyPath: set].contains(item)
+            filter[keyPath: set].contains(item)
         } set: { on in
-            if on { model.filter[keyPath: set].insert(item) } else { model.filter[keyPath: set].remove(item) }
+            if on { filter[keyPath: set].insert(item) } else { filter[keyPath: set].remove(item) }
         }
     }
 }

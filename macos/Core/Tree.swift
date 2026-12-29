@@ -41,8 +41,10 @@ struct TreeFilter: Equatable, Sendable {
     var isActive: Bool { !apps.isEmpty || !kinds.isEmpty }
 
     /// アプリだけで絞った時は、切り替わっただけの枝も残す。操作で絞った時は、当てはまる操作だけにする。
-    func accepts(_ event: HistoryEvent) -> Bool {
-        (apps.isEmpty || apps.contains(event.appName)) && (kinds.isEmpty || kinds.contains(event.kind))
+    func accepts(_ event: HistoryEvent) -> Bool { accepts(app: event.appName, kind: event.kind) }
+
+    func accepts(app: String, kind: EventKind) -> Bool {
+        (apps.isEmpty || apps.contains(app)) && (kinds.isEmpty || kinds.contains(kind))
     }
 }
 

@@ -251,7 +251,7 @@ private final class FirstClickHostingView: NSHostingView<EdgePanelView> {
 
 private struct EdgePanelView: View {
     let controller: EdgePanelController
-    let model: HistoryModel
+    @Bindable var model: HistoryModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -284,7 +284,8 @@ private struct EdgePanelView: View {
     private var history: some View {
         VStack(spacing: 0) {
             header
-            FilterBar(model: model)
+            FilterBar(filter: $model.filter, apps: model.appNames)
+                .padding(.horizontal, 16).padding(.vertical, 8)
             UpdateNotice(updater: model.updater)
             Divider().opacity(0.5)
             ZStack {

@@ -32,6 +32,11 @@ final class HistoryModel {
     @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private var refresh: Task<Void, Never>?
     @ObservationIgnored private var started = false
+    /// 記録のファイルを書き換える仕事。同時に動かさないよう、前の物が終わるのを待つ
+    @ObservationIgnored private var cleaning: Task<Void, Never>?
+    /// まとめて消している間に起きた操作。終わってから書く
+    @ObservationIgnored private var held: [HistoryEvent] = []
+    private(set) var isErasing = false
 
     static let spring = Animation.smooth(duration: 0.42, extraBounce: 0.04)
     private static let guideKey = "didShowPermissionGuide"
@@ -88,14 +93,42 @@ final class HistoryModel {
     func deleteOldLogs() {
         guard options.retention != .forever, Store.sampleRoot == nil,
               let limit = Calendar.current.date(byAdding: .day, value: -options.retention.rawValue, to: .now) else { return }
-        let store = store
-        Task {
+        let store = store, previous = cleaning
+        cleaning = Task {
+            await previous?.value
             await Self.delete(store, before: limit)
             if day < limit { load(day: day) } // 消した日を見ていたら、表示も合わせる
         }
     }
 
     @concurrent private static func delete(_ store: Store, before day: Date) async { store.deleteLogs(before: day) }
+
+    // MARK: - まとめて消す
+
+    func tally() async -> Tally { await Self.tally(store) }
+
+    /// 条件に当てはまる記録を、全部の日から消す。消した件数を返す（消しきれなかった時は nil）。
+    func erase(_ filter: TreeFilter) async -> Int? {
+        guard !isErasing else { return nil }
+        isErasing = true
+        let store = store, previous = cleaning
+        let work = Task { () -> Int? in
+            await previous?.value
+            return await Self.erase(store, filter)
+        }
+        cleaning = Task { _ = await work.value }
+        let count = await work.value
+        isErasing = false
+        for event in held { recorded(event) }
+        held = []
+        load(day: day)
+        return count
+    }
+
+    @concurrent private static func tally(_ store: Store) async -> Tally { store.tally() }
+    @concurrent private static func erase(_ store: Store, _ filter: TreeFilter) async -> Int? {
+        try? store.erase(filter, before: .now)
+    }
 
     // MARK: - 記録
 
@@ -105,6 +138,7 @@ final class HistoryModel {
     }
 
     private func recorded(_ event: HistoryEvent) {
+        if isErasing { return held.append(event) }
         do {
             try store.append(event)
             if errorMessage != nil { withAnimation(Self.spring) { errorMessage = nil } }
