@@ -99,6 +99,9 @@ public static class TreeBuilder
                 curEvents = new List<TreeNode>();
                 curApps!.Add(new AppNode { Label = appLabel, Items = curEvents });
             }
+            // アプリ切替は、枝ができること自体が記録になるので、
+            // 枝の中に同じ内容の行は出さない（名前が重なって見えるため）
+            if (ev.Kind == EventKind.AppSwitch) continue;
             curEvents!.Add(new EventNode { Event = ev });
         }
         return roots;
