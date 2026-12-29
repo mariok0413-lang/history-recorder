@@ -74,7 +74,11 @@ public static class Store
                 }
                 foreach (var img in images)
                 {
-                    try { File.Delete(Path.Combine(ImgDir, img)); } catch { }
+                    // 名前だけを取り出して、img の中だけを消す
+                    // （記録の中に「..\」などがあっても、保存先の外は消さない）
+                    var safeName = Path.GetFileName(img);
+                    if (safeName.Length == 0) continue;
+                    try { File.Delete(Path.Combine(ImgDir, safeName)); } catch { }
                 }
                 try { File.Delete(file); } catch { }
             }

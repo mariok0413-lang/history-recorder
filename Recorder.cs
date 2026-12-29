@@ -237,6 +237,16 @@ public sealed class Recorder : IDisposable
                     Task.Run(() =>
                     {
                         var element = Native.ElementAtPoint(pt);
+                        // 押した場所の部品を持っているアプリも調べる。
+                        // 除く相手の画面を押した時は、記録も画像も残さない
+                        // （前面のアプリだけで判断すると、取りこぼすため）。
+                        if (element != null && !string.IsNullOrEmpty(element.ProcessName)
+                            && (IsPasswordManager(element.ProcessName)
+                                || AppSettings.IsUserExcluded(element.ProcessName)
+                                || element.ProcessName == OwnProcess))
+                        {
+                            return;
+                        }
                         var type = element?.ControlType ?? "";
                         // 通常は、ボタン・項目・リンクなどだけを記録する
                         if (!AppSettings.RecordAllClicks && !ClickableTypes.Contains(type)) return;

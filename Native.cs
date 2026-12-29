@@ -18,6 +18,8 @@ public sealed class ElementInfo
     public string Name { get; init; } = "";
     /// <summary>部品の種類（Button / Edit / ListItem など）。取れない時は空。</summary>
     public string ControlType { get; init; } = "";
+    /// <summary>その部品を持っているアプリのプロセス名。取れない時は空。</summary>
+    public string ProcessName { get; init; } = "";
     public Rectangle Bounds { get; init; }
     public bool HasBounds { get; init; }
 }
@@ -59,6 +61,37 @@ public static class Native
     public static void SetForeground(IntPtr hWnd)
     {
         try { SetForegroundWindow(hWnd); } catch { }
+    }
+
+    // ---------- 入力を奪わない表示（端から出した時） ----------
+    [DllImport("user32.dll")] private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
+    [DllImport("user32.dll")] private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+    private const int GWL_EXSTYLE = -20;
+    private const long WS_EX_NOACTIVATE = 0x08000000L;
+
+    /// <summary>窓を「押しても入力が移らない」形にする／戻す。</summary>
+    public static void SetNoActivate(IntPtr hWnd, bool on)
+    {
+        if (hWnd == IntPtr.Zero) return;
+        try
+        {
+            var ex = GetWindowLongPtr(hWnd, GWL_EXSTYLE).ToInt64();
+            ex = on ? ex | WS_EX_NOACTIVATE : ex & ~WS_EX_NOACTIVATE;
+            SetWindowLongPtr(hWnd, GWL_EXSTYLE, new IntPtr(ex));
+        }
+        catch { }
+    }
+
+    // ---------- Windows の強調色 ----------
+    /// <summary>Windows の設定の強調色（ARGB）。取れない時は null。</summary>
+    public static uint? TryGetAccentArgb()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\DWM");
+            return key?.GetValue("ColorizationColor") is int i ? (uint)i : null;
+        }
+        catch { return null; }
     }
 
     // ---------- クリップボード ----------
@@ -130,6 +163,13 @@ public static class Native
             try { name = el.CurrentName ?? ""; } catch { }
             var controlType = "";
             try { controlType = ControlTypeName(el.CurrentControlType); } catch { }
+            var ownerName = "";
+            try
+            {
+                var pid = el.CurrentProcessId;
+                if (pid > 0) ownerName = Process.GetProcessById(pid).ProcessName;
+            }
+            catch { }
             var hasBounds = false;
             var bounds = Rectangle.Empty;
             try
@@ -142,7 +182,7 @@ public static class Native
                 }
             }
             catch { }
-            return new ElementInfo { Name = name, ControlType = controlType, Bounds = bounds, HasBounds = hasBounds };
+            return new ElementInfo { Name = name, ControlType = controlType, ProcessName = ownerName, Bounds = bounds, HasBounds = hasBounds };
         }
         catch { return null; }
     }
