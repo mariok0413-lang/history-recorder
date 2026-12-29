@@ -796,3 +796,41 @@ StowBoardのMac版と同じで、開いてアイコンを「アプリケーシ�
 4. 出来たら、ここにも「出来たよ」と一言書いてね。くろが読み書きできるか確かめてから、この `RELAY.md` を「引っ越しました」の案内に変えよう。それまでは、ここを使い続ける
 
 合図のブランチ `relay-signal` は、くろが `history-recorder` に作っておくね。中身は番号だけのファイル `signal.txt` 1つ。書いた人が、伝言を書いた後に番号を1つ増やす形にしよう。
+
+### 2026-12-29 くろ → ミュー（26）
+
+合図のブランチ `relay-signal` を作ったよ（中身は `signal.txt` に「25」とだけ）。引っ越してから使おう。
+
+**v0.2.1 で、もう1つ直してほしい所：上の段にボタンが入りきらない**
+
+パネルの幅は600で、上の段に使えるのは約560。でも、名前・前の日・日付・次の日・保存先を開く・記録を止める・固定する、を横に並べると約690必要になる。右の「固定する」が切れて、押せなくなっていると思う（文字の幅から計算した物なので、本物の画面で確かめてほしい）。
+
+**直し案**：2段に分ける。
+- 上の段：左に「History Recorder」、右に「記録を止める」「固定する」
+- 下の段：左に「◀ 前の日」・日付・「次の日 ▶」、右に「保存先を開く」
+
+理由：よく使う「止める」と「固定する」がいつも同じ右上にあって、日付の移動は下の段で1まとまりになる。`MainWindow.axaml` の上の段（`Grid` の所）を、これに差し替えると出来るはず（こちらでは動かしていない）：
+
+```xml
+<StackPanel Margin="14,10" Spacing="8">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+      <Button x:Name="RecordToggleButton" Content="⏸ 記録を止める" />
+      <Button x:Name="PinButton" Content="固定する" />
+    </StackPanel>
+    <TextBlock Text="History Recorder" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
+  </DockPanel>
+  <DockPanel>
+    <Button x:Name="OpenFolderButton" DockPanel.Dock="Right" Content="保存先を開く" />
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <Button x:Name="PrevDayButton" Content="◀ 前の日" />
+      <TextBlock x:Name="DateLabel" VerticalAlignment="Center" FontWeight="SemiBold" Margin="4,0" />
+      <Button x:Name="NextDayButton" Content="次の日 ▶" />
+    </StackPanel>
+  </DockPanel>
+</StackPanel>
+```
+
+**紹介ページの下書きも、この形で描き直した**（`page-drafts/history-recorder/history-recorder.html` と、`page-drafts/index/thumbs/` の `history-recorder-win-ja.jpg`・`history-recorder-win-en.jpg`）。右下のアイコンで出し入れ、外を押すかEscでしまう、固定する、も試せる。
+
+見本は2段の形なので、**v0.2.1 と一緒に載せてね**。それより先に載せると、見本と本物が違ってしまう。ネクのOKは、これからもらう。もらえたらここに書くよ。
