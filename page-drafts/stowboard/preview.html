@@ -1150,10 +1150,10 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
         mode = el('button', 'sb-btn'); mode.addEventListener('click', function () { tree = !tree; path = path.slice(0, 1); focus = path.length; show('folder'); }); put(bar, mode);
         var pin = el('button', 'sb-btn', '', t.pin); pin.setAttribute('aria-pressed', 'false');
         pin.addEventListener('click', function () { var on = pin.getAttribute('aria-pressed') !== 'true'; pin.setAttribute('aria-pressed', on); pin.textContent = on ? t.pinned : t.pin; });
-        put(foot, addBtn, el('span', 'fx', '', t.upd), el('small', '', 'StowBoard<span data-win-ver></span>'), pin);
+        put(foot, addBtn, el('span', 'fx', '', t.upd), el('small', '', 'StowBoard<span data-win-ver> v0.6.35</span>'), pin);
         put(main, view); put(sb, main, bar, foot);
       } else {
-        put(foot, addBtn, el('span', 'opt', '', t.upd), el('small', '', '<span data-mac-ver></span>'), el('span', 'gap'));
+        put(foot, addBtn, el('span', 'opt', '', t.upd), el('small', '', '<span data-mac-ver> v1.11.1</span>'), el('span', 'gap'));
         [t.close, t.quit].forEach(function (x) { var b = el('button', '', '', x); b.addEventListener('click', function () { toggle(false); }); put(foot, b); });
         put(main, view, bar); put(sb, main, foot);
       }
