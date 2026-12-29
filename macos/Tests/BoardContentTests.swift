@@ -41,6 +41,30 @@ struct BoardContentTests {
         #expect(long.hasSuffix("…（デスクトップ → 書類）"))
     }
 
+    @Test func dragOpensIntoTwoBranches() throws {
+        let photo = BoardContent(short: "写真.png", summary: "ファイル：写真.png", detail: "/例/写真.png")
+        let moved = photo.moving(from: .init(app: "Finder", title: "デスクトップ", isFolder: true),
+                                 to: .init(app: "メール", title: "新規", isFolder: false))
+        let event = HistoryEvent(time: .now, kind: .drag, appName: "メール", summary: moved.summary, detail: moved.detail)
+        let roots = TreeBuilder.build([event])
+        let node = try #require(roots.first?.children.first?.children.first)
+        #expect(node.children.map(\.content) == [.step("ドラッグ"), .step("ドロップ")])
+        #expect(node.children[0].children[0].content == .item(name: "写真.png", place: "Finder「デスクトップ」"))
+        #expect(node.children[1].children[0].content == .item(name: "写真.png", place: "メール「新規」"))
+        // ファイルの場所は、もう一段開くと見られる
+        #expect(node.children[0].children[0].children.count == 1)
+        // 1回押すだけで、中の2つも開く
+        #expect(TreeBuilder.opening(node.id, in: roots) == ["e0", "f0", "t0"])
+
+        // 場所を残していない古い記録は、今まで通りの詳細で出す
+        let old = HistoryEvent(time: .now, kind: .drag, summary: "ファイル：a.png", detail: "/例/a.png")
+        #expect(TreeBuilder.build([old])[0].children[0].children[0].children.map(\.content) == [.detail(old)])
+        // Windows 版の記録（場所ではなく名前だけ）
+        let windows = HistoryEvent(time: .now, kind: .drag, summary: "ファイル：a.png（書類 → chrome）",
+                                   detail: "a.png\n\nどこから：explorer「書類」\nどこへ：chrome")
+        #expect(windows.drag == .init(item: "a.png", payload: "a.png", from: "explorer「書類」", to: "chrome"))
+    }
+
     @Test func newKindsKeepTheirNumbers() {
         #expect(EventKind.cut.rawValue == 6)
         #expect(EventKind.drag.rawValue == 7)

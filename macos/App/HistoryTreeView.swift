@@ -79,6 +79,8 @@ struct RowWidths {
         case .app(let name, let title): return base + size(name, bold) + (title.isEmpty ? 0 : 8 + min(size(title, body), Self.title))
         case .event(let event): // 時刻、絵、種類、要約
             return base + size("00:00:00", body) + 8 + 28 + size(event.kind.label, body) + 8 + size(event.rowText, body)
+        case .step(let text): return base + size(text, bold)
+        case .item(let name, let place): return base + size(name, body) + 8 + min(size(place, body), Self.title)
         case .detail(let event): return base + (event.imageFile == nil ? min(size(event.detail, body), detail) : detail)
         }
     }
@@ -158,6 +160,15 @@ private struct TreeRowView: View {
                     .foregroundStyle(event.kind.color)
                     .fixedSize()
                 Text(event.rowText)
+            }
+        case .step(let text):
+            Text(text).fontWeight(.semibold).foregroundStyle(EventKind.drag.color)
+        case .item(let name, let place):
+            HStack(spacing: 8) {
+                Text(name).layoutPriority(1)
+                Text(place).foregroundStyle(.secondary)
+                    .frame(maxWidth: RowWidths.title, alignment: .leading)
+                    .help(place)
             }
         case .detail:
             EmptyView()

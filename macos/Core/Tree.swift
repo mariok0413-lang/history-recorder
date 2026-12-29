@@ -7,6 +7,10 @@ struct TreeNode: Identifiable, Sendable {
         case app(name: String, title: String)
         case event(HistoryEvent)
         case detail(HistoryEvent)
+        /// ドラッグ&ドロップの中の「ドラッグ」「ドロップ」
+        case step(String)
+        /// 運んだ物と、その場所
+        case item(name: String, place: String)
     }
 
     let id: String
@@ -61,8 +65,7 @@ enum TreeBuilder {
                         TreeNode(
                             id: "e\(item.offset)",
                             content: .event(item.element),
-                            children: item.element.hasDetail
-                                ? [TreeNode(id: "d\(item.offset)", content: .detail(item.element))] : []
+                            children: inside(item.element, offset: item.offset)
                         )
                     }
                 )
@@ -70,6 +73,37 @@ enum TreeBuilder {
             roots.append(TreeNode(id: "m\(minute.key)", content: .minute(minute.key), children: apps))
         }
         return roots
+    }
+
+    /// 操作を開いた時の中身。ドラッグ&ドロップは「ドラッグ」と「ドロップ」の枝に分ける。
+    private static func inside(_ event: HistoryEvent, offset: Int) -> [TreeNode] {
+        guard let drag = event.drag else {
+            return event.hasDetail ? [TreeNode(id: "d\(offset)", content: .detail(event))] : []
+        }
+        var whole = event
+        whole.detail = drag.payload
+        // 名前だけでは分からない時（ファイルの場所や長い文字）は、もう一段開くと全部見られる
+        let more = drag.payload == drag.item ? [] : [TreeNode(id: "d\(offset)", content: .detail(whole))]
+        return [
+            TreeNode(id: "f\(offset)", content: .step("ドラッグ"), children: [
+                TreeNode(id: "fi\(offset)", content: .item(name: drag.item, place: drag.from), children: more),
+            ]),
+            TreeNode(id: "t\(offset)", content: .step("ドロップ"), children: [
+                TreeNode(id: "ti\(offset)", content: .item(name: drag.item, place: drag.to)),
+            ]),
+        ]
+    }
+
+    /// 開く時に一緒に開く枝。「ドラッグ」「ドロップ」は、1回押せば中身まで見えるようにする。
+    static func opening(_ id: String, in roots: [TreeNode]) -> Set<String> {
+        for node in roots {
+            if node.id == id {
+                return Set(node.children.filter { if case .step = $0.content { true } else { false } }.map(\.id)).union([id])
+            }
+            let found = opening(id, in: node.children)
+            if !found.isEmpty { return found }
+        }
+        return []
     }
 
     static func rows(_ roots: [TreeNode], expanded: Set<String>) -> [TreeRow] {

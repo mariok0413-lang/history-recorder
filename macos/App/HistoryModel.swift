@@ -184,7 +184,7 @@ final class HistoryModel {
 
     func toggle(_ row: TreeRow) {
         guard row.isExpandable else { return }
-        if expanded.remove(row.id) == nil { expanded.insert(row.id) }
+        if expanded.remove(row.id) == nil { expanded.formUnion(TreeBuilder.opening(row.id, in: roots)) }
         withAnimation(Self.spring) { rows = TreeBuilder.rows(roots, expanded: expanded) }
     }
 

@@ -44,6 +44,33 @@ struct HistoryEvent: Hashable, Sendable {
     }
 }
 
+extension HistoryEvent {
+    struct Drag: Equatable {
+        var item: String
+        /// 運んだ物の全部（ファイルの場所や、文字の全文）
+        var payload: String
+        var from: String
+        var to: String
+    }
+
+    /// 詳細の文（「どこから：」「どこへ：」の行。Windows 版と同じ形）から、運んだ物と場所を取り出す。
+    /// 場所を残していない古い記録では nil。
+    var drag: Drag? {
+        guard kind == .drag, let start = detail.range(of: "\n\nどこから：", options: .backwards),
+              let middle = detail.range(of: "\nどこへ：", range: start.upperBound..<detail.endIndex) else { return nil }
+        let payload = String(detail[..<start.lowerBound])
+        let item = if summary.hasPrefix("ファイル：") {
+            payload.split(separator: "/").last.map(String.init) ?? payload
+        } else if payload.hasPrefix("/"), summary.hasPrefix("ファイル ") {
+            "ファイル \(payload.split(separator: "\n").count) 件"
+        } else {
+            payload.firstLine.truncated(to: 60, suffix: "…")
+        }
+        return Drag(item: item, payload: payload,
+                    from: String(detail[start.upperBound..<middle.lowerBound]), to: String(detail[middle.upperBound...]))
+    }
+}
+
 extension HistoryEvent: Codable {
     enum CodingKeys: String, CodingKey {
         case time = "Time", kind = "Kind", appName = "AppName", windowTitle = "WindowTitle"
