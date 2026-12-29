@@ -22,6 +22,11 @@ enum Privacy {
         types.contains("org.nspasteboard.ConcealedType") || types.contains("org.nspasteboard.TransientType")
     }
 
+    /// 打った文の1行目が、そのままウィンドウの題名になるアプリ。題名を残すと打った文字を残すことになるので、残さない。
+    static func showsTypedTextInTitle(bundleID: String?) -> Bool {
+        ["com.apple.Notes", "com.apple.Stickies"].contains(bundleID)
+    }
+
     enum Shortcut { case paste, cut }
 
     /// ⌘ と一緒に押されたキーが、貼り付け（V）か切り取り（X）か。それ以外は nil で、呼び出し側は何も残さず捨てる。

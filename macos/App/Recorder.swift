@@ -330,9 +330,11 @@ final class Recorder {
     }
 
     // ほかのアプリの返事を待つ処理は、画面の動きを止めないよう裏で行う
-    @concurrent private static func title(_ app: AppInfo) async -> String { SystemProbe.windowTitle(pid: app.pid) }
+    @concurrent private static func title(_ app: AppInfo) async -> String {
+        app.hidesTitle ? "" : SystemProbe.windowTitle(pid: app.pid)
+    }
     @concurrent private static func title(_ app: AppInfo, at point: CGPoint) async -> String {
-        SystemProbe.windowTitle(pid: app.pid, at: point)
+        app.hidesTitle ? "" : SystemProbe.windowTitle(pid: app.pid, at: point)
     }
     @concurrent private static func isMenu(at point: CGPoint) async -> Bool { SystemProbe.isMenu(at: point) }
     @concurrent private static func owner(at point: CGPoint) async -> AppInfo? { SystemProbe.owner(at: point) }

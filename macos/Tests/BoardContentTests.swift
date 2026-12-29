@@ -75,6 +75,12 @@ struct BoardContentTests {
         }
     }
 
+    @Test func typedTitlesAreHidden() {
+        #expect(Privacy.showsTypedTextInTitle(bundleID: "com.apple.Notes"))
+        #expect(!Privacy.showsTypedTextInTitle(bundleID: "com.apple.Safari"))
+        #expect(!Privacy.showsTypedTextInTitle(bundleID: nil))
+    }
+
     @Test func newKindsKeepTheirNumbers() {
         #expect(EventKind.cut.rawValue == 6)
         #expect(EventKind.drag.rawValue == 7)

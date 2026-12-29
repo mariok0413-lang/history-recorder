@@ -146,7 +146,9 @@ private struct TreeRowView: View {
             Text(text).font(.title3.bold()).monospacedDigit()
         case .app(let name, let title):
             HStack(spacing: 8) {
-                Text(name).fontWeight(.semibold).layoutPriority(1)
+                // 切り替えただけで中身のない枝は、開ける枝と見分けられるように控えめにする
+                Text(name).fontWeight(row.isExpandable ? .semibold : .regular)
+                    .foregroundStyle(row.isExpandable ? .primary : .secondary).layoutPriority(1)
                 if !title.isEmpty {
                     Text(title).foregroundStyle(.secondary)
                         .frame(maxWidth: RowWidths.title, alignment: .leading)

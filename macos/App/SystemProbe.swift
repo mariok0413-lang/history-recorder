@@ -6,11 +6,14 @@ struct AppInfo: Equatable, Sendable {
     let name: String
     let isExcluded: Bool
     let isRegular: Bool
+    /// 題名に、打った文が出るアプリか
+    let hidesTitle: Bool
 
     init(_ app: NSRunningApplication) {
         pid = app.processIdentifier
         name = app.localizedName ?? app.bundleIdentifier ?? ""
         isRegular = app.activationPolicy == .regular
+        hidesTitle = Privacy.showsTypedTextInTitle(bundleID: app.bundleIdentifier)
         // 自分自身は、名前ではなくプロセス ID で見分ける
         isExcluded = pid == ProcessInfo.processInfo.processIdentifier
             || Privacy.isPasswordManager(
