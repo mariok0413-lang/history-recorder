@@ -46,6 +46,47 @@ private enum Metrics {
     static func x(_ depth: Int) -> CGFloat { CGFloat(depth) * indent + chevron / 2 }
 }
 
+/// 行を途中で切らずに見せるのに必要な幅を測る。一度測った行は覚えておく。
+@MainActor
+struct RowWidths {
+    private var known: [String: CGFloat] = [:]
+    private var day = ""
+
+    private static let body = NSFont.preferredFont(forTextStyle: .body)
+    private static let bold = NSFont.systemFont(ofSize: body.pointSize, weight: .semibold)
+    private static let heading = NSFont.boldSystemFont(ofSize: NSFont.preferredFont(forTextStyle: .title3).pointSize)
+    /// 開いた画像を見やすく出せる幅（Windows 版と同じ）
+    private static let detail: CGFloat = 480
+
+    mutating func widest(_ rows: [TreeRow], day: String) -> CGFloat {
+        if day != self.day { (self.day, known) = (day, [:]) }
+        var most: CGFloat = 0
+        for row in rows {
+            let width = known[row.id] ?? Self.measure(row)
+            known[row.id] = width
+            most = max(most, width)
+        }
+        return most
+    }
+
+    private static func measure(_ row: TreeRow) -> CGFloat {
+        // 左右の余白・字下げ・矢印。最後の6は、測り方のわずかな違いで切れないためのゆとり
+        let base = 28 + CGFloat(row.depth) * Metrics.indent + Metrics.chevron + 6 + 6
+        switch row.content {
+        case .minute(let text): return base + size(text, heading)
+        case .app(let name, let title): return base + size(name, bold) + (title.isEmpty ? 0 : 8 + size(title, body))
+        case .event(let event): // 時刻、絵、種類、要約
+            return base + size("00:00:00", body) + 8 + 28 + size(event.kind.label, body) + 8 + size(event.rowText, body)
+        case .detail(let event): return base + (event.imageFile == nil ? min(size(event.detail, body), detail) : detail)
+        }
+    }
+
+    private static func size(_ text: String, _ font: NSFont) -> CGFloat {
+        // 上限の幅を超える長さは測っても変わらないので、頭の方だけ見る
+        (String(text.prefix(300)) as NSString).size(withAttributes: [.font: font]).width
+    }
+}
+
 private struct TreeRowView: View {
     let row: TreeRow
     let imageURL: (String) -> URL?

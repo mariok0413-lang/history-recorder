@@ -26,6 +26,15 @@ struct EdgeTests {
         #expect(EdgeGeometry.touchedScreen(mouse: CGPoint(x: 2499.5, y: 450), screens: screens, side: .right) == 1)
     }
 
+    @Test func widthFollowsContentWithinTheScreen() {
+        #expect(EdgeGeometry.fittedWidth(content: 100, visible: main) == EdgeGeometry.minWidth)
+        #expect(EdgeGeometry.fittedWidth(content: 700.2, visible: main) == 701)
+        #expect(EdgeGeometry.fittedWidth(content: 5000, visible: main) == 1200)
+        #expect(EdgeGeometry.fittedWidth(content: 5000, visible: second) == 920)
+        let wide = EdgeGeometry.panelFrame(visible: main, screen: main, side: .right, width: 700)
+        #expect(wide.maxX == 1500 && wide.width == 700 + EdgeGeometry.margin * 2)
+    }
+
     @Test func panelHugsTheEdge() {
         let visible = CGRect(x: 0, y: 70, width: 1500, height: 800)
         let right = EdgeGeometry.panelFrame(visible: visible, screen: main, side: .right)

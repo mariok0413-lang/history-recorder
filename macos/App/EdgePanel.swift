@@ -28,6 +28,8 @@ final class EdgePanelController {
     /// 選んだ組み合わせを、ほかのアプリが先に使っている
     private(set) var hotKeyFailed = false
     private(set) var isOpen = false
+    /// パネルの幅。中身が横にはみ出さないよう、開いている枝に合わせて広げる
+    private(set) var width = EdgeGeometry.minWidth
 
     static let slide = Animation.spring(duration: 0.5, bounce: 0.16)
     private static let key = "edgePanelSide"
@@ -40,6 +42,8 @@ final class EdgePanelController {
 
     @ObservationIgnored private let model: HistoryModel
     @ObservationIgnored private var panel: NSPanel?
+    @ObservationIgnored private var screen: NSScreen?
+    @ObservationIgnored private var rowWidths = RowWidths()
     /// キーやメニューから開いた時は、マウスが一度パネルに入るまで引っ込めない
     @ObservationIgnored private var waitsForMouse = false
     @ObservationIgnored private var monitors: [Any] = []
@@ -144,11 +148,32 @@ final class EdgePanelController {
     func show(on screen: NSScreen) {
         guard !isOpen else { return }
         waitsForMouse = false
+        self.screen = screen
+        width = fittedWidth(on: screen)
         let panel = panel ?? makePanel()
         self.panel = panel
-        panel.setFrame(EdgeGeometry.panelFrame(visible: screen.visibleFrame, screen: screen.frame, side: openSide), display: true)
+        panel.setFrame(frame(on: screen), display: true)
         panel.orderFrontRegardless()
         withAnimation(Self.slide) { isOpen = true }
+    }
+
+    private func frame(on screen: NSScreen) -> CGRect {
+        EdgeGeometry.panelFrame(visible: screen.visibleFrame, screen: screen.frame, side: openSide, width: width)
+    }
+
+    private func fittedWidth(on screen: NSScreen) -> CGFloat {
+        EdgeGeometry.fittedWidth(content: rowWidths.widest(model.rows, day: model.dayID), visible: screen.visibleFrame)
+    }
+
+    /// 枝を開いて中身が横に長くなったら、その分だけ広げる。
+    /// 縮めるのは次に開く時だけ（見ている間に縮むと、マウスが外に出て引っ込んでしまうため）。
+    func widenIfNeeded() {
+        guard isOpen, let screen, let panel else { return }
+        let needed = fittedWidth(on: screen)
+        guard needed > width else { return }
+        // 透明な土台を先に広げておき、見えている部分だけを滑らかに動かす
+        panel.setFrame(EdgeGeometry.panelFrame(visible: screen.visibleFrame, screen: screen.frame, side: openSide, width: needed), display: true)
+        withAnimation(HistoryModel.spring) { width = needed }
     }
 
     func hide() {
@@ -215,12 +240,15 @@ private struct EdgePanelView: View {
         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.14)) }
         .shadow(color: .black.opacity(0.22), radius: 7, y: 2)
         .padding(EdgeGeometry.margin)
+        .frame(width: controller.width + EdgeGeometry.margin * 2)
+        .frame(maxWidth: .infinity, alignment: controller.openSide == .left ? .leading : .trailing)
         .offset(x: controller.isOpen || reduceMotion ? 0 : hiddenOffset)
         .opacity(controller.isOpen || !reduceMotion ? 1 : 0)
+        .onChange(of: model.rows) { controller.widenIfNeeded() }
     }
 
     private var hiddenOffset: CGFloat {
-        let distance = EdgeGeometry.width + EdgeGeometry.margin * 3
+        let distance = controller.width + EdgeGeometry.margin * 3
         return controller.openSide == .left ? -distance : distance
     }
 

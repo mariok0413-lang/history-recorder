@@ -24,7 +24,9 @@ enum EdgeDelay: Int, CaseIterable, Sendable {
 }
 
 enum EdgeGeometry {
-    static let width: CGFloat = 420
+    static let minWidth: CGFloat = 420
+    /// 上限は Windows 版と同じ
+    static let maxWidth: CGFloat = 1200
     static let margin: CGFloat = 10
     /// 画面の角は、ホットコーナーやメニューバーのために空けておく
     static let corner: CGFloat = 60
@@ -41,7 +43,12 @@ enum EdgeGeometry {
         }
     }
 
-    static func panelFrame(visible: CGRect, screen: CGRect, side: EdgeSide) -> CGRect {
+    /// 中身に必要な幅を、画面からはみ出さない範囲に収める。
+    static func fittedWidth(content: CGFloat, visible: CGRect) -> CGFloat {
+        max(minWidth, min(content.rounded(.up), maxWidth, (visible.width * 0.92).rounded(.down)))
+    }
+
+    static func panelFrame(visible: CGRect, screen: CGRect, side: EdgeSide, width: CGFloat = minWidth) -> CGRect {
         let w = min(width + margin * 2, screen.width)
         return CGRect(x: side == .left ? screen.minX : screen.maxX - w, y: visible.minY, width: w, height: visible.height)
     }
