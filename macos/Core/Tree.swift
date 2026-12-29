@@ -5,6 +5,10 @@ struct TreeNode: Identifiable, Sendable {
     enum Content: Hashable, Sendable {
         case minute(String)
         case app(name: String, title: String)
+        /// 続けて切り替えただけのアプリをまとめる「アクティブ」の枝
+        case active
+        /// 「アクティブ」の中の1件。切り替えた時刻と、その時のアプリ
+        case switched(time: Date, name: String, title: String)
         case event(HistoryEvent)
         case detail(HistoryEvent)
         /// ドラッグ&ドロップの中の「ドラッグ」「ドロップ」
@@ -59,10 +63,13 @@ enum TreeBuilder {
         var roots: [TreeNode] = []
         for minute in chunks(sorted, by: { Timestamp.format($0.element.time, "yyyy/MM/dd HH:mm") }) {
             let apps = chunks(minute.items, by: { [$0.element.appName, $0.element.windowTitle] }).map { group in
-                TreeNode(
+                let isSwitchOnly = group.items.allSatisfy { $0.element.kind == .appSwitch }
+                return TreeNode(
                     id: "a\(group.items.last!.offset)",
-                    content: .app(name: group.key[0], title: group.key[1]),
-                    // アプリの切り替えは枝ができること自体で分かるので、行は出さない（Windows版と同じ。記録には残る）
+                    content: isSwitchOnly
+                        ? .switched(time: group.items.last!.element.time, name: group.key[0], title: group.key[1])
+                        : .app(name: group.key[0], title: group.key[1]),
+                    // 操作のある枝では、切り替えは枝ができること自体で分かるので行を出さない（記録には残る）
                     children: group.items.filter { $0.element.kind != .appSwitch }.map { item in
                         TreeNode(
                             id: "e\(item.offset)",
@@ -72,9 +79,17 @@ enum TreeBuilder {
                     }
                 )
             }
-            roots.append(TreeNode(id: "m\(minute.key)", content: .minute(minute.key), children: apps))
+            roots.append(TreeNode(id: "m\(minute.key)", content: .minute(minute.key), children: gatherSwitches(apps)))
         }
         return roots
+    }
+
+    /// 切り替えただけの枝が続く所を「アクティブ」にまとめる。操作のある枝が間に入ったら区切り、時間の順番を保つ。
+    private static func gatherSwitches(_ apps: [TreeNode]) -> [TreeNode] {
+        func isSwitch(_ node: TreeNode) -> Bool { if case .switched = node.content { true } else { false } }
+        return chunks(apps, by: isSwitch).flatMap { run in
+            run.key ? [TreeNode(id: "s\(run.items.last!.id)", content: .active, children: run.items)] : run.items
+        }
     }
 
     /// 操作を開いた時の中身。ドラッグ&ドロップは「ドラッグ」と「ドロップ」の枝に分ける。

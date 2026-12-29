@@ -108,15 +108,29 @@ struct TreeTests {
         #expect(new[0].children.last?.id == old[0].children[0].id)
     }
 
-    /// 切り替えただけのアプリも枝は残り、あとで操作が増えても同じ枝のまま
+    /// 切り替えただけのアプリは「アクティブ」の中に入り、操作が増えたら同じ id のまま外へ出る
     @Test func appSwitchIsTheBranchItself() {
         let start = HistoryEvent(time: Timestamp.date(from: "2026-12-27T10:00:01")!, kind: .appSwitch, appName: "A")
         let old = TreeBuilder.build([start])
-        #expect(old[0].children.map(\.children.count) == [0])
-        #expect(TreeBuilder.rows(old, expanded: ["m2026/12/27 10:00", "a0"]).map(\.isExpandable) == [true, false])
+        #expect(old[0].children.map(\.content) == [.active])
+        #expect(old[0].children[0].children.map(\.content) == [.switched(time: start.time, name: "A", title: "")])
+        #expect(TreeBuilder.rows(old, expanded: ["m2026/12/27 10:00", "sa0"]).map(\.isExpandable) == [true, true, false])
         let new = TreeBuilder.build([start, event("10:00:02", "A")])
         #expect(new[0].children.map(\.children.count) == [1])
-        #expect(new[0].children[0].id == old[0].children[0].id)
+        #expect(new[0].children[0].id == old[0].children[0].children[0].id)
+    }
+
+    /// 続けて切り替えた分だけまとめ、操作のある枝が入ったら区切る
+    @Test func gathersSwitchesInOrder() {
+        func active(_ text: String, _ app: String) -> HistoryEvent {
+            HistoryEvent(time: Timestamp.date(from: "2026-12-27T\(text)")!, kind: .appSwitch, appName: app)
+        }
+        let events = [active("10:00:01", "A"), active("10:00:02", "B"), active("10:00:03", "C"), event("10:00:04", "C"), active("10:00:05", "D")]
+        let apps = TreeBuilder.build(events)[0].children
+        #expect(apps.map(\.id) == ["sa4", "a2", "sa0"])
+        #expect(apps.map(\.children).map { $0.map(\.id) } == [["a4"], ["e3"], ["a1", "a0"]])
+        // 新しい切り替えが増えても、同じ「アクティブ」のまま（開閉の状態が保たれる）
+        #expect(TreeBuilder.build(events + [active("10:00:06", "A")])[0].children[0].id == "sa4")
     }
 
     @Test func filterHidesOnlyWhatDoesNotMatch() {
@@ -127,8 +141,8 @@ struct TreeTests {
             HistoryEvent(time: at("10:01:02"), kind: .click, appName: "B"),
         ]
         func shape(_ filter: TreeFilter) -> [[Int]] { TreeBuilder.build(events, filter: filter).map { $0.children.map(\.children.count) } }
-        #expect(shape(TreeFilter()) == [[2], [0]])
-        #expect(shape(TreeFilter(apps: ["A"])) == [[0]]) // 切り替わっただけの枝も残る
+        #expect(shape(TreeFilter()) == [[2], [1]])
+        #expect(shape(TreeFilter(apps: ["A"])) == [[1]]) // 切り替わっただけの枝も残る
         #expect(shape(TreeFilter(kinds: [.copy])) == [[1]])
         #expect(shape(TreeFilter(apps: ["A"], kinds: [.copy])) == [])
         // 絞り込んでも同じ操作は同じ id

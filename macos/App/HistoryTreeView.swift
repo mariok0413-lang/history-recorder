@@ -77,6 +77,9 @@ struct RowWidths {
         switch row.content {
         case .minute(let text): return base + size(text, heading)
         case .app(let name, let title): return base + size(name, bold) + (title.isEmpty ? 0 : 8 + min(size(title, body), Self.title))
+        case .active: return base + 28 + size("アクティブ", bold)
+        case .switched(_, let name, let title):
+            return base + size("00:00:00", body) + 8 + size(name, body) + (title.isEmpty ? 0 : 8 + min(size(title, body), Self.title))
         case .event(let event): // 時刻、絵、種類、要約
             return base + size("00:00:00", body) + 8 + 28 + size(event.kind.label, body) + 8 + size(event.rowText, body)
         case .step(let text): return base + size(text, bold)
@@ -146,13 +149,25 @@ private struct TreeRowView: View {
             Text(text).font(.title3.bold()).monospacedDigit()
         case .app(let name, let title):
             HStack(spacing: 8) {
-                // 切り替えただけで中身のない枝は、開ける枝と見分けられるように控えめにする
-                Text(name).fontWeight(row.isExpandable ? .semibold : .regular)
-                    .foregroundStyle(row.isExpandable ? .primary : .secondary).layoutPriority(1)
+                Text(name).fontWeight(.semibold).layoutPriority(1)
                 if !title.isEmpty {
                     Text(title).foregroundStyle(.secondary)
                         .frame(maxWidth: RowWidths.title, alignment: .leading)
                         .help(title) // 省いた時も、マウスを置けば全部読める
+                }
+            }
+        case .active:
+            Label("アクティブ", systemImage: EventKind.appSwitch.symbol)
+                .fontWeight(.semibold)
+                .foregroundStyle(EventKind.appSwitch.color)
+        case .switched(let time, let name, let title):
+            HStack(spacing: 8) {
+                Text(Timestamp.format(time, "HH:mm:ss")).monospacedDigit().foregroundStyle(.secondary)
+                Text(name).layoutPriority(1)
+                if !title.isEmpty {
+                    Text(title).foregroundStyle(.secondary)
+                        .frame(maxWidth: RowWidths.title, alignment: .leading)
+                        .help(title)
                 }
             }
         case .event(let event):
