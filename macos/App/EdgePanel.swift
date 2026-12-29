@@ -10,7 +10,6 @@ final class EdgePanelController {
         didSet {
             UserDefaults.standard.set(side.rawValue, forKey: Self.key)
             cancelOpening()
-            hide()
         }
     }
     var delay: EdgeDelay {
