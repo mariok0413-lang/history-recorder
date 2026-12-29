@@ -192,7 +192,7 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
       <ol class="steps">
         <li><p data-step-first>「β版をダウンロード」を押し、確認の画面で「同意」を選びます。</p></li>
         <li><p data-step-second>ダウンロードした HistoryRecorder.exe を開きます。</p></li>
-        <li><p>青い画面「WindowsによってPCが保護されました」が出たら、<strong>「詳細情報」→「実行」</strong>で起動できます。</p></li>
+        <li><p data-step-third>青い画面「WindowsによってPCが保護されました」が出たら、<strong>「詳細情報」→「実行」</strong>で起動できます。</p></li>
       </ol>
       <div class="dl">
         <button type="button" class="btn" data-beta-open>β版 v0.1.0（Windows）をダウンロード</button>
@@ -264,7 +264,7 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
       <ol class="steps">
         <li><p data-step-first>Select "Download the beta", then "Agree" on the confirmation screen.</p></li>
         <li><p data-step-second>Open the downloaded HistoryRecorder.exe.</p></li>
-        <li><p>If Windows shows a blue "Windows protected your PC" screen, choose <strong>"More info" then "Run anyway"</strong>.</p></li>
+        <li><p data-step-third>If Windows shows a blue "Windows protected your PC" screen, choose <strong>"More info" then "Run anyway"</strong>.</p></li>
       </ol>
       <div class="dl">
         <button type="button" class="btn" data-beta-open>Download the beta v0.1.0 (Windows)</button>
@@ -428,7 +428,7 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
           if (!list) return;
           // Windows β（v系タグのプレリリース、HistoryRecorder.exe）
           // Windows正式版（v系タグ、HistoryRecorder.exe）
-          // Mac正式版（mac-v系タグ、HistoryRecorder-mac-*.zip）
+          // Mac正式版（mac-v系タグ、HistoryRecorder.dmg）
           // をそれぞれ最新だけ拾う。
           var winBeta = null, winStable = null, macStable = null;
           list.forEach(function (rel) {
@@ -436,7 +436,7 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
             var tag = rel.tag_name;
             var asset = null, ver = null, slot = null;
             if (tag.indexOf('mac-v') === 0 && !rel.prerelease) {
-              (rel.assets || []).forEach(function (a) { if (a.name.indexOf('HistoryRecorder-mac-') === 0) asset = a; });
+              (rel.assets || []).forEach(function (a) { if (a.name === 'HistoryRecorder.dmg') asset = a; });
               if (!asset) return;
               ver = parseVer(tag.slice(5)); slot = 'mac';
             } else if (tag.charAt(0) === 'v' && tag.indexOf('swift-') !== 0) {
@@ -500,9 +500,12 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
         if (nJa) nJa.textContent = '無料・登録不要。Mac版の正式版 ' + macVer + ' を公開しています。' + (winStable ? 'Windows版は下の小さなボタンからどうぞ。' : '');
         var nEn = document.getElementById('dl-note-en');
         if (nEn) nEn.textContent = 'Free, no sign-up. The Mac stable ' + macVer + ' is available.' + (winStable ? ' For Windows, use the small button below.' : '');
-        setStep(false, '「Mac版をダウンロード」を押し、ダウンロードしたzipを開きます。', 'Select "Download the stable (Mac)", then open the downloaded zip.');
+        setStep(false, '「正式版（Mac）をダウンロード」を押し、HistoryRecorder.dmg を開きます。', 'Select "Download the stable (Mac)", then open HistoryRecorder.dmg.');
         document.querySelectorAll('[data-step-second]').forEach(function (p) {
-          p.textContent = p.closest('#content-en') ? 'Open the zip, move the History Recorder app into your Applications folder, and open it.' : 'zipを開いて出てきた History Recorder を「アプリケーション」フォルダに入れて開きます。';
+          p.textContent = p.closest('#content-en') ? 'Drag the History Recorder icon onto the Applications folder, then open it from there.' : 'History Recorder のアイコンを「アプリケーション」フォルダへドラッグして、そこから開きます。';
+        });
+        document.querySelectorAll('[data-step-third]').forEach(function (p) {
+          p.innerHTML = p.closest('#content-en') ? 'If macOS says it cannot verify the app, open System Settings, go to <strong>Privacy &amp; Security</strong>, scroll down and choose <strong>"Open Anyway"</strong>.' : '「開いていません」などの確認が出て開けない時は、システム設定の<strong>「プライバシーとセキュリティ」</strong>を下へ進み、<strong>「このまま開く」</strong>を押します。';
         });
         return;
       }

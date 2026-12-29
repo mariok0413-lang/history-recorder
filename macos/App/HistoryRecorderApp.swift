@@ -101,9 +101,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var edge = EdgePanelController(model: model)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if handOverToRunningCopy() { return }
         edge.start()
         Task { await model.start() }
         if !model.needsFirstGuide { edge.open() }
+    }
+
+    /// 別の場所にある History Recorder がもう動いていたら、そちらを開いて、こちらは終わる（記録が二重にならないように）。
+    private func handOverToRunningCopy() -> Bool {
+        let me = NSRunningApplication.current
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+              let id = Bundle.main.bundleIdentifier,
+              let other = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: {
+                  $0 != me && !$0.isTerminated && ($0.launchDate ?? .distantPast) < (me.launchDate ?? .now)
+              }),
+              let url = other.bundleURL else { return false }
+        Task {
+            _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: .init())
+            NSApp.terminate(nil)
+        }
+        return true
     }
 
     /// 起動中にもう一度アプリを開いた時も、パネルを出す。

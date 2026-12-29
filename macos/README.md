@@ -39,4 +39,6 @@ Windows 版の `%AppData%\HistoryRecorder\` にある `logs` と `img` の中身
 
 ## リリース
 
-`mac-v0.1.0` のようなタグを付けると、GitHub Actions がビルドし、Releases に下書きを作ります。
+`mac-v0.1.0` のようなタグを付けると、GitHub Actions がビルドし、`HistoryRecorder.dmg` を付けた下書きを Releases に作ります。Actions の「Mac」を手で動かすと、公開せずに DMG だけを試しに作れます。
+
+DMG は開いて、アイコンを右の「アプリケーション」へドラッグするとインストールできます。手元で作る時は `dmg/make-dmg.sh "<History Recorder.app の場所>" HistoryRecorder.dmg` です。自分の証明書で署名したアプリには、証明書の名前（メールアドレス）が入るので、配る物は必ず GitHub Actions で作ります。

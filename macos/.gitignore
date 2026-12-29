@@ -2,3 +2,4 @@ build/
 xcuserdata/
 Config/Local.xcconfig
 .DS_Store
+*.dmg
