@@ -26,7 +26,7 @@ public static class Paths
     public const string RunValueName = "HistoryRecorder";
     public const string UninstallKeyPath =
         @"Software\Microsoft\Windows\CurrentVersion\Uninstall\HistoryRecorder";
-    public const string DisplayVersion = "0.2.0";
+    public const string DisplayVersion = "0.2.1";
 }
 
 public static class Installer
@@ -45,6 +45,17 @@ public static class Installer
                 step++;
                 progress.Report(((double)step / totalSteps, log));
             }
+
+            // 0. 前の版が動いていたら先に終了させる（動いたまま入れると、
+            // 新しい方が二重起動防止ですぐ終わる／記録が二重になるため）
+            var wasRunning = false;
+            foreach (var proc in Process.GetProcessesByName("HistoryRecorder"))
+            {
+                wasRunning = true;
+                try { proc.Kill(); proc.WaitForExit(3000); } catch { /* ignore */ }
+                proc.Dispose();
+            }
+            if (wasRunning) progress.Report((0, Strings.StepStopApp));
 
             // 1. Install directory
             Directory.CreateDirectory(Paths.InstallDir);

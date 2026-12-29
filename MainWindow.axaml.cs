@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private Recorder? _recorder;
     private DateTime _shownDay = DateTime.Today;
     private DispatcherTimer? _refreshTimer;
+    private DispatcherTimer? _hideTimer;
     private bool _refreshQueued;
     private bool _pinned;
     private bool _allowClose;
@@ -46,8 +47,23 @@ public partial class MainWindow : Window
             PinButtonEl.Content = _pinned ? "固定中" : "固定する";
         };
 
-        // 外を押したら閉じる（固定中は閉じない）
-        Deactivated += (_, _) => { if (!_pinned) Hide(); };
+        // 外を押したら閉じる（固定中は閉じない）。
+        // トレイアイコンをもう一度押した時、Deactivated が Click より先に
+        // 届いて「閉じて→開く」になるのを防ぐため、0.25秒待ってから閉じる
+        // （StowBoardと同じ形）。その間に開き直されたら取り消す。
+        Deactivated += (_, _) =>
+        {
+            if (_pinned || !IsVisible) return;
+            _hideTimer?.Stop();
+            _hideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _hideTimer.Tick += (_, _) =>
+            {
+                _hideTimer?.Stop();
+                if (!_pinned) Hide();
+            };
+            _hideTimer.Start();
+        };
+        Activated += (_, _) => _hideTimer?.Stop();
         // Esc では固定中でも閉じる
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Hide(); };
         // トレイの「終了」以外ではウィンドウを閉じきらない
@@ -61,16 +77,18 @@ public partial class MainWindow : Window
         };
     }
 
-    /// <summary>起動時に1回。パネルを出さずに記録だけ始める。</summary>
-    public void StartRecording()
+    /// <summary>起動時に1回。パネルを出さずに記録だけ始める。
+    /// 実際に記録が始まったかどうかを返す（初回のお知らせの表示判定に使う）。</summary>
+    public bool StartRecording()
     {
-        if (_recorder != null) return;
-        if (Clipboard == null) return; // 取れない環境では、最初に開いた時に始める
+        if (_recorder != null) return _recorder.IsRecording;
+        if (Clipboard == null) return false; // 取れない環境では、最初に開いた時に始める
         _recorder = new Recorder(Clipboard);
         _recorder.OnEvent += OnRecorded;
         _recorder.Start();
         Reload();
         RecordingStateChanged?.Invoke();
+        return _recorder.IsRecording;
     }
 
     public void ToggleRecording()
@@ -101,6 +119,7 @@ public partial class MainWindow : Window
 
     public void ShowPanel()
     {
+        _hideTimer?.Stop();
         if (_recorder == null) StartRecording();
         _shownDay = DateTime.Today;
         Reload();

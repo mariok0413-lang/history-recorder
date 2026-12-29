@@ -7,11 +7,20 @@
     <AssemblyName>HistoryRecorder</AssemblyName>
     <RootNamespace>HistoryRecorder</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- setup/ は別プロジェクト（インストーラー）。こちらのプロジェクトの
+         対象に含めると、生成ファイルまで拾って二重定義になるため外す。 -->
+    <Compile Remove="setup\**" />
+    <None Remove="setup\**" />
+    <EmbeddedResource Remove="setup\**" />
+    <AvaloniaXaml Remove="setup\**" />
+    <AvaloniaResource Remove="setup\**" />
+  </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\app.ico" />
     <AvaloniaResource Include="Assets\tray-record.ico" />

@@ -36,6 +36,7 @@ public static class Strings
     public static string UninstallingStatus => Ja ? "アンインストールしています…" : "Uninstalling…";
     public static string UninstallDone => Ja ? "アンインストールしました" : "Uninstalled";
 
+    public static string StepStopApp => Ja ? "記録をいったん止めて入れ替えます" : "Stopped the running app for the update";
     public static string StepPrepare => Ja ? "インストール先を準備しました" : "Prepared the install folder";
     public static string StepPayload => Ja ? "アプリ本体を置きました" : "Placed the app";
     public static string StepUninstaller => Ja ? "アンインストーラーを置きました" : "Placed the uninstaller";
