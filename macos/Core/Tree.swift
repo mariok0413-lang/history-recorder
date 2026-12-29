@@ -81,15 +81,17 @@ enum TreeBuilder {
             return event.hasDetail ? [TreeNode(id: "d\(offset)", content: .detail(event))] : []
         }
         var whole = event
-        whole.detail = drag.payload
-        // 名前だけでは分からない時（ファイルの場所や長い文字）は、もう一段開くと全部見られる
-        let more = drag.payload == drag.item ? [] : [TreeNode(id: "d\(offset)", content: .detail(whole))]
+        whole.detail = drag.payload.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 名前だけでは分からない時（ファイルの場所や長い文字）は、どちらの枝でも、もう一段開くと全部見られる
+        let more = whole.detail != drag.item.trimmingCharacters(in: .whitespacesAndNewlines)
         return [
             TreeNode(id: "f\(offset)", content: .step("ドラッグ"), children: [
-                TreeNode(id: "fi\(offset)", content: .item(name: drag.item, place: drag.from), children: more),
+                TreeNode(id: "fi\(offset)", content: .item(name: drag.item, place: drag.from),
+                         children: more ? [TreeNode(id: "d\(offset)", content: .detail(whole))] : []),
             ]),
             TreeNode(id: "t\(offset)", content: .step("ドロップ"), children: [
-                TreeNode(id: "ti\(offset)", content: .item(name: drag.item, place: drag.to)),
+                TreeNode(id: "ti\(offset)", content: .item(name: drag.item, place: drag.to),
+                         children: more ? [TreeNode(id: "td\(offset)", content: .detail(whole))] : []),
             ]),
         ]
     }

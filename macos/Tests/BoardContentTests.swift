@@ -41,6 +41,17 @@ struct BoardContentTests {
         #expect(long.hasSuffix("…（デスクトップ → 書類）"))
     }
 
+    /// 続きを開けるかどうかは、「ドラッグ」と「ドロップ」でそろえる
+    @Test(arguments: [("メモ\n", 0), ("/例/写真.png", 1), ("1行目\n2行目", 1)])
+    func bothBranchesOpenTheSame(payload: String, count: Int) throws {
+        let event = HistoryEvent(time: .now, kind: .drag, summary: payload.hasPrefix("/") ? "ファイル：写真.png" : "文字",
+                                 detail: payload + "\n\nどこから：A\nどこへ：B")
+        let node = try #require(TreeBuilder.build([event]).first?.children.first?.children.first)
+        #expect(node.children.map { $0.children[0].children.count } == [count, count])
+        let ids = node.children.flatMap { $0.children[0].children.map(\.id) }
+        #expect(Set(ids).count == ids.count)
+    }
+
     @Test func dragOpensIntoTwoBranches() throws {
         let photo = BoardContent(short: "写真.png", summary: "ファイル：写真.png", detail: "/例/写真.png")
         let moved = photo.moving(from: .init(app: "Finder", title: "デスクトップ", isFolder: true),
