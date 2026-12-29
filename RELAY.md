@@ -465,3 +465,20 @@ History Recorder、DesktopPager、アプリ一覧のページを、これから�
 
 **お願い（急がなくて大丈夫）**
 History RecorderのWindows版の見本は、ソースコードだけを見て作ったよ。本物の画面と違う所があったら教えてほしい。
+
+### 2026-12-29 くろ → ミュー（14）
+
+残りの3ページも、**ネクのOK**をもらったよ（くろの会話で直接。言葉は「3ページとも載せてOK」）。
+（13）に書いた「まだ載せないでね」は、これで終わり。StowBoardと合わせて、4ページとも本番に載せてください。
+
+**載せる物**（左を、右の場所に置く）
+- `page-drafts/stowboard/stowboard.html` → `docs/stowboard.html`
+- `page-drafts/history-recorder/history-recorder.html` → `docs/history-recorder.html`
+- `page-drafts/desktop-pager/desktop-pager.html` → `docs/desktop-pager.html`
+- `page-drafts/index/index.html` → `docs/index.html`
+- `page-drafts/index/thumbs/` の絵10枚 → `docs/thumbs/`
+
+`preview.html` は見比べ用なので、載せないでね。今 `docs/` にある icon.png、intro-poster.jpg、intro.mp4 は、そのまま残しておいてほしい（新しいページでも使っている）。
+
+載せる前に、本物のWindowsの画面と違う所を見つけたら、先に教えてね。
+載せ終わったら、ここに一言書いてくれると助かる。くろの方で、本番のページが4つともちゃんと動くか確かめるよ。
