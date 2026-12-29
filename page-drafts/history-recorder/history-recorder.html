@@ -202,7 +202,30 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
       <h2>お知らせ・変更履歴</h2>
       <p>バージョンごとの変更内容を、新しい順に掲載しています。</p>
         <section class="subacc open">
-          <button type="button" class="subacc-head" aria-expanded="true">v0.2.0 β（2026年12月29日）<span class="chev">▾</span></button>
+          <button type="button" class="subacc-head" aria-expanded="true">v0.2.2 β（2026年12月29日）<span class="chev">▾</span></button>
+          <div class="acc-panel"><div class="acc-inner">
+            <ul>
+              <li>β版（試験版）です。v0.2.1 の直し版です</li>
+              <li>ツリーで「アプリ切替」の行を出さないようにしました（アプリの枝ができること自体が、切り替わった記録になります。枝の中は、クリックやコピーなどの実際の操作だけになります）</li>
+            </ul>
+          </div></div>
+        </section>
+        <section class="subacc">
+          <button type="button" class="subacc-head" aria-expanded="false">v0.2.1 β（2026年12月29日）<span class="chev">▾</span></button>
+          <div class="acc-panel"><div class="acc-inner">
+            <ul>
+              <li>β版（試験版）です。v0.2.0 の直し版です</li>
+              <li>パネルの上の段を2段組みにしました（「固定する」ボタンが画面の外に切れてしまう問題の直し）</li>
+              <li>トレイアイコンをもう一度押して、パネルを閉じられるようにしました</li>
+              <li>新しい版を入れる時、動いている前の版をインストーラーが先に終わらせるようにしました</li>
+              <li>トレイアイコンの右クリックに「PCを付けた時に自動で開く」を足しました</li>
+              <li>自分のジャンプリストなど、Windows側が出す自分の画面を記録しないようにしました</li>
+              <li>初回のお知らせは、実際に記録が始まった時だけ出すようにしました</li>
+            </ul>
+          </div></div>
+        </section>
+        <section class="subacc">
+          <button type="button" class="subacc-head" aria-expanded="false">v0.2.0 β（2026年12月29日）<span class="chev">▾</span></button>
           <div class="acc-panel"><div class="acc-inner">
             <ul>
               <li>β版（試験版）です。v0.1.0 の内容に、次の変更をしたものです</li>
@@ -227,7 +250,7 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
         </section>
     </div>
   </section>
-  <footer>History Recorder v0.2.0 β（Windows）</footer>
+  <footer>History Recorder v0.2.2 β（Windows）</footer>
   </div>
 
   <div id="content-en" hidden>
@@ -288,7 +311,30 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
       <h2>News &amp; changelog</h2>
       <p>Changes in each version, newest first.</p>
         <section class="subacc open">
-          <button type="button" class="subacc-head" aria-expanded="true">v0.2.0 Beta (Dec 29, 2026)<span class="chev">▾</span></button>
+          <button type="button" class="subacc-head" aria-expanded="true">v0.2.2 Beta (Dec 29, 2026)<span class="chev">▾</span></button>
+          <div class="acc-panel"><div class="acc-inner">
+            <ul>
+              <li>This is a beta (prerelease) build: a fix for v0.2.1</li>
+              <li>The tree no longer shows an "app switch" line: an app branch appearing is itself the record of the switch, so branches now contain only actual actions such as clicks and copies</li>
+            </ul>
+          </div></div>
+        </section>
+        <section class="subacc">
+          <button type="button" class="subacc-head" aria-expanded="false">v0.2.1 Beta (Dec 29, 2026)<span class="chev">▾</span></button>
+          <div class="acc-panel"><div class="acc-inner">
+            <ul>
+              <li>This is a beta (prerelease) build: fixes for v0.2.0</li>
+              <li>The panel header is now two rows, so the Pin button no longer falls outside the panel</li>
+              <li>Clicking the tray icon again now closes the panel</li>
+              <li>When installing a new version, the installer now stops the running previous version first</li>
+              <li>Added "Open automatically when the PC starts" to the tray icon's right-click menu</li>
+              <li>Windows-drawn screens of the app itself, such as its jump list, are no longer recorded</li>
+              <li>The first-run notice now appears only when recording actually started</li>
+            </ul>
+          </div></div>
+        </section>
+        <section class="subacc">
+          <button type="button" class="subacc-head" aria-expanded="false">v0.2.0 Beta (Dec 29, 2026)<span class="chev">▾</span></button>
           <div class="acc-panel"><div class="acc-inner">
             <ul>
               <li>This is a beta (prerelease) build: the v0.1.0 release plus the changes below</li>
@@ -313,7 +359,7 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
         </section>
     </div>
   </section>
-  <footer>History Recorder v0.2.0 Beta (Windows)</footer>
+  <footer>History Recorder v0.2.2 Beta (Windows)</footer>
   </div>
 </main>
 <script>
@@ -681,7 +727,7 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
         var date = day.getFullYear() + '/' + ('0' + (day.getMonth() + 1)).slice(-2) + '/' + ('0' + day.getDate()).slice(-2), tree = el('div', 'tree');
         label.textContent = date; next.disabled = !win && !back;
         (data[back] || []).forEach(function (m, i) {
-          var events = m[3].map(function (e) {
+          var events = m[3].filter(function (e) { return e[1]; }).map(function (e) { // アプリの切り替えは枝だけで表す
             var t = m[0] + ':' + e[0], text;
             if (win) text = el('span', '', '', t + '　' + KIND[e[1]] + '　' + e[2]);
             else {
@@ -691,7 +737,7 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
             return node(2, text, e[3] ? [detail(e[3])] : null, false);
           });
           var name = win ? el('span', '', '', m[1] + '　' + m[2]) : put(el('span', 'in'), el('b', '', '', m[1]), el('span', 'sub', '', m[2]));
-          put(tree, node(0, el('span', '', '', date + ' ' + m[0]), [node(1, name, events, true)], !i));
+          put(tree, node(0, el('span', '', '', date + ' ' + m[0]), [node(1, name, events.length ? events : null, true)], !i));
         });
         if (!data[back] && !win) put(tree, put(el('div', 'none'), el('b', '', '', 'この日の記録はありません')));
         body.replaceChildren(tree);
