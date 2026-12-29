@@ -7,7 +7,7 @@
     <AssemblyName>HistoryRecorder-Setup</AssemblyName>
     <RootNamespace>HistoryRecorderSetup</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>0.3.2</Version>
+    <Version>0.3.3</Version>
     <!-- The setup is Windows-only (registry / COM shortcut interop). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -24,7 +24,7 @@
   <ItemGroup>
     <!-- The v0.3.1 single-file app build, embedded as the install payload.
          Written out at install time as HistoryRecorder.exe. -->
-    <EmbeddedResource Include="..\publish-v032\HistoryRecorder.exe">
+    <EmbeddedResource Include="..\publish-v033\HistoryRecorder.exe">
       <LogicalName>payload.exe</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

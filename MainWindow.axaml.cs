@@ -117,14 +117,16 @@ public partial class MainWindow : Window
         // パネルを押したら、入力を奪わない形は終わりにする（文字入力などのため）。
         // 形を戻しただけでは窓が前に来ず、Esc が届かないことがあったので、
         // 戻した後に窓を前に出す（Activate）まで行う。
-        PointerPressed += (_, _) =>
+        // 記録の行など、内側の部品が先に受け取って済みにしてしまう物でも
+        // 届くよう、トンネル（先に届く方）＋済みの物も受け取る形で受ける
+        AddHandler(PointerPressedEvent, (_, _) =>
         {
             if (!_noActivate) return;
             _noActivate = false;
             var handle = this.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
             Native.SetNoActivate(handle, false);
             Activate();
-        };
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
         // 日付が変わった時の掃除は、パネルを開かなくても効くよう、別に見る
         _cleanupTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         _cleanupTimer.Tick += (_, _) => MaybeCleanupOldRecords();
@@ -250,6 +252,9 @@ public partial class MainWindow : Window
         MainViewEl.IsVisible = false;
         SettingsViewEl.IsVisible = true;
         LoadSettingsControls();
+        // 開くキーの競合の知らせは、登録が終わってから確かめる
+        // （起動直後は、まだ登録の途中かもしれないため）
+        HotkeyWarnTextEl.IsVisible = Hotkey.Conflict;
     }
 
     private void CloseSettings()
@@ -566,10 +571,22 @@ public partial class MainWindow : Window
         var max = 0.0;
         foreach (var node in nodes)
         {
-            var text = node is AppNode app ? app.DisplayLabel : node.Title;
-            var w = depth * 20.0 + TextMeasure.Width(text,
-                node is MinuteNode ? 14 : 14,
-                node is MinuteNode ? FontWeight.Bold : node is AppNode ? FontWeight.SemiBold : FontWeight.Normal) + 28;
+            double w;
+            if (node is EventNode evNode)
+            {
+                // 操作の行は、実際の並び（時刻・間・絵・間・操作の名前・間・内容）
+                // と同じに測る（1本の文字列として測ると、右が切れることがある）
+                w = depth * 20.0
+                    + TextMeasure.Width(evNode.TimeText, 14, FontWeight.Normal) + 8 + 13 + 8
+                    + TextMeasure.Width(evNode.OpName, 14, FontWeight.SemiBold) + 8
+                    + TextMeasure.Width(evNode.ContentText, 14, FontWeight.Normal) + 28;
+            }
+            else
+            {
+                var text = node is AppNode app ? app.DisplayLabel : node.Title;
+                w = depth * 20.0 + TextMeasure.Width(text, 14,
+                    node is MinuteNode ? FontWeight.Bold : node is AppNode ? FontWeight.SemiBold : FontWeight.Normal) + 28;
+            }
             if (node is EventDetailNode { HasImage: true }) w = Math.Max(w, depth * 20.0 + 480);
             max = Math.Max(max, w);
             // 子は、枝が開いている時だけ数える

@@ -87,11 +87,11 @@ public sealed class EventNode : TreeNode
     public string ContentText => Event.Summary ?? "";
     public string OpIcon => Event.Kind switch
     {
-        EventKind.Click => "",   // マウス
-        EventKind.Copy => "",    // 重なった紙
-        EventKind.Cut => "",     // はさみ
-        EventKind.Paste => "",   // クリップボード
-        EventKind.DragDrop => "", // 手
+        EventKind.Click => "\uE962",   // マウス
+        EventKind.Copy => "\uE8C8",    // 重なった紙
+        EventKind.Cut => "\uE8C6",     // はさみ
+        EventKind.Paste => "\uE77F",   // クリップボード
+        EventKind.DragDrop => "\uE929", // 手
         _ => ""
     };
     public IBrush OpBrush
@@ -132,6 +132,7 @@ public sealed class EventNode : TreeNode
 /// その行が無い古い記録は、今まで通り詳細をそのまま出す。</summary>
 public sealed class DragPartNode : TreeNode
 {
+    public override string Title => $"{Head} {Item} {Place}";
     public required string Head { get; init; }
     public required string Item { get; init; }
     public required string Place { get; init; }

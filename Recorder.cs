@@ -312,6 +312,9 @@ public sealed class Recorder : IDisposable
                     ctx.Ready = true;
                 });
                 var fg = Native.GetForeground();
+                // 押した瞬間のクリップボードの番号。メニューの「切り取り」の
+                // 見分けに使う（切り取りが済んだ後の番号では見分けられない）
+                var pressSeq = Native.GetClipboardSequenceNumber();
                 if (AppSettings.RecordClick && !IsExcluded(fg))
                 {
                     var now = DateTime.Now;
@@ -344,15 +347,38 @@ public sealed class Recorder : IDisposable
                         var type = element?.ControlType ?? "";
                         // 通常は、ボタン・項目・リンクなどだけを記録する
                         if (!AppSettings.RecordAllClicks && !ClickableTypes.Contains(type)) return;
+                        var rawName = element?.Name ?? "";
+                        // 右クリックのメニューから「貼り付け」「切り取り」を
+                        // 選んだ時は、クリックに加えてその操作も残す（Mac版と共通）。
+                        // メニューの名前は打った文字ではないので、題名を残さない
+                        // アプリ（メモ帳など）でも、名前を空にする前に見分ける
+                        var menuPaste = type == "MenuItem" && MenuNameMatches(rawName, "貼り付け", "ペースト", "Paste");
+                        var menuCut = type == "MenuItem" && MenuNameMatches(rawName, "切り取り", "カット", "Cut");
+                        // メニューの「切り取り」の印は、画像を写す前に付ける。
+                        // 番号は押した瞬間の物を使う（切り取りが済んだ後の番号
+                        // だと、直後のクリップボードの変化を見分けられない）
+                        if (menuCut)
+                        {
+                            _cutPendingApp = fg.ProcessName;
+                            _cutBaseSeq = pressSeq;
+                            _cutPendingUntil = DateTime.Now.AddSeconds(2);
+                        }
                         // 文字を入力する所は、名前を読まない。
                         // 題名に打った文字が出るアプリ（メモ帳など）でも、
-                        // 部品の名前（タブの題名など）を残さない
-                        var name = type is "Edit" or "Document" || Native.IsTitleHiddenProcess(owner)
-                            ? "" : element?.Name ?? "";
-                        // 右クリックのメニューから「貼り付け」「切り取り」を
-                        // 選んだ時は、クリックに加えてその操作も残す（Mac版と共通）
-                        var menuPaste = type == "MenuItem" && MenuNameMatches(name, "貼り付け", "ペースト", "Paste");
-                        var menuCut = type == "MenuItem" && MenuNameMatches(name, "切り取り", "カット", "Cut");
+                        // 部品の名前（タブの題名など）を残さない。
+                        // メニューの項目名は打った文字ではないので、そのまま使う
+                        var name = type is "Edit" or "Document" ? ""
+                            : type == "MenuItem" ? rawName
+                            : Native.IsTitleHiddenProcess(owner) ? "" : rawName;
+                        // タスクバーや切り替え画面（持ち主は explorer など）の
+                        // ボタンの名前は、窓の題名そのもの。メモ帳などの題名
+                        // （打った文字）が出ている時は残さない
+                        if (name.Length > 0
+                            && (owner is "explorer" or "ShellExperienceHost")
+                            && ContainsTitleHiddenAppName(name))
+                        {
+                            name = "";
+                        }
                         string? image = null;
                         if (doShot && !string.IsNullOrEmpty(owner)) image = Native.CaptureWithTarget(pt, element);
                         var ev = new HistoryEvent
@@ -369,19 +395,58 @@ public sealed class Recorder : IDisposable
                             ImageFile = image
                         };
                         Dispatcher.UIThread.Post(() => Emit(ev));
-                        // メニューの「切り取り」は、キーの切り取りと同じ印を付ける
-                        // （直後のクリップボードの変化が、コピーでなく切り取りになる）
-                        if (menuCut)
-                        {
-                            _cutPendingApp = fg.ProcessName;
-                            _cutBaseSeq = Native.GetClipboardSequenceNumber();
-                            _cutPendingUntil = DateTime.Now.AddSeconds(2);
-                        }
                         if (menuPaste && AppSettings.RecordPaste)
                         {
                             var pasteEv = new HistoryEvent
                             {
                                 Time = now,
+                                Kind = EventKind.Paste,
+                                AppName = fg.ProcessName,
+                                WindowTitle = fg.WindowTitle,
+                                Summary = string.IsNullOrEmpty(_lastCopiedSummary)
+                                    ? "貼り付け"
+                                    : $"貼り付け：{_lastCopiedSummary}",
+                                Detail = _lastCopiedSummary
+                            };
+                            Dispatcher.UIThread.Post(() => Emit(pasteEv));
+                        }
+                    });
+                }
+                else if ((AppSettings.RecordPaste || AppSettings.RecordCut) && !IsExcluded(fg))
+                {
+                    // クリックの記録が切でも、メニューの「貼り付け」「切り取り」は
+                    // 残す（Mac版と共通）。クリック自体は残さない
+                    var menuCtx = ctx;
+                    Task.Run(() =>
+                    {
+                        var waited = 0;
+                        while (!menuCtx.Ready && waited < 300)
+                        {
+                            Thread.Sleep(15);
+                            waited += 15;
+                        }
+                        var element = menuCtx.Element;
+                        if (element == null || element.ControlType != "MenuItem") return;
+                        var owner = element.ProcessName ?? "";
+                        if (!string.IsNullOrEmpty(owner)
+                            && (IsPasswordManager(owner)
+                                || AppSettings.IsUserExcluded(owner)
+                                || owner == OwnProcess))
+                        {
+                            return;
+                        }
+                        var rawName = element.Name ?? "";
+                        if (AppSettings.RecordCut && MenuNameMatches(rawName, "切り取り", "カット", "Cut"))
+                        {
+                            _cutPendingApp = fg.ProcessName;
+                            _cutBaseSeq = pressSeq;
+                            _cutPendingUntil = DateTime.Now.AddSeconds(2);
+                        }
+                        if (AppSettings.RecordPaste && MenuNameMatches(rawName, "貼り付け", "ペースト", "Paste"))
+                        {
+                            var pasteEv = new HistoryEvent
+                            {
+                                Time = DateTime.Now,
                                 Kind = EventKind.Paste,
                                 AppName = fg.ProcessName,
                                 WindowTitle = fg.WindowTitle,
@@ -518,6 +583,13 @@ public sealed class Recorder : IDisposable
     /// <summary>メニューの項目名が、目的の操作かどうかを見る。
     /// 名前の後ろに「(P)」や「Ctrl+V」が付く形は拾うが、
     /// 「貼り付け先」のような別の言葉は拾わない。</summary>
+    /// <summary>題名に打った文字が出るアプリの名前が、文字列の中に
+    /// 含まれているか（タスクバーのボタンの名前などの判定に使う）。</summary>
+    private static bool ContainsTitleHiddenAppName(string name) =>
+        name.Contains("メモ帳") || name.Contains("付箋")
+        || name.Contains("Notepad", StringComparison.OrdinalIgnoreCase)
+        || name.Contains("Sticky Notes", StringComparison.OrdinalIgnoreCase);
+
     private static bool MenuNameMatches(string name, params string[] keywords)
     {
         var n = name.Trim();

@@ -265,8 +265,29 @@ public static class Native
             var rawType = "";
             try { rawType = ControlTypeName(el.CurrentControlType); } catch { }
             // 文字を入力する所が点の場所そのものなら、親はたどらない
-            // （入力欄の名前は読まない決めを、親の部品で破らないため）
-            if (rawType is "Edit" or "Document") return DescribeElement(el);
+            // （入力欄の名前は読まない決めを、親の部品で破らないため）。
+            // ただしエクスプローラーの一覧では、項目の内側の部品（Edit）が
+            // 返ることがあり、そのままだと項目と判定できずドラッグが
+            // 記録されない。持ち主が explorer の時だけ、親をたどって
+            // 項目（ListItem など）を探す（ファイル名は打った文字ではない）
+            if (rawType is "Edit" or "Document")
+            {
+                var owner = "";
+                try { owner = Process.GetProcessById(el.CurrentProcessId).ProcessName; } catch { }
+                if (string.Equals(owner, "explorer", StringComparison.OrdinalIgnoreCase))
+                {
+                    var curE = el;
+                    for (var i = 0; i < 8 && curE != null; i++)
+                    {
+                        var t = "";
+                        try { t = ControlTypeName(curE.CurrentControlType); } catch { }
+                        if (t is "ListItem" or "DataItem" or "TreeItem") return DescribeElement(curE);
+                        try { curE = uia.RawViewWalker.GetParentElement(curE); }
+                        catch { break; }
+                    }
+                }
+                return DescribeElement(el);
+            }
             // 点の場所にあるのが内側の小さい部品の時は、親を最大8段まで
             // たどって「押した物」らしい部品を探す。エクスプローラーの
             // 一覧では、項目の内側の部品が返って項目と判定できない

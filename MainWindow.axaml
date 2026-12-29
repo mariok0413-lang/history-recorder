@@ -73,7 +73,6 @@
                   <TextBlock Text="{Binding OpIcon}" FontFamily="Segoe MDL2 Assets" FontSize="13"
                              Foreground="{Binding OpBrush}" VerticalAlignment="Center" />
                   <TextBlock Text="{Binding OpName}" Foreground="{Binding OpBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                  <TextBlock Text="｜" Opacity="0.4" VerticalAlignment="Center" />
                   <TextBlock Text="{Binding ContentText}" VerticalAlignment="Center" />
                 </StackPanel>
               </TreeDataTemplate>
