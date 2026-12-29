@@ -9,7 +9,7 @@ struct HistoryRecorderApp: App {
         let edge = delegate.edge
 
         // ふだんはパネルだけを使う。ウィンドウは、Mac の許可の案内を見せる時だけ開く
-        Window("History Recorder の準備", id: AppDelegate.guideID) {
+        Window("History Recorder の初期設定", id: AppDelegate.guideID) {
             PermissionGuide(permissions: model.permissions) { model.finishGuide() }
                 .onDisappear { model.showsGuide = false } // 閉じただけの時は、記録を始めない
         }
@@ -21,7 +21,7 @@ struct HistoryRecorderApp: App {
         MenuBarExtra {
             Button(edge.isOpen ? "パネルを閉じる" : "パネルを開く") { edge.toggle() }
             Button("設定") { edge.openSettings() }
-            Button(model.isRecording ? "記録を止める" : "記録を始める") { model.setRecording(!model.isRecording) }
+            Button(model.isRecording ? "記録を停止" : "記録を開始") { model.setRecording(!model.isRecording) }
             Divider()
             Button("終了") { NSApp.terminate(nil) }
         } label: {

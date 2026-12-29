@@ -221,7 +221,9 @@ final class Recorder {
             // 運んだ元か先のどちらかが記録しない相手なら、中身も読まない
             guard let source = await press.place.value, let target = await target, !skips(source.app), !skips(target.app),
                   let moved = await Self.readDrag(expecting: count) else { return }
-            let moving = moved.moving(from: source.route, to: target.route)
+            // Finder の中で動かした時は、動かした先の場所も残す
+            let arrived = target.isFolder ? await Self.follow(moved.files) : []
+            let moving = moved.moving(from: source.route, to: target.route, arrived: arrived)
             emit(HistoryEvent(time: time, kind: .drag, appName: target.app.name, windowTitle: target.title,
                               summary: moving.summary, detail: moving.detail))
         }
@@ -252,6 +254,10 @@ final class Recorder {
 
     @concurrent private static func readDrag(expecting count: Int) async -> BoardContent? {
         BoardContent.read(NSPasteboard(name: .drag), expecting: count)
+    }
+
+    @concurrent private static func follow(_ files: [String]) async -> [String] {
+        await FileTrack(paths: files).moved(within: .seconds(2))
     }
 
     // MARK: - クリック

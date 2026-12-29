@@ -20,11 +20,12 @@ final class RecordingOptions {
 
         var label: String {
             switch self {
-            case .forever: "消さない"
-            case .month, .quarter: "\(rawValue)日より前"
-            case .year: "1年より前"
+            case .forever: "しない"
+            default: "\(span)後"
             }
         }
+
+        var span: String { self == .year ? "1年" : "\(rawValue)日" }
     }
 
     init() {

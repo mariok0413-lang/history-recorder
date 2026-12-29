@@ -50,7 +50,7 @@ final class Updater {
                 phase = found == nil ? .latest : .idle
             }
         } catch {
-            phase = .failed("確かめられませんでした。時間をおいて試してください")
+            phase = .failed("アップデートを確認できませんでした。あとでやり直してください")
         }
     }
 
@@ -67,8 +67,8 @@ final class Updater {
             try UpdateInstaller.reopenAfterExit(app)
             NSApp.terminate(nil)
         } catch {
-            let reason = if case UpdateError.notWritable = error { "「アプリケーション」に入れてから試してください" } else { "今の版のまま使えます" }
-            withAnimation(HistoryModel.spring) { phase = .failed("更新できませんでした。\(reason)") }
+            let reason = if case UpdateError.notWritable = error { "「アプリケーション」に入れてからお試しください" } else { "現在のバージョンのまま使えます" }
+            withAnimation(HistoryModel.spring) { phase = .failed("アップデートできませんでした。\(reason)") }
         }
     }
 
@@ -90,14 +90,14 @@ struct UpdateNotice: View {
         if updater.showsNotice, let update = updater.available {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    Label("新しい版 \(update.version.description) があります", systemImage: "arrow.down.circle.fill")
+                    Label("アップデートが入手可能：\(update.version.description)", systemImage: "arrow.down.circle.fill")
                     Spacer()
                     if updater.phase == .installing {
                         ProgressView().controlSize(.small)
-                        Text("更新中…").foregroundStyle(.secondary)
+                        Text("アップデート中…").foregroundStyle(.secondary)
                     } else {
                         Button("あとで") { withAnimation(HistoryModel.spring) { updater.showsNotice = false } }
-                        Button("更新する") { Task { await updater.install() } }.buttonStyle(.borderedProminent)
+                        Button("今すぐアップデート") { Task { await updater.install() } }.buttonStyle(.borderedProminent)
                     }
                 }
                 if case .failed(let message) = updater.phase {
@@ -119,29 +119,29 @@ struct UpdateSettings: View {
 
     var body: some View {
         Section("アップデート") {
-            LabeledContent("今の版", value: updater.current?.description ?? "―")
-            Toggle("新しい版を自動で確かめる", isOn: $updater.automatic)
+            LabeledContent("現在のバージョン", value: updater.current?.description ?? "―")
+            Toggle("アップデートを自動で確認", isOn: $updater.automatic)
             LabeledContent {
                 switch updater.phase {
                 case .checking, .installing: ProgressView().controlSize(.small)
                 default:
                     if updater.available != nil {
-                        Button("更新する") { Task { await updater.install() } }
+                        Button("今すぐアップデート") { Task { await updater.install() } }
                     } else {
-                        Button("今すぐ確かめる") { Task { await updater.check() } }
+                        Button("アップデートを確認") { Task { await updater.check() } }
                     }
                 }
             } label: {
                 switch updater.phase {
-                case .checking: Text("確かめています…")
-                case .installing: Text("更新中…（終わると開き直します）")
+                case .checking: Text("アップデートを確認中…")
+                case .installing: Text("アップデート中…（完了後に自動で再起動します）")
                 case .failed(let message):
                     Label(message, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
                 case .idle, .latest:
                     if let update = updater.available {
-                        Text("新しい版 \(update.version.description) があります")
+                        Text("アップデートが入手可能：\(update.version.description)")
                     } else {
-                        Text(updater.phase == .latest ? "今の版が一番新しいです" : "新しい版")
+                        Text(updater.phase == .latest ? "最新です" : "新しいバージョン")
                     }
                 }
             }

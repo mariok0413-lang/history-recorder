@@ -51,6 +51,8 @@ extension HistoryEvent {
         var payload: String
         var from: String
         var to: String
+        /// 「ドロップ」の下で見せる物。ファイルなら動かした後の場所（分からなければ空）、文字なら運んだ物と同じ
+        var arrived: String
     }
 
     /// 詳細の文（「どこから：」「どこへ：」の行。Windows 版と同じ形）から、運んだ物と場所を取り出す。
@@ -66,8 +68,12 @@ extension HistoryEvent {
         } else {
             payload.firstLine.truncated(to: 60, suffix: "…")
         }
+        // 「どこへ：」の後に、「移した先：」の行がファイルの数だけ続くことがある
+        let places = detail[middle.upperBound...].components(separatedBy: "\n移した先：")
+        let isFile = payload.hasPrefix("/") && summary.hasPrefix("ファイル")
         return Drag(item: item, payload: payload,
-                    from: String(detail[start.upperBound..<middle.lowerBound]), to: String(detail[middle.upperBound...]))
+                    from: String(detail[start.upperBound..<middle.lowerBound]), to: places[0],
+                    arrived: isFile ? places.dropFirst().joined(separator: "\n") : payload)
     }
 }
 

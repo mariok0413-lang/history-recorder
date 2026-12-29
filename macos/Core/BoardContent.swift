@@ -5,6 +5,8 @@ struct BoardContent: Equatable, Sendable {
     var short: String
     var summary: String
     var detail: String
+    /// 運んでいるファイルの場所。文字の時は空
+    var files: [String] = []
 
     /// 物をつかんだ、または離した場所
     struct Place {
@@ -18,9 +20,11 @@ struct BoardContent: Equatable, Sendable {
     }
 
     /// 「何を（どこから → どこへ）」の形にする。長い名前は、行き先が隠れないように縮める（全部は詳細に残る）。
-    func moving(from: Place, to: Place) -> (summary: String, detail: String) {
+    /// arrived は、動かした後のファイルの場所（分かった時だけ）。
+    func moving(from: Place, to: Place, arrived: [String] = []) -> (summary: String, detail: String) {
         let route = from.name == to.name ? "\(to.name) の中" : "\(from.name) → \(to.name)"
-        return ("\(summary.truncated(to: 36, suffix: "…"))（\(route)）", "\(detail)\n\nどこから：\(from.full)\nどこへ：\(to.full)")
+        return ("\(summary.truncated(to: 36, suffix: "…"))（\(route)）", "\(detail)\n\nどこから：\(from.full)\nどこへ：\(to.full)"
+            + arrived.map { "\n移した先：\($0)" }.joined())
     }
 
     static func text(_ text: String) -> BoardContent {
@@ -37,10 +41,11 @@ struct BoardContent: Equatable, Sendable {
         guard board.changeCount == count else { return nil }
         if !urls.isEmpty {
             let names = urls.map(\.lastPathComponent)
+            let files = urls.map { $0.path(percentEncoded: false) }
             return BoardContent(
                 short: names.joined(separator: ", "),
                 summary: urls.count == 1 ? "ファイル：\(names[0])" : "ファイル \(urls.count) 件",
-                detail: urls.map { $0.path(percentEncoded: false) }.joined(separator: "\n"))
+                detail: files.joined(separator: "\n"), files: files)
         }
         guard let string, !string.isEmpty else { return nil }
         return text(string)

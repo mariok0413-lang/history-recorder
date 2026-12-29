@@ -8,15 +8,15 @@ struct PermissionGuide: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("記録を始める準備").font(.title.bold())
+                Text("記録を始める前に").font(.title.bold())
                 Text("コピー・クリック・アプリの切り替えなどを記録して、あとから振り返れます。")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 7) {
                 promise("lock.fill", "記録はこの Mac の中だけに保存。外部には送りません")
-                promise("hand.raised.fill", "ほかのアプリを操作できる強い許可は求めません")
-                promise("key.fill", "打った文字と、パスワード管理アプリでの操作は記録しません")
+                promise("hand.raised.fill", "ほかのアプリを操作できる許可は求めません")
+                promise("key.fill", "入力した文字と、パスワード管理アプリでの操作は記録しません")
             }
             VStack(spacing: 10) {
                 ForEach(Permissions.Item.allCases) { item in
@@ -25,20 +25,20 @@ struct PermissionGuide: View {
             }
             if permissions.askedForScreen, !permissions.granted.contains(.screen) {
                 HStack {
-                    Text("画面収録をオンにしたら、起動し直すと有効になります。")
+                    Text("画面収録をオンにしたら、再起動すると有効になります。")
                         .font(.callout).foregroundStyle(.secondary)
                     Spacer()
-                    Button("起動し直す") { permissions.relaunch() }
+                    Button("再起動") { permissions.relaunch() }
                 }
                 .transition(.opacity)
             }
             HStack {
                 if !permissions.requiredGranted {
-                    Text("足りない許可があっても、使える機能だけで始められます。")
+                    Text("許可が不足していても、使える機能だけで開始できます。")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(permissions.requiredGranted ? "記録を始める" : "このまま始める", action: finish)
+                Button(permissions.requiredGranted ? "記録を開始" : "このまま開始", action: finish)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .keyboardShortcut(.defaultAction)
@@ -70,7 +70,7 @@ private struct PermissionCard: View {
                 HStack(spacing: 6) {
                     Text(title).font(.headline)
                     if item.isOptional {
-                        Text("なくてもOK").font(.caption).foregroundStyle(.secondary)
+                        Text("任意").font(.caption).foregroundStyle(.secondary)
                             .padding(.horizontal, 7).padding(.vertical, 2)
                             .background(.quaternary, in: .capsule)
                     }
@@ -87,7 +87,7 @@ private struct PermissionCard: View {
                     .foregroundStyle(.green)
                     .transition(.scale(scale: 0.7).combined(with: .opacity))
             } else {
-                Button("許可する", action: request).transition(.opacity)
+                Button("許可", action: request).transition(.opacity)
             }
         }
         .padding(14)
@@ -114,7 +114,7 @@ private struct PermissionCard: View {
         switch item {
         case .screen: "クリックした場所の画像と、ウィンドウの名前を残すため。録画はしません。"
         case .clipboard: "コピーした内容を記録するため"
-        case .paste: "貼り付け（⌘V）と切り取り（⌘X）も記録したい時だけ。打った文字は残しません。"
+        case .paste: "貼り付け（⌘V）と切り取り（⌘X）も記録したい時だけ。入力した文字は残しません。"
         }
     }
 

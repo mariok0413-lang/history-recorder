@@ -293,7 +293,7 @@ private struct EdgePanelView: View {
                     HistoryTreeView(model: model).id(model.dayID).transition(.opacity)
                 } else if model.isLoaded {
                     if model.filter.isActive, !model.dayApps.isEmpty {
-                        ContentUnavailableView("当てはまる記録はありません", systemImage: "line.3.horizontal.decrease.circle")
+                        ContentUnavailableView("該当する記録はありません", systemImage: "line.3.horizontal.decrease.circle")
                     } else {
                         ContentUnavailableView("この日の記録はありません", systemImage: "clock.arrow.circlepath")
                     }
@@ -316,8 +316,8 @@ private struct EdgePanelView: View {
                 .disabled(!model.canGoForward)
             Spacer()
             if !model.permissions.requiredGranted {
-                Button("許可が足りません", systemImage: "exclamationmark.shield") { model.showsGuide = true }
-                    .help("足りない許可を確認する")
+                Button("許可が不足しています", systemImage: "exclamationmark.shield") { model.showsGuide = true }
+                    .help("不足している許可を確認")
             }
             Button { model.setRecording(!model.isRecording) } label: {
                 Label(model.isRecording ? "記録中" : "停止中",
@@ -326,10 +326,10 @@ private struct EdgePanelView: View {
                     .foregroundStyle(model.isRecording ? .red : .secondary)
                     .contentTransition(.symbolEffect(.replace))
             }
-            .help(model.isRecording ? "記録を止める" : "記録を始める")
-            Button("固定する", systemImage: controller.isPinned ? "pin.fill" : "pin") { controller.isPinned.toggle() }
+            .help(model.isRecording ? "記録を停止" : "記録を開始")
+            Button("固定", systemImage: controller.isPinned ? "pin.fill" : "pin") { controller.isPinned.toggle() }
                 .foregroundStyle(controller.isPinned ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .help(controller.isPinned ? "固定をやめる" : "固定する（外を押しても出たまま）")
+                .help(controller.isPinned ? "固定を解除" : "パネルを固定（外をクリックしても閉じない）")
                 .accessibilityValue(controller.isPinned ? "固定中" : "")
             Button("設定", systemImage: "gearshape") { withAnimation(HistoryModel.spring) { controller.showsSettings = true } }
                 .help("設定")

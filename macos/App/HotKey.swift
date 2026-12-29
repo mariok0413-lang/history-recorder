@@ -13,7 +13,7 @@ enum HotKeyChoice: String, CaseIterable, Sendable {
         case .controlOptionF: "⌃⌥F"
         case .controlOptionD: "⌃⌥D"
         case .controlOptionQ: "⌃⌥Q"
-        case .off: "使わない"
+        case .off: "なし"
         }
     }
 

@@ -82,18 +82,19 @@ enum TreeBuilder {
         guard let drag = event.drag else {
             return event.hasDetail ? [TreeNode(id: "d\(offset)", content: .detail(event))] : []
         }
-        var whole = event
-        whole.detail = drag.payload.trimmingCharacters(in: .whitespacesAndNewlines)
-        // 名前だけでは分からない時（ファイルの場所や長い文字）は、どちらの枝でも、もう一段開くと全部見られる
-        let more = whole.detail != drag.item.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 名前だけでは分からない時（ファイルの場所や長い文字）は、もう一段開くと全部見られる
+        func more(_ text: String, id: String) -> [TreeNode] {
+            var whole = event
+            whole.detail = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !whole.detail.isEmpty, whole.detail != drag.item.trimmingCharacters(in: .whitespacesAndNewlines) else { return [] }
+            return [TreeNode(id: id, content: .detail(whole))]
+        }
         return [
             TreeNode(id: "f\(offset)", content: .step("ドラッグ"), children: [
-                TreeNode(id: "fi\(offset)", content: .item(name: drag.item, place: drag.from),
-                         children: more ? [TreeNode(id: "d\(offset)", content: .detail(whole))] : []),
+                TreeNode(id: "fi\(offset)", content: .item(name: drag.item, place: drag.from), children: more(drag.payload, id: "d\(offset)")),
             ]),
             TreeNode(id: "t\(offset)", content: .step("ドロップ"), children: [
-                TreeNode(id: "ti\(offset)", content: .item(name: drag.item, place: drag.to),
-                         children: more ? [TreeNode(id: "td\(offset)", content: .detail(whole))] : []),
+                TreeNode(id: "ti\(offset)", content: .item(name: drag.item, place: drag.to), children: more(drag.arrived, id: "td\(offset)")),
             ]),
         ]
     }

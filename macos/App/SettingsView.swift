@@ -7,7 +7,7 @@ struct SettingsView: View {
     @Bindable var controller: EdgePanelController
     @State private var login = SMAppService.mainApp.status
     @State private var loginFailed = false
-    /// 「消す」を押すまで決めないでおく、選んだ日数
+    /// 「削除」を押すまで決めないでおく、選んだ日数
     @State private var asking: RecordingOptions.Retention?
 
     var body: some View {
@@ -25,25 +25,25 @@ struct SettingsView: View {
             Divider().opacity(0.5)
             Form {
                 Section("起動") {
-                    Toggle("PCを付けた時に自動で開く", isOn: Binding(get: { login == .enabled || login == .requiresApproval }, set: { setLogin($0) }))
+                    Toggle("ログイン時に自動で起動", isOn: Binding(get: { login == .enabled || login == .requiresApproval }, set: { setLogin($0) }))
                     if login == .requiresApproval {
                         LabeledContent("Mac の「ログイン項目」で許可すると有効になります") {
                             Button("開く") { SMAppService.openSystemSettingsLoginItems() }
                         }
                         .font(.callout)
                     }
-                    if loginFailed { warning("設定できませんでした。「アプリケーション」に入れてから試してください") }
+                    if loginFailed { warning("設定できませんでした。「アプリケーション」に入れてからお試しください") }
                 }
                 Section("パネル") {
-                    Toggle("端に当てて出す", isOn: Binding(get: { controller.side != .off }, set: { controller.side = $0 ? .right : .off }))
-                    Picker("出るまでの時間", selection: $controller.delay) {
+                    Toggle("画面の端にマウスを当てて表示", isOn: Binding(get: { controller.side != .off }, set: { controller.side = $0 ? .right : .off }))
+                    Picker("表示までの時間", selection: $controller.delay) {
                         ForEach(EdgeDelay.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     .disabled(controller.side == .off)
-                    Picker("開くキー", selection: $controller.hotKey) {
+                    Picker("ショートカットキー", selection: $controller.hotKey) {
                         ForEach(HotKeyChoice.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
-                    if controller.hotKeyFailed { warning("このキーは、ほかのアプリが使っています") }
+                    if controller.hotKeyFailed { warning("このキーはほかのアプリで使用中です") }
                 }
                 Section {
                     Toggle("コピー", isOn: $options.copies)
@@ -52,7 +52,7 @@ struct SettingsView: View {
                     // 入りにしていても、許可がないと記録できない。黙って抜けるのを防ぐ
                     if options.pastes || options.cuts, !model.permissions.granted.contains(.paste) {
                         LabeledContent {
-                            Button("許可する") { model.permissions.request(.paste) }
+                            Button("許可") { model.permissions.request(.paste) }
                         } label: {
                             warning("貼り付けと切り取りの記録には、「入力監視」の許可が必要です")
                         }
@@ -60,8 +60,8 @@ struct SettingsView: View {
                     Toggle("クリック", isOn: $options.clicks)
                     Toggle("ボタン以外のクリックも記録", isOn: $options.allClicks).disabled(!options.clicks)
                     Toggle("ドラッグ&ドロップ", isOn: $options.drags)
-                    LabeledContent("記録しないアプリ") {
-                        Menu("足す") {
+                    LabeledContent("除外するアプリ") {
+                        Menu("追加") {
                             ForEach(candidates, id: \.self) { name in
                                 Button(name) { options.excludedApps.append(name) }
                             }
@@ -72,27 +72,27 @@ struct SettingsView: View {
                         HStack {
                             Text(name).padding(.leading, 14)
                             Spacer()
-                            Button("消す", systemImage: "minus.circle") { options.excludedApps.removeAll { $0 == name } }
-                                .labelStyle(.iconOnly).buttonStyle(.borderless).help("\(name) も記録する")
+                            Button("削除", systemImage: "minus.circle") { options.excludedApps.removeAll { $0 == name } }
+                                .labelStyle(.iconOnly).buttonStyle(.borderless).help("\(name) を除外から外す")
                         }
                     }
-                    LabeledContent("Mac の許可") { Button("確かめる") { model.showsGuide = true } }
+                    LabeledContent("アクセス許可") { Button("確認") { model.showsGuide = true } }
                 } header: {
-                    Text("記録する物")
+                    Text("記録する操作")
                 } footer: {
-                    Label("パスワード管理アプリは、いつも記録しません", systemImage: "lock.fill")
+                    Label("パスワード管理アプリは常に記録しません", systemImage: "lock.fill")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Section("保存") {
-                    Picker("古い記録を自動で消す", selection: Binding(get: { asking ?? options.retention }, set: { choose($0) })) {
+                    Picker("古い記録を自動で削除", selection: Binding(get: { asking ?? options.retention }, set: { choose($0) })) {
                         ForEach(RecordingOptions.Retention.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     if let asking {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("\(asking.label)の記録を消します。元に戻せません。")
+                            Text("\(asking.span)より前の記録を削除します。この操作は元に戻せません。")
                             HStack {
-                                Button("やめる") { self.asking = nil }
-                                Button("消す", role: .destructive) {
+                                Button("キャンセル") { self.asking = nil }
+                                Button("削除", role: .destructive) {
                                     options.retention = asking
                                     self.asking = nil
                                     model.deleteOldLogs()

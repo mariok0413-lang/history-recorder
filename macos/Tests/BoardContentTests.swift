@@ -14,7 +14,7 @@ struct BoardContentTests {
             return BoardContent.read(board, expecting: board.changeCount)
         }
         let file = put([URL(filePath: "/tmp/写真.png") as NSURL])
-        #expect(file == BoardContent(short: "写真.png", summary: "ファイル：写真.png", detail: "/tmp/写真.png"))
+        #expect(file == BoardContent(short: "写真.png", summary: "ファイル：写真.png", detail: "/tmp/写真.png", files: ["/tmp/写真.png"]))
         #expect(put([URL(filePath: "/tmp/a") as NSURL, URL(filePath: "/tmp/b") as NSURL])?.summary == "ファイル 2 件")
         #expect(put(["一行目\n二行目" as NSString]) == BoardContent(short: "一行目", summary: "一行目", detail: "一行目\n二行目"))
         #expect(put([try #require(NSURL(string: "https://example.com/"))])?.summary == "https://example.com/")
@@ -41,15 +41,39 @@ struct BoardContentTests {
         #expect(long.hasSuffix("…（デスクトップ → 書類）"))
     }
 
-    /// 続きを開けるかどうかは、「ドラッグ」と「ドロップ」でそろえる
-    @Test(arguments: [("メモ\n", 0), ("/例/写真.png", 1), ("1行目\n2行目", 1)])
-    func bothBranchesOpenTheSame(payload: String, count: Int) throws {
-        let event = HistoryEvent(time: .now, kind: .drag, summary: payload.hasPrefix("/") ? "ファイル：写真.png" : "文字",
-                                 detail: payload + "\n\nどこから：A\nどこへ：B")
+    /// 「ドラッグ」の下には元の場所、「ドロップ」の下には動かした後の場所を出す。文字はどちらも全文
+    @Test(arguments: [
+        ("文字", "メモ\n", "", [], []),
+        ("文字", "1行目\n2行目", "", ["1行目\n2行目"], ["1行目\n2行目"]),
+        ("ファイル：写真.png", "/元/写真.png", "\n移した先：/先/写真 2.png", ["/元/写真.png"], ["/先/写真 2.png"]),
+        ("ファイル：写真.png", "/元/写真.png", "", ["/元/写真.png"], []),
+        ("ファイル 2 件", "/元/a\n/元/b", "\n移した先：/先/a\n移した先：/先/b", ["/元/a\n/元/b"], ["/先/a\n/先/b"]),
+    ])
+    func branchesShowTheirOwnPlace(summary: String, payload: String, arrived: String, drag: [String], drop: [String]) throws {
+        let event = HistoryEvent(time: .now, kind: .drag, summary: summary, detail: payload + "\n\nどこから：A\nどこへ：B" + arrived)
         let node = try #require(TreeBuilder.build([event]).first?.children.first?.children.first)
-        #expect(node.children.map { $0.children[0].children.count } == [count, count])
-        let ids = node.children.flatMap { $0.children[0].children.map(\.id) }
-        #expect(Set(ids).count == ids.count)
+        #expect(node.children.map { $0.children.map(\.content) }.last == [.item(name: try #require(event.drag).item, place: "B")])
+        let shown = node.children.map { $0.children[0].children.map { if case .detail(let e) = $0.content { e.detail } else { "" } } }
+        #expect(shown == [drag, drop])
+    }
+
+    @Test func followsMovedFiles() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appending(path: "hr-move-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        try fm.createDirectory(at: root.appending(path: "先"), withIntermediateDirectories: true)
+        let files = ["a.txt", "b.txt", "残る.txt"].map { root.appending(path: $0) }
+        for file in files { try Data("x".utf8).write(to: file) }
+
+        let track = FileTrack(paths: files.prefix(2).map(\.path) + ["/ない/ファイル"])
+        #expect(await track.moved(within: .zero) == [])
+        async let moved = track.moved(within: .seconds(5))
+        try await Task.sleep(for: .milliseconds(200))
+        try fm.moveItem(at: files[0], to: root.appending(path: "先/a.txt"))
+        try fm.moveItem(at: files[1], to: root.appending(path: "先/b 2.txt")) // 同じ名前があって、名前が変わった時
+        #expect(await moved.map { URL(filePath: $0).pathComponents.suffix(2).joined(separator: "/") } == ["先/a.txt", "先/b 2.txt"])
+
+        #expect(await FileTrack(paths: [files[2].path]).moved(within: .milliseconds(150)) == [])
     }
 
     @Test func dragOpensIntoTwoBranches() throws {
@@ -73,7 +97,7 @@ struct BoardContentTests {
         // Windows 版の記録（場所ではなく名前だけ）
         let windows = HistoryEvent(time: .now, kind: .drag, summary: "ファイル：a.png（書類 → chrome）",
                                    detail: "a.png\n\nどこから：explorer「書類」\nどこへ：chrome")
-        #expect(windows.drag == .init(item: "a.png", payload: "a.png", from: "explorer「書類」", to: "chrome"))
+        #expect(windows.drag == .init(item: "a.png", payload: "a.png", from: "explorer「書類」", to: "chrome", arrived: "a.png"))
     }
 
     @Test func menuItemsAreRecognized() {
