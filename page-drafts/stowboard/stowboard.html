@@ -112,37 +112,6 @@ footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(
 .name img{width:44px;height:44px;border-radius:11px}
 .dl [data-beta-open]{flex-basis:auto}
 .dl.under{flex-direction:column;align-items:flex-start}
-.desk{position:relative;height:440px;border-radius:16px;overflow:hidden;background:linear-gradient(150deg,#bcd9f7,#dcebfb 55%,#c9dcf3);box-shadow:0 0 0 1px #0a2a4a14,0 26px 60px #0a3a7026}
-.mbar{position:absolute;inset:0 0 auto;z-index:2;height:44px;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 10px;background:#ffffffb8;font-size:13px;color:var(--sub)}
-.is-win .mbar{inset:auto 0 0}
-.tray{display:grid;place-items:center;width:44px;height:36px;padding:0;border:0;border-radius:8px;background:none;transition:background .3s}
-.tray[aria-expanded=true]{background:#0a2a4a1f}.tray:hover{background:#0a2a4a17}
-.panel{position:absolute;top:56px;bottom:12px;right:12px;width:min(var(--w,440px),calc(100% - 24px));display:flex;background:#fff;border-radius:14px;box-shadow:0 14px 40px #0a3a7033;overflow:hidden;transform-origin:100% 0;transition:transform .62s var(--spring),opacity .22s,width .5s var(--glide),visibility .62s}
-.is-win .panel{top:12px;bottom:56px}
-.is-win .panel{transform-origin:100% 100%}
-.panel.shut{transform:translateX(calc(100% + 30px)) scale(.94);opacity:.3;visibility:hidden;transition:transform .36s cubic-bezier(.5,0,.8,.4),opacity .36s,width .36s,visibility .36s}
-.tray svg rect{transform-box:fill-box;transform-origin:50% 100%;transition:transform .45s var(--spring)}.tray[aria-expanded=false] rect{transform:scaleY(.72)}.tray:active svg{transform:scale(.88)}
-.view{flex:1;padding:12px;display:flex;flex-direction:column}
-.rail{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px 6px;background:var(--soft)}
-.rail::before{content:"";position:absolute;left:6px;top:10px;width:58px;height:var(--h,52px);border-radius:10px;background:#d9eaff;transform:translateY(var(--y,0px));transition:transform .45s var(--spring)}
-.rail button{position:relative;display:grid;justify-items:center;gap:1px;width:58px;padding:7px 0;border:0;border-radius:10px;background:none;font-size:12px;color:var(--sub);transition:background .3s}
-.rail button:not([aria-pressed=true]):hover{background:#e6e6eb}.rail button[aria-pressed=true]{color:#0058b0;font-weight:600}
-.cols{flex:1;display:flex}
-.col{flex:1 1 0;padding:4px;border-radius:10px;background:#f7f9fc;overflow:hidden;margin-left:6px;transition:flex .5s var(--glide),padding .5s var(--glide),margin .5s var(--glide),opacity .3s}.col:first-child{margin-left:0}
-.col.gone{flex:0 0 0px;padding-inline:0;margin-left:0;opacity:0;pointer-events:none}.col .row{min-width:36px}
-.col.thin{flex:0 0 40px}.col.thin .row span{opacity:0}
-.row{display:flex;align-items:center;gap:7px;width:100%;min-height:38px;padding:5px 7px;border:0;border-radius:8px;background:none;font-size:14px;text-align:left;white-space:nowrap}
-.row span{transition:opacity .3s;overflow:hidden;text-overflow:ellipsis}
-.row svg,.rail svg,.tray svg{flex:none}
-button.row:hover{background:#e8eef6}.row[aria-expanded=true],.row[aria-pressed=true]{background:#d9eaff;font-weight:600}
-.pop{animation:pop .42s var(--glide) both;animation-delay:calc(60ms + var(--i)*40ms)}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.tags button{min-height:36px;padding:5px 13px;border:0;border-radius:99px;background:#eceff4;font-size:13px;transition:background .3s}
-.tags button[aria-pressed=true]{background:#0071e3;color:#fff;font-weight:600}
-.memo{margin-bottom:6px;border-radius:10px;background:#f2f5fa}
-.memo .row{min-height:42px;padding-inline:12px}
-.memo .fold p{margin:0;padding:0 14px 12px;font-size:13px;color:var(--sub)}.memo .fold p::before{display:none}
-.link{display:block}.link small{display:block;color:var(--sub);font-size:12px;font-weight:400}
 .what.five{grid-template-columns:repeat(5,1fr);gap:28px;margin-bottom:0}
 .only{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:#e3f0ff;color:#0058b0;font-size:12px;font-weight:600;white-space:nowrap}
 .blue .two h3{font-size:22px;margin-bottom:8px}
@@ -167,7 +136,95 @@ button.row:hover{background:#e8eef6}.row[aria-expanded=true],.row[aria-pressed=t
 .draft{position:relative;z-index:3;padding:8px 20px;background:#fff4d6;color:#5c4300;font-size:14px;text-align:center}
 @keyframes pop{from{opacity:0;transform:translateY(8px)}}
 @media(max-width:900px){.what.five{grid-template-columns:1fr 1fr}}
-@media(max-width:600px){#content-ja h1{font-size:min(31px,7.8vw)}.desk{height:400px}.what.five{gap:26px 18px}.seg{display:flex}.seg button{flex:1;padding-inline:10px}.rail button,.rail::before{width:50px}.row{font-size:13px;padding-inline:5px}}
+@media(max-width:600px){#content-ja h1{font-size:min(31px,7.8vw)}.what.five{gap:26px 18px}.seg{display:flex}.seg button{flex:1;padding-inline:10px}}
+/* 見本：実際のアプリの寸法と色に合わせる（Mac版 v1.11.1／Windows版 v0.6.35） */
+@media(min-width:901px){.hero{grid-template-columns:1fr 1.2fr;gap:44px}.hero h1{font-size:clamp(30px,3.7vw,46px)}}
+.desk{position:relative;height:516px;border-radius:16px;overflow:hidden;background:linear-gradient(150deg,#bcd9f7,#dcebfb 55%,#c9dcf3);box-shadow:0 0 0 1px #0a2a4a14,0 26px 60px #0a3a7026}
+.mbar{position:absolute;inset:0 0 auto;z-index:2;height:44px;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 10px;background:#ffffffc7;font-size:13px;color:#333}
+.is-win .mbar{inset:auto 0 0}
+.tray{display:grid;place-items:center;width:44px;height:36px;padding:0;border:0;border-radius:8px;background:none;transition:background .3s}
+.tray[aria-expanded=true]{background:#0a2a4a1f}.tray:hover{background:#0a2a4a17}.tray svg,.tray img{transition:transform .45s var(--spring)}.tray:active>*{transform:scale(.86)}
+.sb{position:absolute;overflow:hidden;display:flex;flex-direction:column;max-width:calc(100% - 16px);line-height:1.25;transition:transform .62s var(--spring),opacity .22s,width .42s var(--glide),visibility .62s}
+.sb.shut{transform:translateX(calc(100% + 30px)) scale(.94);opacity:.3;visibility:hidden;transition:transform .36s cubic-bezier(.5,0,.8,.4),opacity .36s,visibility .36s}
+.sb button{border:0;background:none;padding:0;color:inherit;text-align:left}
+.sb :focus-visible{outline-offset:-3px}
+.sb svg{flex:none;display:block}
+.sb-main{flex:1;display:flex;min-height:0}
+.sb-view{flex:1;overflow:hidden;display:flex;justify-content:flex-end}
+.sb-cols{display:flex;flex-direction:row-reverse;flex:none}
+.sb-col{position:relative;flex:none;width:var(--cw);overflow:hidden;transition:width .42s var(--glide),opacity .3s}
+.sb-col.gone{width:0!important;opacity:0;border-width:0!important}
+.sb-rows,.sb-tiles{position:absolute;top:0;right:0;bottom:0;transition:opacity .28s,visibility .28s}
+.sb-rows{width:var(--wide)}.sb-tiles{left:0;width:54px;display:flex;flex-direction:column;align-items:center}
+.sb-col:not(.thin) .sb-tiles,.sb-col.thin .sb-rows{opacity:0;visibility:hidden}
+.sb-row{display:flex;align-items:center;width:100%;white-space:nowrap}.sb-row>span{flex:1;overflow:hidden;text-overflow:ellipsis}
+.sb-row,.sb-tile,.sb-chip{transition:background .2s}
+.sb-empty{padding:10px;color:#808080}
+.sb-page{flex:none;width:var(--pw);overflow:auto;scrollbar-width:none;animation:pop .36s var(--glide) both}
+.sb-ttl{display:flex;align-items:center;gap:12px}.sb-ttl b{flex:1;font-weight:600}
+.sb-chips{display:flex;gap:6px;overflow:auto;scrollbar-width:none}.sb-chip{display:flex;align-items:center;flex:none;border-radius:99px!important}
+.sb-list{display:grid;gap:6px;padding:0 8px 8px}
+.sb-item{border-radius:8px;overflow:hidden;transition:background .3s}
+.sb-item>button{display:flex;align-items:center;width:100%;padding:7px 8px}
+.sb-item .chv{transition:transform .35s var(--glide)}.sb-item.open .chv{transform:rotate(90deg)}
+.sb-fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s var(--glide)}.open>.sb-fold{grid-template-rows:1fr}
+.sb-fold>div{overflow:hidden;visibility:hidden;opacity:0;transition:opacity .3s,visibility .4s}.open>.sb-fold>div{visibility:visible;opacity:1}
+.sb input,.sb textarea{display:block;width:100%;margin:0;border:0;background:none;color:inherit;font:inherit;resize:none;border-radius:4px}
+.sb textarea{height:112px}
+.sb-lk{flex:1;display:grid;gap:1px}.sb-lk>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-tag{padding:2px 6px;border-radius:99px;background:#0000001a;font-size:10px}
+.sb-edit{display:grid;gap:6px;padding:0 8px 8px}.sb-act{display:flex;justify-content:space-between}
+.sb-foot{display:flex;align-items:center;white-space:nowrap;overflow:hidden}.sb-foot .gap{flex:1}
+/* Mac版 */
+.sb.mac{top:44px;right:8px;height:460px;border-radius:12px;background:#fff;color:#262626;font-size:13px;box-shadow:inset 0 0 0 1px #0000001f,0 12px 34px #0a2a4a3d;transform-origin:100% 0;font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif}
+.mac .sb-col+.sb-col{border-right:1px solid #00000014}
+.mac .sb-rows{padding:4px 0}.mac .sb-tiles{gap:4px;padding-top:4px}
+.mac .sb-row{gap:6px;height:28px;padding:0 8px;border-radius:6px}
+.mac button.sb-row:hover,.mac .sb-tile:hover{background:#0000000a}
+.mac .sb-row[aria-expanded=true]{background:#007aff2e}
+.mac .sb-tile{display:grid;place-items:center;width:40px;height:40px;border-radius:8px}.mac .sb-tile[aria-expanded=true]{background:#007aff4d}
+.mac .sb-rail{position:relative;flex:none;width:31px;border-left:1px solid #00000014;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0}
+.mac .sb-rail::before{content:"";position:absolute;top:8px;left:3px;width:24px;height:24px;border-radius:6px;background:#007aff52;transform:translateY(calc(var(--i,0)*30px));transition:transform .42s var(--spring)}
+.mac .sb-rail button{position:relative;display:grid;place-items:center;width:24px;height:24px}.mac .sb-rail button::after{content:"";position:absolute;inset:-3px}
+.mac .sb-ttl{padding:8px 14px 4px 10px;min-height:32px;font-size:10px;color:#808080}.mac .sb-ttl svg{color:#262626}
+.mac .sb-chips{padding:0 8px 6px}.mac .sb-chip{gap:4px;height:21px;padding:0 10px;background:#00000014;font-size:10px}.mac .sb-chip[aria-pressed=true]{background:#007aff;color:#fff}
+.mac .sb-item{background:#0000000d}.mac .sb-item>button{gap:6px;min-height:30px}.mac .sb-item small{font-size:10px;color:#808080}
+.mac .sb-item.lk.open{background:#007aff40}
+.mac .memo input{padding:6px 10px 5px;font-weight:700}.mac .memo hr{margin:0 8px;border:0;border-top:1px solid #0000001f}.mac .memo textarea{padding:7px 14px}
+.mac .sb-del{display:block;padding:0 8px 6px;text-align:right;font-size:10px}
+.mac .sb-edit input{padding:3px 6px;background:#fff;box-shadow:inset 0 0 0 1px #0000001f}
+.mac .sb-find{padding:0 8px 6px}.mac .sb-find input{padding:4px 7px;border-radius:6px;box-shadow:inset 0 0 0 1px #00000026}
+.mac .sb-note,.mac .sb-grp{font-size:10px;color:#808080}.mac .sb-note{padding:12px 0 0;line-height:1.4}.mac .sb-grp{padding-top:4px;font-weight:600}
+.mac .sb-hit{height:auto;min-height:30px;background:#0000000d}
+.mac .sb-foot{gap:8px;padding:8px 12px;border-top:1px solid #0000001a;min-height:33px}.mac .sb-foot small{font-size:10px;color:#808080}
+/* Windows版 */
+.sb.win{right:12px;bottom:56px;height:448px;max-width:calc(100% - 24px);border:1px solid #d8d8d2;border-radius:12px;background:#f7f7f5;color:#26261f;font-size:12px;box-shadow:0 6px 24px #0003;transform-origin:100% 100%;font-family:"Segoe UI","Yu Gothic UI","Hiragino Sans",sans-serif}
+.win .sb-view{justify-content:flex-start}.win .sb-view.pad{padding:8px}
+.win .sb-col,.win .sb-tree{background:#fafaf7;border-right:1px solid #d8d8ce}
+.win .sb-tiles{align-items:flex-start;padding-left:2px}
+.win .sb-row{gap:6px;height:26px;margin:0 2px 1px;width:calc(100% - 5px);padding:0 6px;border-radius:5px}
+.win button.sb-row:hover,.win .sb-tile:hover,.win .sb-btn:hover{background:#0000000f}
+.win .sb-row[aria-expanded=true],.win .sb-row[aria-pressed=true]{background:#dce9f7}
+.win .chv{font-style:normal;color:#8a8a82;font-size:13px}
+.win .sb-tile{display:grid;place-items:center;width:48px;height:46px;border-radius:8px}.win .sb-tile[aria-expanded=true]{background:#b9d6f2}
+.win .sb-empty{padding:6px 8px;font-size:11.5px;color:#8a8a82}
+.win .sb-page{background:#fafaf7}
+.win .sb-ttl{padding:8px 14px 4px 10px;font-size:11.5px;color:#8a8a82}.win .sb-ttl i{font-style:normal;font-size:16px;color:#26261f}
+.win .sb-chips{padding:2px 8px 6px}.win .sb-chip{gap:5px;padding:4px 10px!important;background:#0000001a;font-size:11.5px}.win .sb-chip[aria-pressed=true]{background:#2563eb;color:#fff}.win .sb-chip[aria-pressed=true] .in{color:#fff}
+.win .sb-list{padding:8px}
+.win .sb-item{border:1px solid #d8d8ce;background:#fff;font-size:12.5px}.win .sb-item.open{background:#dce9f7}.win .sb-item>button{gap:7px;min-height:32px}.win .sb-item small{font-size:10.5px;color:#8a8a82}
+.win .sb-item input,.win .sb-item textarea{padding:5px 9px;background:#ffffffb3;border:1px solid #0000006e;border-radius:3px;font-size:12px}
+.win .memo input{width:calc(100% - 20px);margin:2px 10px 4px}.win .memo hr{margin:0 8px 0;border:0;border-top:1px solid #d8d8ce}.win .memo textarea{width:calc(100% - 8px);margin:0 4px}
+.win .sb-del{display:block;padding:5px 16px 9px;text-align:right;font-size:11.5px;color:#c42b1c}.win .sb-act .sb-del{padding:4px 8px}.win .sb-act .op{padding:4px 8px;border-radius:3px;background:#0003;font-size:11.5px}
+.win .sb-sw,.win .sb-foot{border-top:1px solid #e2e2dc}
+.win .sb-sw{display:flex;gap:4px;padding:5px 8px}.win .sb-btn{padding:4px 10px!important;border-radius:3px;font-size:11.5px;white-space:nowrap;transition:background .2s}.win .sb-btn[aria-pressed=true]{background:#dce9f7}
+.win .sb-sw .sb-btn{min-height:26px}
+.win .sb-foot{padding:6px 10px;gap:0}.win .sb-foot .fx{padding:5px 10px;background:#0003;border-radius:3px;margin-right:2px}.win .sb-foot small{flex:1;overflow:hidden;text-align:right;font-size:11px;color:#8a8a82}.win .sb-foot .sb-btn{flex:none;font-size:12px}
+.win .sb-tree{flex:none;width:var(--tw);border-width:0 0 0 1px;overflow:auto;scrollbar-width:none;animation:pop .36s var(--glide) both}
+.sb-tr{position:relative;height:26px}.sb-tr>svg{position:absolute;inset:0;pointer-events:none}.sb-tr .sb-row{position:relative;margin:0 2px;width:auto}
+@media(max-width:600px){.desk{height:470px}.sb.mac{height:414px}.sb.win{height:402px}.mac .sb-foot .opt,.win .sb-foot small{display:none}.win .sb-foot{justify-content:space-between}.win .sb-btn{padding-inline:8px!important}}
+@media(pointer:coarse){.sb-find input{font-size:16px!important}}
+.for-win,.is-win .for-mac{display:none}.is-win .for-win{display:inline}
 @media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -189,11 +246,8 @@ button.row:hover{background:#e8eef6}.row[aria-expanded=true],.row[aria-pressed=t
       <p class="small">無料・登録不要。MacとWindowsで使えます。</p><p class="small" data-fail hidden>最新版の情報を取得できませんでした。ボタンを押すと、GitHubのリリース一覧を開きます。</p>
     </div>
     <figure class="demo">
-      <div class="desk" data-lang="ja">
-        <div class="mbar"><time>10:24</time><button type="button" class="tray" aria-expanded="false" aria-label="パネルを出す・しまう"><svg width="24" height="22" viewBox="0 0 24 22" aria-hidden="true"><rect x="2" y="2" width="4" height="18" rx="1.500" fill="#8a97a6"/><rect x="8" y="2" width="5" height="18" rx="1.500" fill="#55606c"/><rect x="15" y="2" width="8" height="18" rx="1.500" fill="#1d1d1f"/></svg></button></div>
-        <div class="panel shut"><div class="view"></div><div class="rail"><button type="button" data-view="folder" aria-pressed="true"><svg viewBox="0 0 33 33" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a3 3 0 0 1 3-3h6l3 3h10a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/></svg>フォルダ</button><button type="button" data-view="memo" aria-pressed="false"><svg viewBox="0 0 33 33" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h19v15l-7 8H7zM19 28v-8h7M12 11h9M12 16h6"/></svg>メモ</button><button type="button" data-view="link" aria-pressed="false"><svg viewBox="0 0 33 33" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a6 6 0 0 0 8.500.500l4-4a6 6 0 0 0-8.500-8.500l-2 2M19 14a6 6 0 0 0-8.500-.500l-4 4a6 6 0 0 0 8.500 8.500l2-2"/></svg>リンク</button></div></div>
-      </div>
-      <figcaption class="small">動きの見本です。フォルダやタブ、端のアイコンを押してみてください。</figcaption>
+      <div class="desk" data-lang="ja"><div class="mbar"><time>10:24</time><button type="button" class="tray" aria-expanded="false" aria-label="パネルを出す・しまう"></button></div></div>
+      <figcaption class="small"><span class="for-mac">Mac版の見本です。フォルダや右のアイコンを押してみてください。<br>実際のアプリでは、フォルダはダブルクリックで開きます。</span><span class="for-win">Windows版の見本です。フォルダや下のボタンを押してみてください。</span></figcaption>
     </figure>
   </header>
   <section class="sec"><h2>パネルに置けるもの</h2><ul class="what five"><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a3 3 0 0 1 3-3h6l3 3h10a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/></svg><h3>フォルダ</h3><p>中身を横に並べて、奥の階層までたどれます。</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h19v15l-7 8H7zM19 28v-8h7M12 11h9M12 16h6"/></svg><h3>メモ</h3><p>思いついた時に書けて、フォルダで整理できます。</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a6 6 0 0 0 8.500.500l4-4a6 6 0 0 0-8.500-8.500l-2 2M19 14a6 6 0 0 0-8.500-.500l-4 4a6 6 0 0 0 8.500 8.500l2-2"/></svg><h3>リンク</h3><p>よく使うWebページを、名前とタグで登録できます。</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16.500 4 3.900 8 8.600 1.200-6.200 6.100 1.500 8.700-7.800-4.100L8.700 28l1.500-8.700L4 13.200 12.600 12z"/></svg><h3>お気に入り<span class=only>Mac版</span></h3><p>よく使うファイルやアプリを置いておけます。</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.500" cy="14.500" r="9.500"/><path d="m21.500 21.500 7 7"/></svg><h3>検索<span class=only>Mac版</span></h3><p>メモ・お気に入り・フォルダの中を、まとめて探せます。</p></li></ul></section>
@@ -353,10 +407,10 @@ button.row:hover{background:#e8eef6}.row[aria-expanded=true],.row[aria-pressed=t
               <li>パネルの外で起きたファイルの変化（エクスプローラーでの貼り付け・移動・削除など）が、パネルにもすぐ反映されるようになりました</li>
             </ul></div></div></section>
 <section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.21 β（2026年12月19日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
-              <li>β版（試験版）です。v0.6.22 の内容に、次の修正をしたものです</li>
+              <li>β版（試験版）です。v0.6.20 の内容に、次の修正をしたものです</li>
               <li>パネルの外で起きたファイルの変化（エクスプローラーで貼り付け・移動・削除など）が、パネルにもすぐ反映されるようになりました。今までは切り取ったファイルがパネルにしばらく残って見えました</li>
             </ul></div></div></section>
-<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.22（2026年12月19日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.20（2026年12月19日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
               <li>v0.6.19 β の正式版です。もばおさんからの要望3件とサムネイル表示が入りました</li>
               <li>ドライブ（C:など）を一覧の列に直接追加できるようになりました</li>
               <li>ファイルの右クリックに、エクスプローラー並みの操作を足しました：プログラムから開く／管理者として実行／切り取り・コピー・貼り付け／名前の変更／削除（ごみ箱）／パスをコピー／プロパティ</li>
@@ -383,7 +437,7 @@ button.row:hover{background:#e8eef6}.row[aria-expanded=true],.row[aria-pressed=t
               <li>β版（試験版）です。動作確認中のバージョンのため、思いがけない不具合が出ることがあります</li>
               <li>フォルダパネルで、ドライブ（C:やD:など）をそのまま一覧に追加できるようになりました。「＋ フォルダを追加」を押すとメニューが出て、「フォルダを選ぶ」と、追加できるドライブの一覧から選べます（使ってくれている方からの要望です）</li>
             </ul></div></div></section>
-<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.22（2026年12月18日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.15（2026年12月18日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
               <li>正式版です。v0.6.14 β の内容をそのまま正式版にしました（βからの変更はバージョン番号とインストーラーの改善のみです）</li>
               <li>メモパネルを追加しました（StowBoardの機能移植・第2段階）。メモをフォルダで分けて管理でき、行をドラッグして並べ替えやフォルダへの移動ができます。本文中のURLは Ctrl+クリックで開けます</li>
               <li>パネルの右下に現在のバージョンを表示するようにしました</li>
@@ -469,11 +523,8 @@ button.row:hover{background:#e8eef6}.row[aria-expanded=true],.row[aria-pressed=t
       <p class="small">Free, no sign-up. For Mac and Windows.</p><p class="small" data-fail hidden>Could not get the latest release. The buttons will open the GitHub releases page instead.</p>
     </div>
     <figure class="demo">
-      <div class="desk" data-lang="en">
-        <div class="mbar"><time>10:24</time><button type="button" class="tray" aria-expanded="false" aria-label="Show or hide the panel"><svg width="24" height="22" viewBox="0 0 24 22" aria-hidden="true"><rect x="2" y="2" width="4" height="18" rx="1.500" fill="#8a97a6"/><rect x="8" y="2" width="5" height="18" rx="1.500" fill="#55606c"/><rect x="15" y="2" width="8" height="18" rx="1.500" fill="#1d1d1f"/></svg></button></div>
-        <div class="panel shut"><div class="view"></div><div class="rail"><button type="button" data-view="folder" aria-pressed="true"><svg viewBox="0 0 33 33" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a3 3 0 0 1 3-3h6l3 3h10a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/></svg>Folders</button><button type="button" data-view="memo" aria-pressed="false"><svg viewBox="0 0 33 33" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h19v15l-7 8H7zM19 28v-8h7M12 11h9M12 16h6"/></svg>Notes</button><button type="button" data-view="link" aria-pressed="false"><svg viewBox="0 0 33 33" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a6 6 0 0 0 8.500.500l4-4a6 6 0 0 0-8.500-8.500l-2 2M19 14a6 6 0 0 0-8.500-.500l-4 4a6 6 0 0 0 8.500 8.500l2-2"/></svg>Links</button></div></div>
-      </div>
-      <figcaption class="small">A sample you can try. Click a folder, a tab, or the icon at the edge.</figcaption>
+      <div class="desk" data-lang="en"><div class="mbar"><time>10:24</time><button type="button" class="tray" aria-expanded="false" aria-label="Show or hide the panel"></button></div></div>
+      <figcaption class="small"><span class="for-mac">A sample of the Mac app, whose menus are in Japanese. Click a folder or an icon.<br>In the real app, double-click to open folders.</span><span class="for-win">A sample of the Windows app. Click a folder or a button below it.</span></figcaption>
     </figure>
   </header>
   <section class="sec"><h2>What the panel holds</h2><ul class="what five"><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a3 3 0 0 1 3-3h6l3 3h10a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/></svg><h3>Folders</h3><p>Browse side by side, down to the deepest level.</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h19v15l-7 8H7zM19 28v-8h7M12 11h9M12 16h6"/></svg><h3>Notes</h3><p>Write things down as they come, sorted into folders.</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a6 6 0 0 0 8.500.500l4-4a6 6 0 0 0-8.500-8.500l-2 2M19 14a6 6 0 0 0-8.500-.500l-4 4a6 6 0 0 0 8.500 8.500l2-2"/></svg><h3>Links</h3><p>Save the web pages you use, with names and tags.</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16.500 4 3.900 8 8.600 1.200-6.200 6.100 1.500 8.700-7.800-4.100L8.700 28l1.500-8.700L4 13.200 12.600 12z"/></svg><h3>Favorites<span class=only>Mac</span></h3><p>Keep the files and apps you open most.</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.500" cy="14.500" r="9.500"/><path d="m21.500 21.500 7 7"/></svg><h3>Search<span class=only>Mac</span></h3><p>Look through notes, favorites and folders at once.</p></li></ul></section>
@@ -633,10 +684,10 @@ button.row:hover{background:#e8eef6}.row[aria-expanded=true],.row[aria-pressed=t
               <li>File changes made outside the panel (pasting, moving, or deleting in Explorer) now show up in the panel right away</li>
             </ul></div></div></section>
 <section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.21 Beta (Dec 19, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
-              <li>This is a beta (prerelease) build: the v0.6.22 release plus the fix below</li>
+              <li>This is a beta (prerelease) build: the v0.6.20 release plus the fix below</li>
               <li>File changes made outside the panel (pasting, moving, or deleting in Explorer) now show up in the panel right away; a cut file used to linger in the panel for a while</li>
             </ul></div></div></section>
-<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.22 (Dec 19, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.20 (Dec 19, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
               <li>The stable release of the v0.6.19 beta: all three requests from Mobao plus thumbnails</li>
               <li>Drives (such as C:) can now be added directly to the root list</li>
               <li>The file right-click menu gained Explorer-style actions: Open With, Run as administrator, Cut / Copy / Paste, Rename, Delete (to the Recycle Bin), Copy Path, and Properties</li>
@@ -663,7 +714,7 @@ button.row:hover{background:#e8eef6}.row[aria-expanded=true],.row[aria-pressed=t
               <li>This is a beta (prerelease) build, still under testing; unexpected issues may occur</li>
               <li>The folder panel can now add a whole drive (such as C: or D:) to the list. The "+ Add Folder" button now opens a menu with "Choose a folder" and the drives that can be added (requested by a user)</li>
             </ul></div></div></section>
-<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.22 (Dec 18, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.15 (Dec 18, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
               <li>Stable release: the v0.6.14 beta promoted to stable, with no changes other than the version number and the installer improvements below</li>
               <li>Added the Memo panel (stage 2 of porting the StowBoard features to Windows). Organize memos into folders, drag rows to reorder them or move them between folders, and Ctrl+click a URL in the body to open it</li>
               <li>The panel footer now shows the current version</li>
@@ -896,101 +947,220 @@ button.row:hover{background:#e8eef6}.row[aria-expanded=true],.row[aria-pressed=t
 
   // 開閉する欄：中身が長いほど少しゆっくり動かす（押した瞬間に時間を決める）
   document.addEventListener('click', function (e) {
-    var head = e.target.closest('.subacc-head, .memo > .row'); if (!head) return;
+    var head = e.target.closest('.subacc-head'); if (!head) return;
     var inner = head.nextElementSibling.firstElementChild;
     head.parentElement.style.setProperty('--t', Math.min(700, Math.max(340, 300 + inner.scrollHeight * .3)) + 'ms');
   }, true);
 
-  // 触れる見本（フォルダ・メモ・リンクのパネル）
+  // 触れる見本。見ている人のOSに合わせて、Mac版かWindows版の実際の画面を再現する。
+  // 寸法・色・列の並び（右がいちばん上の階層）は、アプリのソースコードに合わせてある。
   (function () {
-    var ic = {
-      folder: '<svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path d="M1 3a2 2 0 0 1 2-2h3.500l2 2H15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="#f2b632"/></svg>',
-      file: '<svg width="14" height="17" viewBox="0 0 14 17" fill="none" stroke="#8a97a6" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M1.500 1h7L12.500 5v11h-11z"/><path d="M8.500 1v4h4"/></svg>',
-      link: '<svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="#0a84ff" stroke-width="1.500" aria-hidden="true"><circle cx="8.500" cy="8.500" r="7"/><path d="M1.500 8.500h14M8.500 1.500c-4.500 4-4.500 10 0 14 4.500-4 4.500-10 0-14z"/></svg>'
+    var win = document.body.classList.contains('is-win');
+    function S(w, h, vb, inner, cls) { return '<svg' + (cls ? ' class="' + cls + '"' : '') + ' width="' + w + '" height="' + h + '" viewBox="' + vb + '" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>'; }
+    var LINK = '<path d="M10 13a5 5 0 0 0 7.540.540l3-3a5 5 0 0 0-7.070-7.070l-1.720 1.710M14 11a5 5 0 0 0-7.540-.540l-3 3a5 5 0 0 0 7.070 7.070l1.710-1.710" stroke="currentColor" stroke-width="2"/>';
+    var FOLD = '<path d="M1.500 4.500A1.500 1.500 0 0 1 3 3h3.600l1.600 1.600H15A1.500 1.500 0 0 1 16.500 6v7A1.500 1.500 0 0 1 15 14.500H3A1.500 1.500 0 0 1 1.500 13z" fill="currentColor"/>';
+    var sym = {
+      folder: S(16, 15, '0 0 18 17', FOLD + '<path d="M2 7h14" stroke="#fff" stroke-width=".8" opacity=".55"/>'),
+      favorites: S(16, 16, '0 0 18 18', '<path d="m9 1.500 2.300 4.800 5.200.700-3.800 3.700.900 5.200L9 13.400l-4.600 2.500.900-5.200L1.500 7l5.200-.700z" fill="currentColor"/>'),
+      memo: S(15, 14, '0 0 17 16', '<rect x="1.200" y="1.700" width="14.600" height="12.600" rx="2" stroke="currentColor" stroke-width="1.300"/><path d="M1.200 4h14.600" stroke="currentColor" stroke-width="2.600"/><path d="M4.500 8.300h8M4.500 11h5" stroke="currentColor" stroke-width="1.200"/>'),
+      link: S(15, 15, '0 0 24 24', LINK),
+      search: S(15, 15, '0 0 18 18', '<circle cx="7.500" cy="7.500" r="5.500" stroke="currentColor" stroke-width="1.500"/><path d="m11.800 11.800 4.400 4.400" stroke="currentColor" stroke-width="1.700"/>'),
+      plus: S(11, 11, '0 0 12 12', '<path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.500"/>'),
+      newf: S(15, 13, '0 0 20 17', '<path d="M17 9v4.500a1.500 1.500 0 0 1-1.500 1.500h-12A1.500 1.500 0 0 1 2 13.500V4a1.500 1.500 0 0 1 1.500-1.500h3L8 4h4" stroke="currentColor" stroke-width="1.400"/><path d="M16.500 1.500v5M14 4h5" stroke="currentColor" stroke-width="1.400"/>'),
+      tray: S(12, 12, '0 0 24 24', '<path d="M3 13 6 5.500h12l3 7.500v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 13h6.500c.6 1.500 1.400 2.200 2.500 2.200s1.900-.7 2.500-2.200H21" stroke="currentColor" stroke-width="1.700"/>', 'in'),
+      chev: S(6, 9, '0 0 7 11', '<path d="m1.500 1.500 4 4-4 4" stroke="#7d7d7d" stroke-width="1.400"/>', 'chv')
     };
+    var n = 0;
+    function dirIcon(s) {
+      if (win) return S(s, s, '2 3 20 18', '<path d="M3 5.500C3 4.700 3.700 4 4.500 4H9l2 2.500h8.500c.8 0 1.500.7 1.500 1.500v10.500c0 .8-.7 1.500-1.500 1.500h-15c-.8 0-1.500-.7-1.500-1.500z" fill="#f5b921" stroke="#d99a06" stroke-width=".8"/>');
+      var id = 'sbg' + (n++);
+      return S(s, s, '0 0 32 32', '<defs><linearGradient id="' + id + '" x2="0" y2="1"><stop stop-color="#7cc9f5"/><stop offset="1" stop-color="#46a7e3"/></linearGradient></defs><path d="M2 7.500A2 2 0 0 1 4 5.500h7.500l2.500 2.500h14a2 2 0 0 1 2 2V13H2z" fill="#3b97d3"/><rect x="2" y="9.500" width="28" height="18" rx="2.200" fill="url(#' + id + ')"/><path d="M3 10.200h26" stroke="#fff" stroke-width=".8" opacity=".5"/>');
+    }
+    var EXT = { jpg: '#43a047', mp3: '#8e24aa', pdf: '#d32f2f', docx: '#1e88e5', txt: '#1e88e5', xlsx: '#2e7d32' };
+    function fileIcon(name, s) {
+      if (win) return S(s, s, '5 2 16 20', '<path d="M7 3h8l4 4v14H7zM15 3v4h4" fill="' + (EXT[name.split('.').pop()] || '#90a4ae') + '" stroke="#fff" stroke-width=".6"/>');
+      return S(s, s, '0 0 32 32', '<path d="M6 2.500h14l6 6v21H6z" fill="#fdfdfd" stroke="#cfcfcf"/><path d="M20 2.500v6h6" fill="#ececec" stroke="#cfcfcf"/><path d="M10 13h12M10 16.500h12M10 20h12M10 23.500h8" stroke="#b9b9b9" stroke-width="1.300"/>');
+    }
+    // [名前, 中身] はフォルダ、文字だけならファイル
     var DATA = {
       ja: {
-        tree: { '書類': { '仕事': ['議事録.docx', '見積書.pdf', '手順メモ.txt'], '家計': ['12月.xlsx', '領収書.pdf'], '旅行': ['行き先.txt', '予約.pdf'] }, '写真': { '2026年': ['海.jpg', '公園.jpg'], '家族': ['誕生日.jpg'] }, '音楽': { '作業用': ['ピアノ.mp3', '雨の音.mp3'] } },
-        memos: { '仕事': [['会議メモ 12/5', '次回は金曜。資料は前日までに共有する。'], ['手順の控え', '確認 → 保存 → 送信の順。']], 'アイデア': [['読みたい本', '図書館で予約する。'], ['新しい企画', 'まず1ページにまとめる。']] },
-        links: [['天気予報', 'weather.example'], ['乗換案内', 'transit.example'], ['図書館の予約', 'library.example']]
+        roots: [['書類', [['家計', ['12月.xlsx', '領収書.pdf']], ['仕事', ['議事録.docx', '見積書.pdf', '手順メモ.txt']], ['旅行', ['行き先.txt', '予約.pdf']], 'はじめに.txt']], ['写真', [['2026年', ['海.jpg', '公園.jpg']], ['家族', ['誕生日.jpg']]]], ['音楽', [['作業用', ['ピアノ.mp3', '雨の音.mp3']]]]],
+        start: ['書類', '仕事'], fav: [['書類', '仕事', '見積書.pdf'], ['写真']],
+        folders: ['仕事', 'アイデア'],
+        memos: [['仕事', '会議メモ 12/5', '次回は金曜。資料は前日までに共有する。'], ['仕事', '手順の控え', '確認 → 保存 → 送信の順。'], ['アイデア', '読みたい本', '図書館で予約する。'], ['', '週末の買い物', '電池、牛乳、ノート']],
+        links: [['天気予報', 'https://weather.example', '毎日'], ['乗換案内', 'https://transit.example', ''], ['図書館の予約', 'https://library.example', '本']]
       },
       en: {
-        tree: { 'Documents': { 'Work': ['Minutes.docx', 'Quote.pdf', 'Steps.txt'], 'Budget': ['December.xlsx', 'Receipt.pdf'], 'Travel': ['Places.txt', 'Booking.pdf'] }, 'Photos': { '2026': ['Sea.jpg', 'Park.jpg'], 'Family': ['Birthday.jpg'] }, 'Music': { 'Focus': ['Piano.mp3', 'Rain.mp3'] } },
-        memos: { 'Work': [['Meeting notes 12/5', 'Next one is Friday. Share the files the day before.'], ['Checklist', 'Check, save, then send.']], 'Ideas': [['Books to read', 'Reserve them at the library.'], ['New project', 'Fit it on one page first.']] },
-        links: [['Weather', 'weather.example'], ['Train times', 'transit.example'], ['Library', 'library.example']]
+        roots: [['Documents', [['Budget', ['December.xlsx', 'Receipt.pdf']], ['Travel', ['Places.txt', 'Booking.pdf']], ['Work', ['Minutes.docx', 'Quote.pdf', 'Steps.txt']], 'Read me.txt']], ['Pictures', [['2026', ['Park.jpg', 'Sea.jpg']], ['Family', ['Birthday.jpg']]]], ['Music', [['Focus', ['Piano.mp3', 'Rain.mp3']]]]],
+        start: ['Documents', 'Work'], fav: [['Documents', 'Work', 'Quote.pdf'], ['Pictures']],
+        folders: ['Work', 'Ideas'],
+        memos: [['Work', 'Meeting notes 12/5', 'Next one is Friday. Share the files the day before.'], ['Work', 'Checklist', 'Check, save, then send.'], ['Ideas', 'Books to read', 'Reserve them at the library.'], ['', 'Weekend shopping', 'Batteries, milk, a notebook']],
+        links: [['Weather', 'https://weather.example', 'daily'], ['Train times', 'https://transit.example', ''], ['Library', 'https://library.example', 'books']]
       }
     };
-    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
-    function row(tag, icon, text, i) {
-      var r = el(tag, 'row pop'); r.style.setProperty('--i', i); r.innerHTML = icon; r.append(el('span', '', text)); r.title = text;
-      if (tag === 'button') r.type = 'button';
-      return r;
-    }
+    // アプリの中の言葉。Mac版は日本語だけなので、英語のページでも実物どおり日本語で出す
+    var UI = {
+      ja: { folder: 'フォルダ', favorites: 'お気に入り', memo: 'メモ', link: 'リンク', search: '検索', unfiled: '未整理', del: '削除', open: 'ブラウザで開く', add: win ? '＋ フォルダを追加' : 'フォルダを追加', upd: '更新を確認', close: '閉じる', quit: '終了', pin: '固定する', pinned: '固定中', tree: 'ツリー表示', column: 'カラム表示', empty: win ? '（空のフォルダ）' : '空です', hint: '左の一覧でフォルダを選ぶと、その下の階層が全部ここに出ます。', ph: 'メモ・お気に入り・ファイルを検索', note: '探したい言葉を入力すると、メモ・お気に入り・フォルダの中身から探します。', none: ['「', '」に一致するものはありませんでした。'] },
+      en: { folder: 'Folders', memo: 'Memos', link: 'Links', unfiled: 'Unfiled', del: 'Delete', open: 'Open in Browser', add: '+ Add Folder', upd: 'Check for Updates', pin: 'Pin', pinned: 'Pinned', tree: 'Tree View', column: 'Column View', empty: '(Empty folder)', hint: 'Select a folder on the left to see everything under it here.' }
+    };
+    function el(tag, cls, html, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; if (text != null) e.append(text); if (tag === 'button') e.type = 'button'; return e; }
+    function put(p) { for (var i = 1; i < arguments.length; i++) p.append(arguments[i]); return p; }
+    var touch = matchMedia('(pointer:coarse)').matches;
+
     document.querySelectorAll('.desk').forEach(function (desk) {
-      var d = DATA[desk.dataset.lang], view = desk.querySelector('.view'), panel = desk.querySelector('.panel'), tray = desk.querySelector('.tray');
-      function folders() {
-        var last = 0, cols = el('div', 'cols'), top = Object.keys(d.tree);
-        var c = [0, 1, 2].map(function () { var x = el('div', 'col gone'); cols.append(x); return x; });
-        // 開いた列の数に合わせて、パネルの幅も伸び縮みさせる
-        function show(n) {
-          c.forEach(function (x, i) {
-            clearTimeout(x.timer); x.classList.toggle('gone', i > n); x.inert = i > n;
-            if (i > n) x.timer = setTimeout(function () { x.replaceChildren(); }, 500);
-            x.classList.toggle('thin', n === 2 && i === 0);
-          });
-          last = n; panel.style.setProperty('--w', [232, 344, 440][n] + 'px');
-        }
-        function mark(col, b) { col.querySelectorAll('button').forEach(function (r) { r.setAttribute('aria-expanded', r === b); }); }
-        function fill(level, node, names) {
-          c[level].replaceChildren();
-          names.forEach(function (n, i) {
-            if (Array.isArray(node)) { c[level].append(row('div', ic.file, n, i)); return; }
-            var b = row('button', ic.folder, n, i); b.setAttribute('aria-expanded', 'false');
-            b.addEventListener('click', function () {
-              if (b.getAttribute('aria-expanded') === 'true') { mark(c[level], null); show(level); return; }
-              mark(c[level], b); var kid = node[n]; fill(level + 1, kid, Array.isArray(kid) ? kid : Object.keys(kid)); show(level + 1);
-            });
-            c[level].append(b);
-          });
-        }
-        fill(0, d.tree, top); show(0); view.replaceChildren(cols);
-        c[0].firstChild.click(); c[1].firstChild.click();
-        c.forEach(function (x) { x.addEventListener('mouseenter', function () { if (last === 2) c.forEach(function (y) { y.classList.toggle('thin', x === c[0] ? y === c[2] : y === c[0]); }); }); });
+      var d = DATA[desk.dataset.lang], t = UI[win ? desk.dataset.lang : 'ja'];
+      var roots = win ? d.roots.concat([['C:\\ (Windows)', [['Program Files', []], ['Users', []]]]]) : d.roots;
+      var tray = desk.querySelector('.tray'), sb = el('div', 'sb shut ' + (win ? 'win' : 'mac')), main = el('div', 'sb-main'), view = el('div', 'sb-view'), foot = el('div', 'sb-foot');
+      var now = 'folder', tree = false, path = [d.start[0]], focus = 1, cols = [], box = null, folder = d.folders[0], openMemo = 0, openLink = -1, query = '', wide = 210, hover;
+      tray.innerHTML = win ? '<img src="icon.png" alt="" width="22" height="22">' : S(19, 18, '0 0 18 17', FOLD);
+
+      function room() { return desk.clientWidth - (win ? 24 : 16); }
+      function size(w) { sb.style.width = Math.min(w, room()) + 'px'; }
+      function kids(p) { return p.reduce(function (list, name) { return list.find(function (x) { return x[0] === name && Array.isArray(x); })[1]; }, roots); }
+      function row(icon, name, dir) { var r = el(dir ? 'button' : 'div', 'sb-row', icon); r.title = name; put(r, el('span', '', '', name)); if (dir) { if (win) put(r, el('i', 'chv', '', '›')); else r.insertAdjacentHTML('beforeend', sym.chev); } return r; }
+
+      // フォルダ：右がいちばん上の階層。3列目からは、見ていない列がアイコンだけの帯になる
+      function openDir(c, name) {
+        if (path[c] === name) { path = path.slice(0, c); focus = c; } else { path = path.slice(0, c).concat(name); focus = c + 1; }
+        draw();
       }
+      function makeCol(c) {
+        var col = el('div', 'sb-col'), rows = el('div', 'sb-rows'), tiles = el('div', 'sb-tiles'), list = kids(path.slice(0, c));
+        list.forEach(function (x) {
+          var dir = Array.isArray(x), name = dir ? x[0] : x, r = row(dir ? dirIcon(win ? 16 : 20) : fileIcon(name, win ? 16 : 20), name, dir), tile = el(dir ? 'button' : 'div', 'sb-tile', dir ? dirIcon(win ? 30 : 32) : fileIcon(name, win ? 30 : 32));
+          tile.title = name; if (dir) { tile.setAttribute('aria-label', name); [r, tile].forEach(function (b) { b.dataset.dir = name; b.addEventListener('click', function () { openDir(c, name); }); }); }
+          put(rows, r); put(tiles, tile);
+        });
+        if (!list.length) put(rows, el('div', 'sb-empty', '', t.empty));
+        put(col, rows, tiles);
+        col.addEventListener('pointerenter', function (e) { if (e.pointerType !== 'mouse' || !col.classList.contains('thin')) return; hover = setTimeout(function () { focus = c; draw(); }, 200); });
+        col.addEventListener('pointerleave', function () { clearTimeout(hover); });
+        return col;
+      }
+      function draw(still) {
+        clearTimeout(hover);
+        var count = path.length + 1, first = Math.min(focus, Math.max(0, count - 2)), total = 0;
+        wide = Math.min(210, Math.floor((room() - (win ? 20 : 35) - 54) / 2)); sb.style.setProperty('--wide', wide + 'px');
+        while (cols.length > count) (function (old) { old.el.classList.add('gone'); old.el.inert = true; setTimeout(function () { old.el.remove(); }, 430); })(cols.pop());
+        for (var c = 0; c < count; c++) {
+          var key = path.slice(0, c).join('/'), old = cols[c];
+          if (!old || old.key !== key) {
+            var e = makeCol(c);
+            if (old) { e.className = old.el.className; e.style.setProperty('--cw', old.el.style.getPropertyValue('--cw')); old.el.replaceWith(e); }
+            else { if (!still) e.classList.add('gone'); var prev = c ? cols[c - 1].el : null; if (prev) prev.after(e); else box.prepend(e); }
+            cols[c] = { key: key, el: e }; e.offsetWidth;
+          }
+          var x = cols[c].el, big = c === first || c === first + 1, w = (big ? wide : 54) + (c && !win ? 1 : 0);
+          x.classList.remove('gone'); x.classList.toggle('thin', !big); x.style.setProperty('--cw', w + 'px'); total += w;
+          x.querySelectorAll('[data-dir]').forEach(function (b) { b.setAttribute('aria-expanded', b.dataset.dir === path[c]); });
+        }
+        size(win ? Math.max(292, total + 18) : total + 33);
+      }
+      // Windows版のツリー表示：左に一覧、右に選んだフォルダの下を全部
+      function drawTree() {
+        var rootW = Math.min(210, Math.floor(room() * .37)), left = el('div', 'sb-col'), rows = el('div', 'sb-rows'), right = el('div', 'sb-tree');
+        sb.style.setProperty('--wide', rootW + 'px'); left.style.setProperty('--cw', rootW + 'px'); sb.style.setProperty('--tw', Math.min(330, room() - 20 - rootW) + 'px');
+        roots.forEach(function (x) { var r = row(dirIcon(16), x[0], true); r.setAttribute('aria-pressed', x[0] === path[0]); r.addEventListener('click', function () { path = [x[0]]; drawTree(); }); put(rows, r); });
+        var flat = []; (function walk(list, depth) { list.forEach(function (x) { var dir = Array.isArray(x); flat.push([dir ? x[0] : x, dir, depth]); if (dir) walk(x[1], depth + 1); }); })(path.length ? kids([path[0]]) : [], 0);
+        function more(i, dep) { for (var j = i + 1; j < flat.length; j++) { if (flat[j][2] < dep) return false; if (flat[j][2] === dep) return true; } return false; }
+        flat.forEach(function (f, i) {
+          var dep = f[2], X = function (k) { return 16 + k * 14; }, p = '';
+          for (var a = 0; a < dep - 1; a++) if (more(i, a + 1)) p += 'M' + X(a) + ' 0V26';
+          if (dep) p += 'M' + X(dep - 1) + ' 0V' + (more(i, dep) ? 26 : 13) + 'M' + X(dep - 1) + ' 13H' + (8 + dep * 14);
+          if (f[1] && flat[i + 1] && flat[i + 1][2] === dep + 1) p += 'M' + X(dep) + ' 13V26';
+          var tr = el('div', 'sb-tr', S(330, 26, '0 0 330 26', '<path d="' + p + '" stroke="#8a8a82" opacity=".5"/>')), r = row(f[1] ? dirIcon(16) : fileIcon(f[0], 16), f[0]);
+          r.style.marginLeft = 2 + dep * 14 + 'px'; put(right, put(tr, r));
+        });
+        if (!flat.length) put(right, el('div', 'sb-empty', '', path.length ? t.empty : t.hint));
+        put(left, rows); view.replaceChildren(left, right); size(567);
+      }
+
+      function page(title, extra) { var p = el('div', 'sb-page'), h = el('div', 'sb-ttl'); put(h, el('b', '', '', title)); (extra || []).forEach(function (x) { h.insertAdjacentHTML('beforeend', x); }); view.replaceChildren(put(p, h)); return p; }
+      var plus = win ? '<i>+</i>' : sym.plus;
+      function fold(item, inside) { var f = el('div', 'sb-fold'); put(f, inside); put(item, f); }
+      function field(v, on) { var i = el('input'); i.value = v; i.readOnly = touch; i.setAttribute('aria-label', v || t.link); if (on) i.addEventListener('input', on); return i; }
       function memos() {
-        var tags = el('div', 'tags'), list = el('div'), names = Object.keys(d.memos);
-        function show(n) {
-          tags.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.textContent === n); });
+        var p = page(t.memo, [win ? dirIcon(14) : sym.newf, plus]), chips = el('div', 'sb-chips'), list = el('div', 'sb-list');
+        [''].concat(d.folders).forEach(function (f) {
+          var b = el('button', 'sb-chip', f ? (win ? dirIcon(11) : S(11, 10, '0 0 18 17', FOLD)) : sym.tray, f || t.unfiled); b.setAttribute('aria-pressed', f === folder);
+          b.addEventListener('click', function () { folder = f; openMemo = -1; chips.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); fill(); }); put(chips, b);
+        });
+        function fill() {
           list.replaceChildren();
-          d.memos[n].forEach(function (m, i) {
-            var box = el('div', 'memo' + (i ? '' : ' open')), b = row('button', '', m[0], i), f = el('div', 'fold'), inner = el('div');
-            b.setAttribute('aria-expanded', !i); inner.append(el('p', '', m[1])); f.append(inner); box.append(b, f); list.append(box);
-            b.addEventListener('click', function () { b.setAttribute('aria-expanded', box.classList.toggle('open')); });
+          d.memos.forEach(function (m, i) {
+            if (m[0] !== folder) return;
+            var it = el('div', 'sb-item memo' + (i === openMemo ? ' open' : '')), b = el('button', '', win ? '<i class="chv">›</i>' : sym.chev), name = el('span', '', '', m[1]), ed = el('div'), body = el('textarea');
+            b.setAttribute('aria-expanded', i === openMemo); body.value = m[2]; body.readOnly = touch; body.setAttribute('aria-label', m[1]);
+            body.addEventListener('input', function () { m[2] = body.value; });
+            put(ed, field(m[1], function () { m[1] = this.value; name.textContent = m[1]; }), el('hr'), body, el('span', 'sb-del', '', t.del));
+            b.addEventListener('click', function () {
+              openMemo = openMemo === i ? -1 : i;
+              list.querySelectorAll('.sb-item').forEach(function (x) { var on = x === it && openMemo === i; x.classList.toggle('open', on); x.firstChild.setAttribute('aria-expanded', on); });
+            });
+            put(it, put(b, name)); fold(it, ed); put(list, it);
           });
         }
-        names.forEach(function (n) { var b = el('button', '', n); b.type = 'button'; b.addEventListener('click', function () { show(n); }); tags.append(b); });
-        view.replaceChildren(tags, list); show(names[0]);
+        fill(); put(p, chips, list);
       }
       function links() {
-        view.replaceChildren();
-        d.links.forEach(function (l, i) { var r = row('div', ic.link, '', i), s = r.querySelector('span'); r.title = ''; s.className = 'link'; s.textContent = l[0]; s.append(el('small', '', l[1])); view.append(r); });
-      }
-      var views = { folder: folders, memo: memos, link: links };
-      desk.querySelectorAll('.rail button').forEach(function (b) {
-        b.addEventListener('click', function () {
-          desk.querySelectorAll('.rail button').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
-          if (rail.dataset.now === b.dataset.view) return;
-          rail.dataset.now = b.dataset.view; slide(b);
-          if (b.dataset.view !== 'folder') panel.style.setProperty('--w', '360px');
-          views[b.dataset.view]();
+        var p = page(t.link, [plus]), list = el('div', 'sb-list');
+        d.links.forEach(function (l, i) {
+          var it = el('div', 'sb-item lk' + (i === openLink ? ' open' : '')), b = el('button', '', '<span style="color:#808080">' + S(win ? 14 : 11, win ? 14 : 11, '0 0 24 24', LINK) + '</span>'), tx = el('span', 'sb-lk'), name = el('span', '', '', l[0]), ed = el('div'), box = el('div', 'sb-edit');
+          b.setAttribute('aria-expanded', i === openLink); put(b, put(tx, name, el('small', '', '', l[1]))); if (l[2]) put(b, el('span', 'sb-tag', '', l[2]));
+          put(box, field(l[0]), field(l[1]), field(l[2]), put(el('div', 'sb-act'), el('span', 'op', '', t.open), el('span', 'sb-del', '', t.del))); put(ed, box);
+          b.addEventListener('click', function () { openLink = openLink === i ? -1 : i; list.querySelectorAll('.sb-item').forEach(function (x) { var on = x === it && openLink === i; x.classList.toggle('open', on); x.firstChild.setAttribute('aria-expanded', on); }); });
+          put(it, b); fold(it, ed); put(list, it);
         });
-      });
-      var rail = desk.querySelector('.rail'); rail.dataset.now = 'folder';
-      function slide(b) { rail.style.setProperty('--y', (b.offsetTop - 10) + 'px'); rail.style.setProperty('--h', b.offsetHeight + 'px'); }
-      function toggle(open) { panel.classList.toggle('shut', !open); tray.setAttribute('aria-expanded', open); }
-      tray.addEventListener('click', function () { toggle(panel.classList.contains('shut')); });
-      folders();
-      setTimeout(function () { toggle(true); }, 650);
+        put(p, list);
+      }
+      function goTo(p, isDir) { path = isDir ? p : p.slice(0, -1); focus = path.length; show('folder'); }
+      function hit(p) { var dir = p.length && !/\.\w+$/.test(p[p.length - 1]), r = el('button', 'sb-row', dir ? dirIcon(20) : fileIcon(p[p.length - 1], 20)); put(r, el('span', '', '', p[p.length - 1])); r.addEventListener('click', function () { goTo(p, dir); }); return r; }
+      function favorites() { var p = page(t.favorites, [plus]), l = el('div'); d.fav.forEach(function (f) { put(l, hit(f)); }); put(p, l); }
+      function search() {
+        var p = page(t.search), f = el('div', 'sb-find'), i = el('input'), out = el('div', 'sb-list');
+        i.type = 'text'; i.placeholder = t.ph; i.value = query; i.setAttribute('aria-label', t.search);
+        function run() {
+          query = i.value; out.replaceChildren(); var q = query.trim().toLowerCase(), any = false;
+          if (!q) { put(out, el('div', 'sb-note', '', t.note)); return; }
+          function group(name, rows) { if (!rows.length) return; any = true; put(out, el('div', 'sb-grp', '', name)); rows.forEach(function (r) { r.classList.add('sb-hit'); put(out, r); }); }
+          group(t.memo, d.memos.map(function (m, k) { if ((m[1] + m[2]).toLowerCase().indexOf(q) < 0) return null; var r = el('button', 'sb-row', sym.memo); put(r, el('span', '', '', m[1])); r.addEventListener('click', function () { folder = m[0]; openMemo = k; show('memo'); }); return r; }).filter(Boolean));
+          group(t.favorites, d.fav.filter(function (x) { return x[x.length - 1].toLowerCase().indexOf(q) >= 0; }).map(hit));
+          var files = []; (function walk(list, at) { list.forEach(function (x) { var dir = Array.isArray(x), full = at.concat(dir ? x[0] : x); if (full[full.length - 1].toLowerCase().indexOf(q) >= 0) files.push(full); if (dir) walk(x[1], full); }); })(roots, []);
+          group(t.folder, files.map(hit));
+          if (!any) put(out, el('div', 'sb-note', '', t.none[0] + query + t.none[1]));
+        }
+        i.addEventListener('input', run); put(p, put(f, i), out); run();
+      }
+
+      var names = win ? ['folder', 'link', 'memo'] : ['folder', 'favorites', 'memo', 'link', 'search'], bar = el('div', win ? 'sb-sw' : 'sb-rail'), mode, tabs = {};
+      function show(v) {
+        now = v; names.forEach(function (k) { tabs[k].setAttribute('aria-pressed', k === v); }); bar.style.setProperty('--i', names.indexOf(v));
+        view.classList.toggle('pad', win && v === 'folder'); if (win) { mode.hidden = addBtn.hidden = v !== 'folder'; mode.textContent = tree ? t.column : t.tree; }
+        if (v === 'folder') {
+          if (tree) { drawTree(); return; }
+          cols = []; box = el('div', 'sb-cols'); view.replaceChildren(box); draw(true); return;
+        }
+        var w = win ? 310 : 333; size(w); sb.style.setProperty('--pw', Math.min(w, room()) - (win ? 2 : 33) + 'px');
+        ({ favorites: favorites, memo: memos, link: links, search: search })[v]();
+      }
+      names.forEach(function (k) { var b = tabs[k] = el('button', win ? 'sb-btn' : '', win ? '' : sym[k], win ? t[k] : null); if (!win) { b.title = t[k]; b.setAttribute('aria-label', t[k]); } b.addEventListener('click', function () { if (now !== k) show(k); }); put(bar, b); });
+      var addBtn = el('span', win ? 'fx' : '', '', t.add);
+      if (win) {
+        mode = el('button', 'sb-btn'); mode.addEventListener('click', function () { tree = !tree; path = path.slice(0, 1); focus = path.length; show('folder'); }); put(bar, mode);
+        var pin = el('button', 'sb-btn', '', t.pin); pin.setAttribute('aria-pressed', 'false');
+        pin.addEventListener('click', function () { var on = pin.getAttribute('aria-pressed') !== 'true'; pin.setAttribute('aria-pressed', on); pin.textContent = on ? t.pinned : t.pin; });
+        put(foot, addBtn, el('span', 'fx', '', t.upd), el('small', '', 'StowBoard<span data-win-ver></span>'), pin);
+        put(main, view); put(sb, main, bar, foot);
+      } else {
+        put(foot, addBtn, el('span', 'opt', '', t.upd), el('small', '', '<span data-mac-ver></span>'), el('span', 'gap'));
+        [t.close, t.quit].forEach(function (x) { var b = el('button', '', '', x); b.addEventListener('click', function () { toggle(false); }); put(foot, b); });
+        put(main, view, bar); put(sb, main, foot);
+      }
+      put(desk, sb);
+      function toggle(on) { sb.classList.toggle('shut', !on); tray.setAttribute('aria-expanded', on); }
+      tray.addEventListener('click', function () { toggle(sb.classList.contains('shut')); });
+      // 言語を切り替えて初めて表示された時や、画面の幅が変わった時に、幅を計算し直す
+      var last = 0; new ResizeObserver(function () { var w = desk.clientWidth; if (w && w !== last) { var first = !last; last = w; show(now); if (first) { setTimeout(function () { toggle(true); }, 600); setTimeout(function () { if (now === 'folder' && !tree && path.length === 1 && path[0] === d.start[0]) { path = d.start.slice(); focus = 2; draw(); } }, 1500); } } }).observe(desk);
     });
   })();
 </script>
