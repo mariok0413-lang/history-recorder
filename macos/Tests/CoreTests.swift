@@ -62,6 +62,26 @@ struct StoreTests {
         #expect(store.load(day: now).map(\.summary) == ["a/b\n「c」", ""])
     }
 
+    /// 消すのは、期限より前の記録と、そこに書いてある画像だけ
+    @Test func deletesOnlyOldLogsAndTheirImages() throws {
+        let store = try temporaryStore()
+        func add(_ day: String, _ image: String) throws {
+            let time = try #require(Timestamp.date(from: "\(day)T12:00:00"))
+            try store.append(HistoryEvent(time: time, kind: .click, imageFile: image))
+            try Data().write(to: store.imgDir.appending(path: image))
+        }
+        try add("2026-11-01", "old.png")
+        try add("2026-11-02", "kept.png")
+        let others = [store.logDir.appending(path: "memo.jsonl"), store.logDir.appending(path: "2026-11-01.txt"), store.imgDir.appending(path: "unknown.png")]
+        for url in others { try Data().write(to: url) }
+
+        store.deleteLogs(before: try #require(Timestamp.date(from: "2026-11-02T18:00:00")))
+
+        let fm = FileManager.default
+        #expect(try fm.contentsOfDirectory(atPath: store.logDir.path).sorted() == ["2026-11-01.txt", "2026-11-02.jsonl", "memo.jsonl"])
+        #expect(try fm.contentsOfDirectory(atPath: store.imgDir.path).sorted() == ["kept.png", "unknown.png"])
+    }
+
     @Test func imageNameCannotEscapeFolder() {
         let store = Store(root: URL(filePath: "/tmp/hr"))
         #expect(store.imageURL("../../secret.png")?.path == "/tmp/hr/img/secret.png")
@@ -97,6 +117,22 @@ struct TreeTests {
         let new = TreeBuilder.build([start, event("10:00:02", "A")])
         #expect(new[0].children.map(\.children.count) == [1])
         #expect(new[0].children[0].id == old[0].children[0].id)
+    }
+
+    @Test func filterHidesOnlyWhatDoesNotMatch() {
+        let at = { (t: String) in Timestamp.date(from: "2026-12-27T\(t)")! }
+        let events = [
+            HistoryEvent(time: at("10:00:01"), kind: .appSwitch, appName: "A"),
+            HistoryEvent(time: at("10:01:01"), kind: .copy, appName: "B"),
+            HistoryEvent(time: at("10:01:02"), kind: .click, appName: "B"),
+        ]
+        func shape(_ filter: TreeFilter) -> [[Int]] { TreeBuilder.build(events, filter: filter).map { $0.children.map(\.children.count) } }
+        #expect(shape(TreeFilter()) == [[2], [0]])
+        #expect(shape(TreeFilter(apps: ["A"])) == [[0]]) // 切り替わっただけの枝も残る
+        #expect(shape(TreeFilter(kinds: [.copy])) == [[1]])
+        #expect(shape(TreeFilter(apps: ["A"], kinds: [.copy])) == [])
+        // 絞り込んでも同じ操作は同じ id
+        #expect(TreeBuilder.build(events, filter: TreeFilter(kinds: [.copy]))[0].children[0].children[0].id == "e1")
     }
 
     @Test func rowsCarryGuideLines() {

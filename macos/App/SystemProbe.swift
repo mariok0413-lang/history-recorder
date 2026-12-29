@@ -36,6 +36,23 @@ enum SystemProbe {
         return ""
     }
 
+    /// その画面で、全画面のアプリを使っているか。frame は左上が原点の画面座標、notch は画面の上の切り欠きの高さ。
+    static func isFullScreen(_ frame: CGRect, notch: CGFloat) -> Bool {
+        var covered = false
+        for window in windows() {
+            guard let dictionary = window[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: dictionary), frame.intersects(bounds) else { continue }
+            switch window[kCGWindowLayer as String] as? Int {
+            case Int(CGWindowLevelForKey(.mainMenuWindow)):
+                if bounds.width >= frame.width { return false } // メニューバーが見えている
+            case 0:
+                if bounds.width >= frame.width, bounds.height >= frame.height - notch - 1 { covered = true }
+            default: break
+            }
+        }
+        return covered
+    }
+
     /// その場所に見えているウィンドウの持ち主。point は左上が原点の画面座標。
     static func owner(at point: CGPoint) -> AppInfo? {
         for window in windows() {

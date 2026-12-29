@@ -27,11 +27,27 @@ struct TreeRow: Identifiable, Hashable, Sendable {
     let passThrough: [Bool]
 }
 
+/// 見る物だけに絞る条件。空なら「すべて」。記録そのものには触らない。
+struct TreeFilter: Equatable, Sendable {
+    static let kinds: [EventKind] = [.click, .copy, .paste]
+
+    var apps: Set<String> = []
+    var kinds: Set<EventKind> = []
+
+    var isActive: Bool { !apps.isEmpty || !kinds.isEmpty }
+
+    /// アプリだけで絞った時は、切り替わっただけの枝も残す。操作で絞った時は、当てはまる操作だけにする。
+    func accepts(_ event: HistoryEvent) -> Bool {
+        (apps.isEmpty || apps.contains(event.appName)) && (kinds.isEmpty || kinds.contains(event.kind))
+    }
+}
+
 enum TreeBuilder {
     /// 「分 → アプリ → 操作」に新しい順で組み立てる。
     /// id は古い側の記録を基準に決めるので、新しい記録が増えても変わらない（開閉の状態が保たれる）。
-    static func build(_ events: [HistoryEvent]) -> [TreeNode] {
-        let sorted = events.enumerated().sorted {
+    static func build(_ events: [HistoryEvent], filter: TreeFilter = TreeFilter()) -> [TreeNode] {
+        // 番号を付けてから絞るので、絞り込みを変えても id は変わらない
+        let sorted = events.enumerated().filter { filter.accepts($0.element) }.sorted {
             $0.element.time != $1.element.time ? $0.element.time > $1.element.time : $0.offset < $1.offset
         }
         var roots: [TreeNode] = []

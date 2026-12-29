@@ -4,13 +4,11 @@ import Carbon.HIToolbox
 /// どのアプリを使っていても効くショートカットキー。
 /// 登録した組み合わせだけが OS から届く仕組みなので、ほかのキー入力は見ない。
 enum HotKeyChoice: String, CaseIterable, Sendable {
-    case controlOptionH, controlOptionR, controlCommandH, off
+    case controlOptionH, off
 
     var label: String {
         switch self {
-        case .controlOptionH: "⌃⌥H（標準）"
-        case .controlOptionR: "⌃⌥R"
-        case .controlCommandH: "⌃⌘H"
+        case .controlOptionH: "⌃⌥H"
         case .off: "使わない"
         }
     }
@@ -18,8 +16,6 @@ enum HotKeyChoice: String, CaseIterable, Sendable {
     fileprivate var combination: (key: Int, modifiers: Int)? {
         switch self {
         case .controlOptionH: (kVK_ANSI_H, controlKey | optionKey)
-        case .controlOptionR: (kVK_ANSI_R, controlKey | optionKey)
-        case .controlCommandH: (kVK_ANSI_H, controlKey | cmdKey)
         case .off: nil
         }
     }

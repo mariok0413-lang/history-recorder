@@ -102,6 +102,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.mariok0413-lang.HistoryRecorder";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_LSUIElement = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 			};
@@ -116,6 +117,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.mariok0413-lang.HistoryRecorder";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_LSUIElement = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 			};

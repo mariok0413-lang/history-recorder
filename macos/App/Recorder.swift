@@ -20,13 +20,16 @@ final class Recorder {
     private var lastFront: AppInfo?
     private var lastShot = Date.distantPast
 
-    /// ボタン以外の場所のクリックも残すか
-    var recordsAllClicks = UserDefaults.standard.bool(forKey: "recordsAllClicks") {
-        didSet { UserDefaults.standard.set(recordsAllClicks, forKey: "recordsAllClicks") }
-    }
+    private let options: RecordingOptions
     private lazy var pasteWatcher = PasteWatcher { [weak self] in self?.pasted() }
 
-    init(store: Store) { self.store = store }
+    init(store: Store, options: RecordingOptions) {
+        self.store = store
+        self.options = options
+    }
+
+    /// 記録しない相手か。パスワード管理アプリと自分自身は、設定に関係なくいつも除く。
+    private func skips(_ app: AppInfo) -> Bool { app.isExcluded || options.excludedApps.contains(app.name) }
 
     func start() {
         guard !isRecording else { return }
@@ -114,7 +117,7 @@ final class Recorder {
     }
 
     private func checkFrontApp() async {
-        guard let app = frontApp(), !app.isExcluded, !app.name.isEmpty else { return }
+        guard let app = frontApp(), !skips(app), !app.name.isEmpty else { return }
         let title = await Self.title(app)
         let key = [app.name, title]
         guard key != lastAppKey, frontApp()?.pid == app.pid else { return }
@@ -130,7 +133,7 @@ final class Recorder {
         lastChangeCount = count
 
         let types = NSPasteboard.general.types?.map(\.rawValue) ?? []
-        guard let app, !app.isExcluded, !Privacy.isConcealed(types: types) else {
+        guard options.copies, let app, !skips(app), !Privacy.isConcealed(types: types) else {
             // 直後の貼り付けに、ひとつ前のコピーの内容を付けてしまわないよう消しておく
             lastCopiedSummary = ""
             return
@@ -180,7 +183,7 @@ final class Recorder {
 
     private func pasted() {
         checkClipboard(from: frontApp())
-        guard let app = frontApp(), !app.isExcluded else { return }
+        guard options.pastes, let app = frontApp(), !skips(app) else { return }
         let time = Date.now
         let reading = reading
         Task {
@@ -195,7 +198,7 @@ final class Recorder {
     // MARK: - クリック
 
     private func clicked(at point: CGPoint) {
-        guard let front = frontApp(), !front.isExcluded else { return }
+        guard options.clicks, let front = frontApp(), !front.isExcluded else { return }
         let time = Date.now
         let mayShoot = time.timeIntervalSince(lastShot) > 0.35
         if mayShoot { lastShot = time }
@@ -205,14 +208,14 @@ final class Recorder {
         let isText = Self.cursorIs(.iBeam)
         let isLink = Self.cursorIs(.pointingHand)
         let isDock = Self.isInDock(point)
-        let keepsAll = recordsAllClicks
+        let keepsAll = options.allClicks
 
         Task {
             async let shooting = mayShoot ? ClickCapture.shoot(click: point) : nil
             // 後ろにあるウィンドウを押した時は、押された側のアプリの操作として扱う
             let app = await Self.owner(at: point) ?? front
             let shot = await shooting
-            guard !app.isExcluded, isRecording else { return }
+            guard !skips(app), isRecording else { return }
             let title = await Self.title(app)
             var image: String?
             var name: String?

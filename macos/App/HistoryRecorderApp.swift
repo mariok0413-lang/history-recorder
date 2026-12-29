@@ -3,58 +3,27 @@ import SwiftUI
 @main
 struct HistoryRecorderApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
-        @Bindable var model = delegate.model
-        @Bindable var edge = delegate.edge
+        let model = delegate.model
+        let edge = delegate.edge
 
-        Window("History Recorder", id: AppDelegate.windowID) {
-            ContentView(model: model)
-                .frame(minWidth: 560, minHeight: 420)
+        // ふだんはパネルだけを使う。ウィンドウは、Mac の許可の案内を見せる時だけ開く
+        Window("History Recorder の準備", id: AppDelegate.guideID) {
+            PermissionGuide(permissions: model.permissions) { model.finishGuide() }
+                .onDisappear { model.showsGuide = false } // 閉じただけの時は、記録を始めない
         }
-        // 起動した時はパネルだけを出す。ウィンドウは、案内を見せる時とメニューから選んだ時に開く
+        .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
-        .defaultSize(width: 860, height: 640)
         .defaultPosition(.center)
-        .commands {
-            CommandMenu("記録") {
-                Button(model.isRecording ? "記録を止める" : "記録を始める") { model.setRecording(!model.isRecording) }
-                    .keyboardShortcut("r")
-                Toggle("ボタン以外のクリックも記録", isOn: $model.recordsAllClicks)
-                Divider()
-                Button("前の日") { model.moveDay(by: -1) }.keyboardShortcut("[")
-                Button("次の日") { model.moveDay(by: 1) }.keyboardShortcut("]").disabled(!model.canGoForward)
-                Divider()
-                Button(edge.isOpen ? "パネルを閉じる" : "パネルを開く") { edge.toggle() }
-                Picker("パネルのショートカットキー", selection: $edge.hotKey) {
-                    ForEach(HotKeyChoice.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                if edge.hotKeyFailed { Text("このキーは、ほかのアプリが使っています") }
-                Picker("画面の端から出す", selection: $edge.side) {
-                    ForEach(EdgeSide.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                Picker("出るまでの時間", selection: $edge.delay) {
-                    ForEach(EdgeDelay.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                .disabled(edge.side == .off)
-                Divider()
-                Button("保存先を開く") { model.openFolder() }.keyboardShortcut("o")
-                Button("許可の設定…") { model.showsGuide = true }
-            }
-        }
 
         MenuBarExtra {
             Button(edge.isOpen ? "パネルを閉じる" : "パネルを開く") { edge.toggle() }
-            Button("ウィンドウを表示") {
-                openWindow(id: AppDelegate.windowID)
-                NSApp.activate()
-            }
-            Divider()
+            Button("設定") { edge.openSettings() }
             Button(model.isRecording ? "記録を止める" : "記録を始める") { model.setRecording(!model.isRecording) }
             Divider()
-            Button("History Recorder を終了") { NSApp.terminate(nil) }
+            Button("終了") { NSApp.terminate(nil) }
         } label: {
             MenuBarLabel(model: model, edge: edge)
         }
@@ -67,24 +36,18 @@ private struct MenuBarLabel: View {
     let edge: EdgePanelController
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
-    @State private var openedForGuide = false
 
     var body: some View {
         Image(systemName: model.isRecording ? "clock.arrow.circlepath" : "pause.circle")
             .accessibilityLabel(model.isRecording ? "History Recorder 記録中" : "History Recorder 停止中")
-            .onChange(of: model.showsGuide, initial: true) { _, shows in
+            .onChange(of: model.showsGuide, initial: true) { before, shows in
                 if shows {
-                    openedForGuide = AppDelegate.mainWindow?.isVisible != true
                     edge.hide()
-                    openWindow(id: AppDelegate.windowID)
+                    openWindow(id: AppDelegate.guideID)
                     NSApp.activate()
-                } else if openedForGuide {
-                    openedForGuide = false
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(350)) // 案内が引っ込むのを待つ
-                        dismissWindow(id: AppDelegate.windowID)
-                        edge.open()
-                    }
+                } else if before {
+                    dismissWindow(id: AppDelegate.guideID)
+                    edge.open()
                 }
             }
     }
@@ -92,10 +55,7 @@ private struct MenuBarLabel: View {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    static let windowID = "main"
-    static var mainWindow: NSWindow? {
-        NSApp.windows.first { $0.identifier?.rawValue.hasPrefix(windowID) == true }
-    }
+    static let guideID = "guide"
 
     let model = HistoryModel()
     private(set) lazy var edge = EdgePanelController(model: model)
@@ -104,7 +64,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if handOverToRunningCopy() { return }
         edge.start()
         Task { await model.start() }
-        if !model.needsFirstGuide { edge.open() }
+        // Mac を付けて自動で始まった時は、パネルを出さずに記録だけ始める
+        if !model.needsFirstGuide, !openedAtLogin { edge.open() }
+    }
+
+    private var openedAtLogin: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent, event.eventID == kAEOpenApplication else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
     /// 別の場所にある History Recorder がもう動いていたら、そちらを開いて、こちらは終わる（記録が二重にならないように）。
@@ -125,7 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 起動中にもう一度アプリを開いた時も、パネルを出す。
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if let window = Self.mainWindow, window.isVisible || window.isMiniaturized { return true }
+        if model.showsGuide { return true }
         edge.open()
         return false
     }

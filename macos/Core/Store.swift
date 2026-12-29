@@ -57,8 +57,22 @@ struct Store: Sendable {
         try handle.write(contentsOf: data)
     }
 
-    func load(day: Date) -> [HistoryEvent] {
-        guard var data = try? Data(contentsOf: logURL(for: day)) else { return [] }
+    /// 指定した日より前の記録と、そこに名前が書いてある画像を消す。ほかのファイルには触らない。
+    func deleteLogs(before day: Date) {
+        let fm = FileManager.default
+        let limit = Timestamp.dayName(day)
+        for url in (try? fm.contentsOfDirectory(at: logDir, includingPropertiesForKeys: nil)) ?? [] {
+            let name = url.deletingPathExtension().lastPathComponent
+            guard url.pathExtension == "jsonl", name.wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil, name < limit else { continue }
+            for image in read(url).compactMap(\.imageFile).compactMap(imageURL) { try? fm.removeItem(at: image) }
+            try? fm.removeItem(at: url)
+        }
+    }
+
+    func load(day: Date) -> [HistoryEvent] { read(logURL(for: day)) }
+
+    private func read(_ url: URL) -> [HistoryEvent] {
+        guard var data = try? Data(contentsOf: url) else { return [] }
         // Windows 版が作るファイルの先頭には BOM が付く
         if data.starts(with: [0xEF, 0xBB, 0xBF]) { data = Data(data.dropFirst(3)) }
         let decoder = JSONDecoder()

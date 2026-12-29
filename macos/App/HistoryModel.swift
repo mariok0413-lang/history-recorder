@@ -13,10 +13,14 @@ final class HistoryModel {
     /// 日付を進めたか戻したか（画面の流れる向き）
     private(set) var movingForward = true
     var showsGuide = false
-    /// ボタン以外の場所のクリックも残すか
-    var recordsAllClicks = false {
-        didSet { recorder.recordsAllClicks = recordsAllClicks }
+    let options = RecordingOptions()
+    /// ツリーに出す物の絞り込み。日付を変えても続き、開き直すと「すべて」に戻る
+    var filter = TreeFilter() {
+        didSet { if isLoaded, filter != oldValue { rebuild(followNewest: false) } }
     }
+    /// 表示中の日に記録のあるアプリ（絞り込みの候補）。選んだままの物は、その日に無くても外せるように残す
+    private(set) var dayApps: Set<String> = []
+    var appNames: [String] { dayApps.union(filter.apps).sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
 
     @ObservationIgnored private let store = Store.standard
     @ObservationIgnored private let recorder: Recorder
@@ -32,8 +36,7 @@ final class HistoryModel {
     private static let guideKey = "didShowPermissionGuide"
 
     init() {
-        recorder = Recorder(store: store)
-        recordsAllClicks = recorder.recordsAllClicks
+        recorder = Recorder(store: store, options: options)
         recorder.onEvent = { [weak self] in self?.recorded($0) }
     }
 
@@ -59,7 +62,13 @@ final class HistoryModel {
         } else {
             setRecording(true) // 許可が足りない時は、パネルの印から案内を開ける
         }
+        var cleaned = ""
         while !Task.isCancelled {
+            let today = Timestamp.dayName(.now)
+            if cleaned != today { // 起動した時と、日付が変わった時
+                cleaned = today
+                deleteOldLogs()
+            }
             try? await Task.sleep(for: .seconds(1))
             if permissions.refresh() { recorder.permissionsChanged() }
         }
@@ -70,6 +79,21 @@ final class HistoryModel {
         showsGuide = false
         setRecording(true)
     }
+
+    // MARK: - 古い記録
+
+    /// 設定で選んだ日数より前の記録を消す。「消さない」の時は何もしない。
+    func deleteOldLogs() {
+        guard options.retention != .forever, Store.sampleRoot == nil,
+              let limit = Calendar.current.date(byAdding: .day, value: -options.retention.rawValue, to: .now) else { return }
+        let store = store
+        Task {
+            await Self.delete(store, before: limit)
+            if day < limit { load(day: day) } // 消した日を見ていたら、表示も合わせる
+        }
+    }
+
+    @concurrent private static func delete(_ store: Store, before day: Date) async { store.deleteLogs(before: day) }
 
     // MARK: - 記録
 
@@ -142,7 +166,8 @@ final class HistoryModel {
 
     private func rebuild(followNewest: Bool) {
         let previous = roots.first
-        roots = TreeBuilder.build(events)
+        roots = TreeBuilder.build(events, filter: filter)
+        dayApps = Set(events.map(\.appName).filter { !$0.isEmpty })
         // 一番新しい時刻は開いておく。前の時刻を閉じていた人には、勝手に開いて見せない。
         if let newest = roots.first {
             let follow = !followNewest || previous.map { expanded.contains($0.id) } ?? true

@@ -28,6 +28,9 @@ final class EdgePanelController {
     /// 選んだ組み合わせを、ほかのアプリが先に使っている
     private(set) var hotKeyFailed = false
     private(set) var isOpen = false
+    /// 固定中は、外を押しても、マウスが離れても引っ込めない
+    var isPinned = false
+    var showsSettings = false
     /// パネルの幅。中身が横にはみ出さないよう、開いている枝に合わせて広げる
     private(set) var width = EdgeGeometry.minWidth
 
@@ -44,8 +47,8 @@ final class EdgePanelController {
     @ObservationIgnored private var panel: NSPanel?
     @ObservationIgnored private var screen: NSScreen?
     @ObservationIgnored private var rowWidths = RowWidths()
-    /// キーやメニューから開いた時は、マウスが一度パネルに入るまで引っ込めない
-    @ObservationIgnored private var waitsForMouse = false
+    /// 端から出した時だけ、マウスが離れたら引っ込める
+    @ObservationIgnored private var openedByEdge = false
     @ObservationIgnored private var monitors: [Any] = []
     @ObservationIgnored private var opening: Task<Void, Never>?
     @ObservationIgnored private var closing: Task<Void, Never>?
@@ -65,7 +68,20 @@ final class EdgePanelController {
         ]
         if let m = NSEvent.addGlobalMonitorForEvents(matching: events, handler: { [weak self] event in
             let type = event.type
-            MainActor.assumeIsolated { self?.handle(type) }
+            MainActor.assumeIsolated {
+                self?.clickedOutside(type)
+                self?.handle(type)
+            }
+        }) { monitors.append(m) }
+        // Esc は、パネルを触っている間だけ見る（ほかのアプリへの入力は見ない）
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            let isEscape = event.keyCode == 53
+            let closed = MainActor.assumeIsolated {
+                guard isEscape, let self, self.isOpen, self.panel?.isKeyWindow == true else { return false }
+                self.hide()
+                return true
+            }
+            return closed ? nil : event
         }) { monitors.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: events, handler: { [weak self] event in
             let type = event.type
@@ -86,20 +102,41 @@ final class EdgePanelController {
         isOpen ? hide() : open()
     }
 
-    /// マウスのある画面に出す。マウスが一度入るまでは引っ込まない。
+    func openSettings() {
+        showsSettings = true
+        open()
+    }
+
+    /// マウスのある画面に出す。外を押すか Esc で引っ込む。
     func open() {
         guard !isOpen else { return }
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main else { return }
         cancelOpening()
-        show(on: screen)
-        waitsForMouse = true
+        show(on: screen, byEdge: false)
+        panel?.makeKey()
     }
 
     private func touched() -> NSScreen? {
         let screens = NSScreen.screens
         return EdgeGeometry.touchedScreen(mouse: NSEvent.mouseLocation, screens: screens.map(\.frame), side: side)
             .map { screens[$0] }
+    }
+
+    /// ほかのアプリの上を押した時だけ呼ばれる
+    private func clickedOutside(_ type: NSEvent.EventType) {
+        #if DEBUG
+        if Self.staysOpen { return }
+        #endif
+        guard type == .leftMouseDown || type == .rightMouseDown, isOpen, !isPinned,
+              let panel, !panel.frame.contains(NSEvent.mouseLocation) else { return }
+        hide()
+    }
+
+    private func isFullScreen(_ screen: NSScreen) -> Bool {
+        guard let top = NSScreen.screens.first?.frame.maxY else { return false }
+        let f = screen.frame
+        return SystemProbe.isFullScreen(CGRect(x: f.minX, y: top - f.maxY, width: f.width, height: f.height), notch: screen.safeAreaInsets.top)
     }
 
     private func handle(_ type: NSEvent.EventType) {
@@ -123,10 +160,9 @@ final class EdgePanelController {
         if isOpen {
             guard let panel else { return }
             if EdgeGeometry.keepsOpen(mouse: NSEvent.mouseLocation, panel: panel.frame) {
-                waitsForMouse = false
                 closing?.cancel()
                 closing = nil
-            } else if closing == nil, !waitsForMouse {
+            } else if closing == nil, openedByEdge, !isPinned, !showsSettings {
                 closing = Task {
                     try? await Task.sleep(for: .milliseconds(280))
                     guard !Task.isCancelled else { return }
@@ -140,14 +176,14 @@ final class EdgePanelController {
                 try? await Task.sleep(for: .milliseconds(delay.rawValue))
                 guard !Task.isCancelled else { return }
                 opening = nil
-                if NSEvent.pressedMouseButtons == 0, let screen = touched() { show(on: screen) }
+                if NSEvent.pressedMouseButtons == 0, let screen = touched(), !isFullScreen(screen) { show(on: screen, byEdge: true) }
             }
         }
     }
 
-    func show(on screen: NSScreen) {
+    private func show(on screen: NSScreen, byEdge: Bool) {
         guard !isOpen else { return }
-        waitsForMouse = false
+        openedByEdge = byEdge
         self.screen = screen
         width = fittedWidth(on: screen)
         let panel = panel ?? makePanel()
@@ -183,11 +219,12 @@ final class EdgePanelController {
         withAnimation(.smooth(duration: 0.34)) { isOpen = false } completion: { [weak self] in
             guard let self, !isOpen else { return } // 引っ込む途中でまた出した時は、そのまま残す
             panel?.orderOut(nil)
+            showsSettings = false
         }
     }
 
     private func makePanel() -> NSPanel {
-        let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        let p = KeyPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         p.isOpaque = false
         p.backgroundColor = .clear
         p.hasShadow = false
@@ -195,13 +232,17 @@ final class EdgePanelController {
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         p.canHide = false
         p.hidesOnDeactivate = false
-        p.becomesKeyOnlyIfNeeded = true
         p.isReleasedWhenClosed = false
         p.isExcludedFromWindowsMenu = true
         p.title = "History Recorder パネル"
         p.contentView = FirstClickHostingView(rootView: EdgePanelView(controller: self, model: model))
         return p
     }
+}
+
+/// 枠のないパネルは、そのままではキーを受け取れず Esc で閉じられない。
+private final class KeyPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
 }
 
 /// ほかのアプリを使っている時でも、最初のクリックからボタンが反応するようにする。
@@ -216,18 +257,12 @@ private struct EdgePanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider().opacity(0.5)
-            ZStack {
-                if model.rows.isEmpty {
-                    if model.isLoaded {
-                        ContentUnavailableView("この日の記録はありません", systemImage: "clock.arrow.circlepath")
-                    }
-                } else {
-                    HistoryTreeView(model: model).id(model.dayID).transition(.opacity)
-                }
+            if controller.showsSettings {
+                SettingsView(model: model, controller: controller)
+                    .transition(reduceMotion ? .opacity : .offset(x: 30).combined(with: .opacity))
+            } else {
+                history.transition(reduceMotion ? .opacity : .offset(x: -30).combined(with: .opacity))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             if let message = model.errorMessage {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
                     .font(.callout)
@@ -245,6 +280,26 @@ private struct EdgePanelView: View {
         .offset(x: controller.isOpen || reduceMotion ? 0 : hiddenOffset)
         .opacity(controller.isOpen || !reduceMotion ? 1 : 0)
         .onChange(of: model.rows) { controller.widenIfNeeded() }
+    }
+
+    private var history: some View {
+        VStack(spacing: 0) {
+            header
+            FilterBar(model: model)
+            Divider().opacity(0.5)
+            ZStack {
+                if !model.rows.isEmpty {
+                    HistoryTreeView(model: model).id(model.dayID).transition(.opacity)
+                } else if model.isLoaded {
+                    if model.filter.isActive, !model.dayApps.isEmpty {
+                        ContentUnavailableView("当てはまる記録はありません", systemImage: "line.3.horizontal.decrease.circle")
+                    } else {
+                        ContentUnavailableView("この日の記録はありません", systemImage: "clock.arrow.circlepath")
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 
     private var hiddenOffset: CGFloat {
@@ -271,10 +326,17 @@ private struct EdgePanelView: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .help(model.isRecording ? "記録を止める" : "記録を始める")
+            Button("固定する", systemImage: controller.isPinned ? "pin.fill" : "pin") { controller.isPinned.toggle() }
+                .foregroundStyle(controller.isPinned ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .help(controller.isPinned ? "固定をやめる" : "固定する（外を押しても出たまま）")
+                .accessibilityValue(controller.isPinned ? "固定中" : "")
+            Button("設定", systemImage: "gearshape") { withAnimation(HistoryModel.spring) { controller.showsSettings = true } }
+                .help("設定")
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.top, 12)
+        .padding(.bottom, 2)
     }
 }
