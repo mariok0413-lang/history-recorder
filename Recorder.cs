@@ -53,7 +53,15 @@ public sealed class Recorder : IDisposable
     private static bool IsExcluded(ForegroundInfo fg) =>
         fg.ProcessId == Environment.ProcessId ||
         fg.ProcessName == OwnProcess ||
-        IsPasswordManager(fg.ProcessName);
+        IsPasswordManager(fg.ProcessName) ||
+        IsOwnShellUi(fg);
+
+    // 自分のジャンプリストなど、Windows側の仕組み（ShellExperienceHost）が
+    // 出す自分の画面も記録しない。タイトルに自分の名前が入っている時だけ
+    // 外すので、スタートメニュー等の他の画面は今まで通り記録する。
+    private static bool IsOwnShellUi(ForegroundInfo fg) =>
+        fg.ProcessName == "ShellExperienceHost" &&
+        fg.WindowTitle.Contains(OwnProcess);
 
     public void Start()
     {
