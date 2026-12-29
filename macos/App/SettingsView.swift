@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var asking: RecordingOptions.Retention?
 
     var body: some View {
+        @Bindable var model = model
         @Bindable var options = model.options
         VStack(spacing: 0) {
             HStack(spacing: 8) {
@@ -40,6 +41,9 @@ struct SettingsView: View {
                         ForEach(EdgeDelay.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     .disabled(controller.side == .off)
+                    Picker("まとめる時間", selection: $model.interval) {
+                        ForEach(GroupInterval.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
                     Picker("ショートカットキー", selection: $controller.hotKey) {
                         ForEach(HotKeyChoice.allCases, id: \.self) { Text($0.label).tag($0) }
                     }

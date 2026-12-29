@@ -19,6 +19,15 @@ final class HistoryModel {
     var filter = TreeFilter() {
         didSet { if isLoaded, filter != oldValue { rebuild(followNewest: false) } }
     }
+    /// 何分ごとに見出しを付けるか
+    var interval = GroupInterval(rawValue: UserDefaults.standard.integer(forKey: intervalKey)) ?? .ten {
+        didSet {
+            guard interval != oldValue else { return }
+            UserDefaults.standard.set(interval.rawValue, forKey: Self.intervalKey)
+            expanded = [] // 見出しが変わるので、開け閉めは最初の形に戻す
+            if isLoaded { rebuild(followNewest: false) }
+        }
+    }
     /// 表示中の日に記録のあるアプリ（絞り込みの候補）。選んだままの物は、その日に無くても外せるように残す
     private(set) var dayApps: Set<String> = []
     var appNames: [String] { dayApps.union(filter.apps).sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
@@ -39,6 +48,7 @@ final class HistoryModel {
     private(set) var isErasing = false
 
     static let spring = Animation.smooth(duration: 0.42, extraBounce: 0.04)
+    private static let intervalKey = "groupMinutes"
     private static let guideKey = "didShowPermissionGuide"
 
     init() {
@@ -107,14 +117,14 @@ final class HistoryModel {
 
     func tally() async -> Tally { await Self.tally(store) }
 
-    /// 条件に当てはまる記録を、全部の日から消す。消した件数を返す（消しきれなかった時は nil）。
-    func erase(_ filter: TreeFilter) async -> Int? {
+    /// 条件と期間に当てはまる記録を消す。消した件数を返す（消しきれなかった時は nil）。
+    func erase(_ filter: TreeFilter, in span: TimeSpan) async -> Int? {
         guard !isErasing else { return nil }
         isErasing = true
         let store = store, previous = cleaning
         let work = Task { () -> Int? in
             await previous?.value
-            return await Self.erase(store, filter)
+            return await Self.erase(store, filter, span)
         }
         cleaning = Task { _ = await work.value }
         let count = await work.value
@@ -126,8 +136,8 @@ final class HistoryModel {
     }
 
     @concurrent private static func tally(_ store: Store) async -> Tally { store.tally() }
-    @concurrent private static func erase(_ store: Store, _ filter: TreeFilter) async -> Int? {
-        try? store.erase(filter, before: .now)
+    @concurrent private static func erase(_ store: Store, _ filter: TreeFilter, _ span: TimeSpan) async -> Int? {
+        try? store.erase(filter, in: span, before: .now)
     }
 
     // MARK: - 記録
@@ -202,7 +212,7 @@ final class HistoryModel {
 
     private func rebuild(followNewest: Bool) {
         let previous = roots.first
-        let built = TreeBuilder.build(events, filter: filter)
+        let built = TreeBuilder.build(events, filter: filter, every: interval)
         expanded.formUnion(TreeBuilder.newRuns(in: built, since: roots, holding: expanded))
         roots = built
         dayApps = Set(events.map(\.appName).filter { !$0.isEmpty })

@@ -157,6 +157,19 @@ struct TreeTests {
         #expect(TreeBuilder.newRuns(in: new, since: new, holding: ["e0"]) == [])
     }
 
+    /// 10分ごとなら 02:20 から 02:29 までが1つの見出しに入る
+    @Test func groupsByInterval() {
+        let events = ["10:09:59", "10:10:00", "10:19:59", "10:20:00"].map { event($0, "A") }
+        func headings(_ interval: GroupInterval) -> [String] {
+            TreeBuilder.build(events, every: interval).map { if case .minute(let text) = $0.content { String(text.dropFirst(11)) } else { "" } }
+        }
+        #expect(headings(.one) == ["10:20", "10:19", "10:10", "10:09"])
+        #expect(headings(.five) == ["10:20 〜 10:24", "10:15 〜 10:19", "10:10 〜 10:14", "10:05 〜 10:09"])
+        #expect(headings(.ten) == ["10:20 〜 10:29", "10:10 〜 10:19", "10:00 〜 10:09"])
+        #expect(headings(.thirty) == ["10:00 〜 10:29"])
+        #expect(TreeBuilder.build(events, every: .ten)[1].id == "m2026/12/27 10:10")
+    }
+
     @Test func filterHidesOnlyWhatDoesNotMatch() {
         let at = { (t: String) in Timestamp.date(from: "2026-12-27T\(t)")! }
         let events = [
@@ -169,6 +182,11 @@ struct TreeTests {
         #expect(shape(TreeFilter(apps: ["A"])) == [[1]]) // 切り替わっただけの枝も残る
         #expect(shape(TreeFilter(kinds: [.copy])) == [[1]])
         #expect(shape(TreeFilter(apps: ["A"], kinds: [.copy])) == [])
+        // 「アクティブ」で絞ると、操作をしたアプリの切り替えも1つの枝に並ぶ
+        let start = HistoryEvent(time: at("10:01:00"), kind: .appSwitch, appName: "B")
+        let active = TreeBuilder.build(events + [start], filter: TreeFilter(kinds: [.appSwitch]))
+        #expect(active.map { $0.children.map(\.content) } == [[.active], [.active]])
+        #expect(active[0].children[0].children.map(\.id) == ["a3"])
         // 絞り込んでも同じ操作は同じ id
         #expect(TreeBuilder.build(events, filter: TreeFilter(kinds: [.copy]))[0].children[0].children[0].id == "e1")
     }

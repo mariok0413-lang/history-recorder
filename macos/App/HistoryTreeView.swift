@@ -75,6 +75,7 @@ struct RowWidths {
     /// 同じ記録でも、まとまると見せ方が変わるので、別に覚える
     private static func key(_ row: TreeRow) -> String {
         switch row.content {
+        case .minute(let text): text
         case .run(_, _, let count): "\(row.id)/\(count)"
         case .member: "\(row.id)/m"
         case .switched: "\(row.id)/s"
@@ -88,7 +89,7 @@ struct RowWidths {
         switch row.content {
         case .minute(let text): return base + size(text, heading)
         case .app(let name, let title): return base + size(name, bold) + (title.isEmpty ? 0 : 8 + min(size(title, body), Self.title))
-        case .active: return base + 28 + size("アクティブ", bold)
+        case .active: return base + 28 + size(EventKind.appSwitch.label, bold)
         case .switched(_, let name, let title):
             return base + size("00:00:00", body) + 8 + size(name, body) + (title.isEmpty ? 0 : 8 + min(size(title, body), Self.title))
         case .event(let event): // 時刻、絵、種類、要約
@@ -171,7 +172,7 @@ private struct TreeRowView: View {
                 }
             }
         case .active:
-            Label("アクティブ", systemImage: EventKind.appSwitch.symbol)
+            Label(EventKind.appSwitch.label, systemImage: EventKind.appSwitch.symbol)
                 .fontWeight(.semibold)
                 .foregroundStyle(EventKind.appSwitch.color)
         case .switched(let time, let name, let title):

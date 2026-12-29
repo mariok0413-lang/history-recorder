@@ -119,6 +119,6 @@ struct BoardContentTests {
     @Test func newKindsKeepTheirNumbers() {
         #expect(EventKind.cut.rawValue == 6)
         #expect(EventKind.drag.rawValue == 7)
-        #expect(TreeFilter.kinds.map(\.label) == ["クリック", "コピー", "切り取り", "貼り付け", "ドラッグ&ドロップ"])
+        #expect(TreeFilter.kinds.map(\.label) == ["クリック", "コピー", "切り取り", "貼り付け", "ドラッグ&ドロップ", "アクティブ"])
     }
 }

@@ -67,27 +67,28 @@ struct Store: Sendable {
         }
     }
 
-    /// 保存してある全部の日の記録が、どのアプリのどの操作で何件あるか。
+    /// 保存してある全部の日の記録が、どのアプリのどの操作で、いつあったか。
     func tally() -> Tally {
-        var counts: [Tally.Key: Int] = [:]
-        for event in logs().flatMap(read) { counts[.init(app: event.appName, kind: event.kind), default: 0] += 1 }
-        return Tally(counts: counts)
+        var times: [Tally.Key: [Date]] = [:]
+        for event in logs().flatMap(read) { times[.init(app: event.appName, kind: event.kind), default: []].append(event.time) }
+        return Tally(times: times.mapValues { $0.sorted() })
     }
 
-    /// 全部の日から、条件に当てはまる記録と、その画像を消す。消した件数を返す。
-    /// 条件が「すべて」の時は、読めない行と、記録から外れて残っていた画像（start より前の物）も消す。
-    func erase(_ filter: TreeFilter, before start: Date) throws -> Int {
+    /// 条件と期間の両方に当てはまる記録と、その画像を消す。消した件数を返す。
+    /// 条件が「すべて」で全期間の時は、読めない行と、記録から外れて残っていた画像（start より前の物）も消す。
+    func erase(_ filter: TreeFilter, in span: TimeSpan = TimeSpan(), before start: Date) throws -> Int {
         let fm = FileManager.default
         var erased = 0
+        let isPartial = filter.isActive || span.isActive
         for url in logs() {
             var kept: [Data] = [], keptImages: Set<String> = [], images: Set<String> = []
             var hits = 0
             for (line, event) in lines(try Data(contentsOf: url)) {
                 guard let event else {
-                    if filter.isActive { kept.append(line) }
+                    if isPartial { kept.append(line) }
                     continue
                 }
-                if filter.accepts(event) {
+                if filter.accepts(event), span.contains(event.time) {
                     hits += 1
                     event.imageFile.map { _ = images.insert($0) }
                 } else {
@@ -106,7 +107,7 @@ struct Store: Sendable {
                 try fm.removeItem(at: image)
             }
         }
-        if !filter.isActive {
+        if !isPartial {
             for url in (try? fm.contentsOfDirectory(at: imgDir, includingPropertiesForKeys: [.creationDateKey])) ?? []
             where url.lastPathComponent.wholeMatch(of: /click-\d{8}-\d{6}-\d{3}\.png/) != nil {
                 guard let made = try url.resourceValues(forKeys: [.creationDateKey]).creationDate, made < start else { continue }
@@ -138,16 +139,40 @@ struct Store: Sendable {
     }
 }
 
+/// 消す期間。from から until の手前まで。決めていない側は限りなし
+struct TimeSpan: Equatable, Sendable {
+    var from: Date?
+    var until: Date?
+
+    var isActive: Bool { from != nil || until != nil }
+    func contains(_ time: Date) -> Bool { from.map { $0 <= time } ?? true && until.map { time < $0 } ?? true }
+}
+
 /// 保存してある記録の件数。消す前に「何件消えるか」を見せるのに使う。
 struct Tally: Sendable {
     struct Key: Hashable, Sendable { let app: String, kind: EventKind }
-    var counts: [Key: Int] = [:]
+    /// 古い順に並んだ時刻
+    var times: [Key: [Date]] = [:]
 
     var apps: [String] {
-        Set(counts.keys.map(\.app)).subtracting([""]).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        Set(times.keys.map(\.app)).subtracting([""]).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
-    func count(_ filter: TreeFilter) -> Int {
-        counts.filter { filter.accepts(app: $0.key.app, kind: $0.key.kind) }.values.reduce(0, +)
+    func count(_ filter: TreeFilter, in span: TimeSpan = TimeSpan()) -> Int {
+        times.filter { filter.accepts(app: $0.key.app, kind: $0.key.kind) }.values.reduce(0) { sum, times in
+            let from = span.from.map { Self.position(of: $0, in: times) } ?? 0
+            let until = span.until.map { Self.position(of: $0, in: times) } ?? times.count
+            return sum + max(0, until - from)
+        }
+    }
+
+    /// その時刻より前に何件あるか。件数が多くてもすぐ分かるよう、半分ずつ絞って探す
+    private static func position(of time: Date, in times: [Date]) -> Int {
+        var low = 0, high = times.count
+        while low < high {
+            let middle = (low + high) / 2
+            if times[middle] < time { low = middle + 1 } else { high = middle }
+        }
+        return low
     }
 }

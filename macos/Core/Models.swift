@@ -15,7 +15,7 @@ struct EventKind: RawRepresentable, Hashable, Sendable {
 
     var label: String {
         switch self {
-        case .appSwitch: "アプリ切替"
+        case .appSwitch: "アクティブ"
         case .copy: "コピー"
         case .paste: "貼り付け"
         case .click: "クリック"

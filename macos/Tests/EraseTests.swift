@@ -24,11 +24,11 @@ struct EraseTests {
     }
 
     private func names(_ dir: URL) throws -> [String] { try fm.contentsOfDirectory(atPath: dir.path).sorted() }
-    private func erase(_ filter: TreeFilter) throws -> Int {
-        let expected = store.tally().count(filter)
-        let count = try store.erase(filter, before: .now.addingTimeInterval(5))
+    private func erase(_ filter: TreeFilter, in span: TimeSpan = TimeSpan()) throws -> Int {
+        let expected = store.tally().count(filter, in: span)
+        let count = try store.erase(filter, in: span, before: .now.addingTimeInterval(5))
         #expect(count == expected) // 見せた件数と、消えた件数が同じ
-        #expect(store.tally().count(filter) == 0)
+        #expect(store.tally().count(filter, in: span) == 0)
         return count
     }
 
@@ -48,6 +48,19 @@ struct EraseTests {
         #expect(try names(store.logDir) == ["2026-12-01.jsonl", "2026-12-02.jsonl", "memo.txt"])
         #expect(try erase(TreeFilter(kinds: [.click])) == 1)
         #expect(store.tally().count(TreeFilter()) == 2)
+    }
+
+    /// 期間の始まりは含み、終わりは含まない。期間の外と、分からない行・画像は残す
+    @Test func bySpan() throws {
+        defer { try? fm.removeItem(at: store.root) }
+        let at = { (text: String) in try #require(Timestamp.date(from: "2026-12-\(text)")) }
+        #expect(try erase(TreeFilter(), in: TimeSpan(from: at("01T10:00:01"), until: at("02T10:00:00"))) == 0)
+        #expect(try names(store.logDir) == ["2026-12-01.jsonl", "2026-12-02.jsonl", "memo.txt"])
+        #expect(try erase(TreeFilter(apps: ["メモ"]), in: TimeSpan(from: at("02T10:00:00"), until: at("02T10:01:00"))) == 1)
+        #expect(try String(contentsOf: store.logDir.appending(path: "2026-12-02.jsonl"), encoding: .utf8).contains("こわれた行"))
+        #expect(try erase(TreeFilter(), in: TimeSpan(until: at("02T00:00:00"))) == 2)
+        #expect(store.tally().count(TreeFilter()) == 1)
+        #expect(try names(store.imgDir) == ["click-20261203-100000-000.png", "photo.png"])
     }
 
     @Test func nothingMatches() throws {

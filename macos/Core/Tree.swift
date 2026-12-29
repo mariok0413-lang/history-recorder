@@ -41,14 +41,14 @@ struct TreeRow: Identifiable, Hashable, Sendable {
 
 /// 見る物だけに絞る条件。空なら「すべて」。記録そのものには触らない。
 struct TreeFilter: Equatable, Sendable {
-    static let kinds: [EventKind] = [.click, .copy, .cut, .paste, .drag]
+    static let kinds: [EventKind] = [.click, .copy, .cut, .paste, .drag, .appSwitch]
 
     var apps: Set<String> = []
     var kinds: Set<EventKind> = []
 
     var isActive: Bool { !apps.isEmpty || !kinds.isEmpty }
 
-    /// アプリだけで絞った時は、切り替わっただけの枝も残す。操作で絞った時は、当てはまる操作だけにする。
+    /// アプリだけで絞った時は「アクティブ」も残す。操作で絞った時は、当てはまる操作だけにする。
     func accepts(_ event: HistoryEvent) -> Bool { accepts(app: event.appName, kind: event.kind) }
 
     func accepts(app: String, kind: EventKind) -> Bool {
@@ -56,19 +56,35 @@ struct TreeFilter: Equatable, Sendable {
     }
 }
 
+/// 何分ごとに見出しを付けてまとめるか。最初の値は10分
+enum GroupInterval: Int, CaseIterable, Sendable {
+    case one = 1, five = 5, ten = 10, thirty = 30
+
+    var label: String { "\(rawValue)分" }
+
+    /// その時刻が入る見出し。1分なら「02:24」、10分なら「02:20 〜 02:29」
+    func heading(_ time: Date) -> (start: String, text: String) {
+        let minute = Timestamp.format(time, "yyyy/MM/dd HH:mm")
+        guard self != .one, let value = Int(minute.suffix(2)) else { return (minute, minute) }
+        func at(_ minutes: Int) -> String { minute.dropLast(2) + (minutes < 10 ? "0" : "") + "\(minutes)" }
+        let first = value / rawValue * rawValue
+        return (at(first), "\(at(first)) 〜 \(at(first + rawValue - 1).suffix(5))")
+    }
+}
+
 enum TreeBuilder {
     /// 同じ操作がこの回数以上続いたら、1行にまとめる
     static let runLength = 3
 
-    /// 「分 → アプリ → 操作」に新しい順で組み立てる。
+    /// 「時刻 → アプリ → 操作」に新しい順で組み立てる。
     /// id は古い側の記録を基準に決めるので、新しい記録が増えても変わらない（開閉の状態が保たれる）。
-    static func build(_ events: [HistoryEvent], filter: TreeFilter = TreeFilter()) -> [TreeNode] {
+    static func build(_ events: [HistoryEvent], filter: TreeFilter = TreeFilter(), every interval: GroupInterval = .one) -> [TreeNode] {
         // 番号を付けてから絞るので、絞り込みを変えても id は変わらない
         let sorted = events.enumerated().filter { filter.accepts($0.element) }.sorted {
             $0.element.time != $1.element.time ? $0.element.time > $1.element.time : $0.offset < $1.offset
         }
         var roots: [TreeNode] = []
-        for minute in chunks(sorted, by: { Timestamp.format($0.element.time, "yyyy/MM/dd HH:mm") }) {
+        for minute in chunks(sorted, by: { interval.heading($0.element.time).start }) {
             let apps = chunks(minute.items, by: { [$0.element.appName, $0.element.windowTitle] }).map { group in
                 let isSwitchOnly = group.items.allSatisfy { $0.element.kind == .appSwitch }
                 return TreeNode(
@@ -95,7 +111,7 @@ enum TreeBuilder {
                     }
                 )
             }
-            roots.append(TreeNode(id: "m\(minute.key)", content: .minute(minute.key), children: gatherSwitches(apps)))
+            roots.append(TreeNode(id: "m\(minute.key)", content: .minute(interval.heading(minute.items[0].element.time).text), children: gatherSwitches(apps)))
         }
         return roots
     }
