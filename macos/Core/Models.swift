@@ -43,11 +43,22 @@ struct HistoryEvent: Hashable, Sendable {
         !detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || imageFile != nil || place != nil
     }
 
-    /// コピー・切り取り・貼り付けをした場所。「Finder　書類」のように、アプリとウインドウの題名で表す。
-    var place: String? {
+    /// コピー・切り取り・貼り付けをした場所。ファイルならそのパス、パスの無い物なら「Safari　ニュース」のようにアプリと題名。
+    var place: (label: String, text: String)? {
         guard [.copy, .cut, .paste].contains(kind) else { return nil }
+        if isFilePath { return ("場所：", detail.trimmingCharacters(in: .whitespacesAndNewlines)) }
         let names = [appName, windowTitle].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        return names.isEmpty ? nil : names.joined(separator: "　")
+        return names.isEmpty ? nil : ("アプリ：", names.joined(separator: "　"))
+    }
+
+    /// 詳細が、文字ではなくファイルのパスか。文字の貼り付けは、要約と詳細が同じ文になる。
+    var isFilePath: Bool {
+        guard detail.hasPrefix("/") else { return false }
+        return switch kind {
+        case .copy, .cut: rowText.hasPrefix("ファイル")
+        case .paste: rowText != detail.firstLine
+        default: false
+        }
     }
 }
 
@@ -131,6 +142,7 @@ extension HistoryEvent {
             return (moved.isEmpty ? drag.item : moved, notes[0])
         }
         if whole.isEmpty { return (rowText.isEmpty ? kind.label : rowText, "") }
+        if isFilePath { return (rowText, "") } // パスは「場所：」の行に出す
         if rowText.hasPrefix("ファイル"), whole.hasPrefix("/") { return (rowText, whole) }
         return (whole, "")
     }

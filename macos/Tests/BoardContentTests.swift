@@ -76,6 +76,39 @@ struct BoardContentTests {
         #expect(await FileTrack(paths: [files[2].path]).moved(within: .milliseconds(150)) == [])
     }
 
+    @Test(arguments: [
+        ("/先/a.txt", true), ("/先/a 2.txt", true), ("/先/aのコピー.txt", true), ("/先/aのコピー 3.txt", true), ("/先/a copy.txt", true),
+        ("/元/a.txt", false), ("/先/a.pdf", false), ("/先/ab.txt", false), ("/先/a.txt.tmp", false), ("/先/a 2025年.txt", false),
+    ])
+    func recognizesPastedNames(path: String, expected: Bool) {
+        #expect(FileArrival.isCopy(path, of: "/元/a.txt") == expected)
+    }
+
+    @Test func ignoresBackstagePlaces() {
+        for path in ["/private/var/a", "/Users/n/Library/Caches/a", "/Users/n/.tmp/a"] { #expect(FileArrival.isBackstage(path)) }
+        for path in ["/Users/n/Desktop/a", "/Volumes/USB/a", "/Users/n/Library/Mobile Documents/com~apple~CloudDocs/a", "/Users/n/.env"] {
+            #expect(!FileArrival.isBackstage(path))
+        }
+    }
+
+    /// 貼り付けの代わりに写して、できた場所を見つける。フォルダの中の同じ名前の物は選ばない
+    @Test func findsPastedFiles() async throws {
+        let fm = FileManager.default
+        let root = fm.homeDirectoryForCurrentUser.appending(path: "hr-paste-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        for name in ["元/箱", "先"] { try fm.createDirectory(at: root.appending(path: name), withIntermediateDirectories: true) }
+        let files = ["元/a.txt", "元/箱"].map { root.appending(path: $0) }
+        for file in [files[0], files[1].appending(path: "箱")] { try Data("x".utf8).write(to: file) }
+        try await Task.sleep(for: .milliseconds(500))
+
+        let start = FileArrival.now
+        try fm.copyItem(at: files[0], to: root.appending(path: "先/a 2.txt")) // 見始める前にできた物も拾う
+        async let found = FileArrival.find(files.map { $0.path(percentEncoded: false) }, since: start, within: .seconds(8))
+        try await Task.sleep(for: .milliseconds(300))
+        try fm.copyItem(at: files[1], to: root.appending(path: "先/箱"))
+        #expect(await found.map { $0.replacing(root.path(percentEncoded: false), with: "") } == ["/先/a 2.txt", "/先/箱"])
+    }
+
     @Test func dragOpensIntoTwoBranches() throws {
         let photo = BoardContent(short: "写真.png", summary: "ファイル：写真.png", detail: "/例/写真.png")
         let moved = photo.moving(from: .init(app: "Finder", title: "デスクトップ", isFolder: true),

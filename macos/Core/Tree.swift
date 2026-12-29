@@ -97,7 +97,7 @@ enum GroupInterval: Int, CaseIterable, Sendable {
 
 enum TreeBuilder {
     /// 同じ操作がこの回数以上続いたら、1行にまとめる
-    static let runLength = 3
+    static let runLength = 2
 
     /// 「時刻 → アプリ → 操作」に新しい順で組み立てる。
     /// id は古い側の記録を基準に決めるので、新しい記録が増えても変わらない（開閉の状態が保たれる）。

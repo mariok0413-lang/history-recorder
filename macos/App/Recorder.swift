@@ -15,6 +15,8 @@ final class Recorder {
 
     private var lastChangeCount = 0
     private var lastCopiedSummary = ""
+    /// コピーしたのがファイルの時の、元のパス。貼り付けた先を探すのに使う
+    private var lastCopiedFiles: [String] = []
     private var reading: Task<Void, Never>?
     private var lastAppKey: [String] = []
     private var lastFront: AppInfo?
@@ -164,6 +166,7 @@ final class Recorder {
         guard options.cuts || options.copies, let app, !skips(app), !Privacy.isConcealed(types: types) else {
             // 直後の貼り付けに、ひとつ前のコピーの内容を付けてしまわないよう消しておく
             lastCopiedSummary = ""
+            lastCopiedFiles = []
             return
         }
         let time = Date.now
@@ -173,9 +176,11 @@ final class Recorder {
             if !isCut, let menu { isCut = await menu.value == .cut }
             guard let copied = await content, isCut ? options.cuts : options.copies else {
                 lastCopiedSummary = ""
+                lastCopiedFiles = []
                 return
             }
             lastCopiedSummary = copied.short
+            lastCopiedFiles = copied.files
             let title = await Self.title(app)
             emit(HistoryEvent(time: time, kind: isCut ? .cut : .copy, appName: app.name, windowTitle: title,
                               summary: copied.summary, detail: copied.detail))
@@ -188,16 +193,20 @@ final class Recorder {
 
     // MARK: - 貼り付け
 
-    private func pasted(at time: Date = .now) {
+    private func pasted(at time: Date = .now, since start: FileArrival.EventID = FileArrival.now) {
         checkClipboard(from: frontApp())
         guard options.pastes, let app = frontApp(), !skips(app) else { return }
         let reading = reading
         Task {
             await reading?.value // コピー直後の貼り付けでも、今コピーした内容と結び付ける
-            let copied = lastCopiedSummary
+            let copied = lastCopiedSummary, files = lastCopiedFiles
             let title = await Self.title(app)
+            // Finder に貼り付けたファイルは、できた場所を残す。分からなければ名前だけ
+            let arrived = app.pid == Self.running("com.apple.finder")?.pid
+                ? await FileArrival.find(files, since: start, within: .seconds(3)) : []
             emit(HistoryEvent(time: time, kind: .paste, appName: app.name, windowTitle: title,
-                              summary: copied.isEmpty ? "貼り付け" : "貼り付け：\(copied)", detail: copied))
+                              summary: copied.isEmpty ? "貼り付け" : "貼り付け：\(copied)",
+                              detail: arrived.isEmpty ? copied : arrived.joined(separator: "\n")))
         }
     }
 
@@ -265,7 +274,7 @@ final class Recorder {
 
     private func clicked(at point: CGPoint) {
         guard options.clicks || options.pastes || options.cuts, let front = frontApp(), !front.isExcluded else { return }
-        let time = Date.now
+        let time = Date.now, start = FileArrival.now
         let mayShoot = time.timeIntervalSince(lastShot) > 0.35
         if mayShoot { lastShot = time }
         let imgDir = store.imgDir
@@ -285,7 +294,7 @@ final class Recorder {
         menuPress = (time, command)
         Task {
             // 前面のアプリが変わっていたら、どこに貼り付けたか分からないので残さない
-            if await command.value == .paste, frontApp()?.pid == front.pid { pasted(at: time) }
+            if await command.value == .paste, frontApp()?.pid == front.pid { pasted(at: time, since: start) }
         }
 
         Task {

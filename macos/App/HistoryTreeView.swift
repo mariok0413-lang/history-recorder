@@ -101,13 +101,13 @@ struct RowWidths {
             return base + size("00:00:00", body) + 8 + 28 + size(kind.label, body) + 8 + size("\(count)件", body)
         case .member(let event):
             let text = event.listed
-            let widest = [text.title, event.place.map { "場所：\($0)" } ?? "", text.note].flatMap { $0.split(separator: "\n").prefix(8) }.map { size(String($0), body) }.max() ?? 0
+            let widest = [text.title, event.place.map { $0.label + $0.text } ?? "", text.note].flatMap { $0.split(separator: "\n").prefix(8) }.map { size(String($0), body) }.max() ?? 0
             return base + size("00:00:00", body) + 8 + (event.imageFile == nil ? 0 : MemberView.small.width + 8) + min(widest, title)
         case .step(let text): return base + size(text, bold)
         case .item(let name, let place): return base + size(name, body) + 8 + min(size(place, body), Self.title)
         case .detail(let event):
             guard event.imageFile == nil else { return base + detail }
-            return base + min(max(size(event.detail, body), size(event.place.map { "場所：\($0)" } ?? "", body)), detail)
+            return base + min(max(event.isFilePath ? 0 : size(event.detail, body), size(event.place.map { $0.label + $0.text } ?? "", body)), detail)
         }
     }
 
@@ -297,11 +297,11 @@ private struct MemberView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(text.title).lineLimit(showsAll ? nil : 8)
                     if !text.note.isEmpty { Text(text.note).foregroundStyle(.secondary).lineLimit(showsAll ? nil : 8) }
-                    if isLong(text.title) || isLong(text.note) {
+                    if isLong(text.title) || isLong(text.note) || isLong(event.isFilePath ? event.detail : "") {
                         Button(showsAll ? "一部を表示" : "すべて表示") { withAnimation(HistoryModel.spring) { showsAll.toggle() } }
                             .buttonStyle(.link)
                     }
-                    if let place = event.place { PlaceLine(place: place) }
+                    if let place = event.place { PlaceLine(label: place.label, text: place.text, limit: showsAll ? nil : 8) }
                 }
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
@@ -365,24 +365,27 @@ private struct DetailView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let imageURL { ClickImage(url: imageURL) }
-            if !event.detail.isEmpty {
+            if !event.detail.isEmpty, !event.isFilePath {
                 Text(event.detail)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                     .frame(maxWidth: 640, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let place = event.place { PlaceLine(place: place).frame(maxWidth: 640, alignment: .leading) }
+            if let place = event.place { PlaceLine(label: place.label, text: place.text).frame(maxWidth: 640, alignment: .leading) }
         }
     }
 }
 
-/// 「場所：Finder　書類」の行
+/// 「場所：/Users/…/見積書.pdf」や「アプリ：Safari　ニュース」の行
 private struct PlaceLine: View {
-    let place: String
+    let label: String
+    let text: String
+    var limit: Int?
 
     var body: some View {
-        Text("\(Text("場所：").foregroundStyle(.secondary))\(place)")
+        Text("\(Text(label).foregroundStyle(.secondary))\(text)")
+            .lineLimit(limit)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
     }

@@ -97,7 +97,7 @@ struct TreeTests {
     @Test func groupsNewestFirst() {
         let roots = TreeBuilder.build([event("10:00:01", "A"), event("10:00:02", "B"), event("10:00:03", "B"), event("10:01:00", "B")])
         #expect(roots.map(\.id) == ["m2026/12/27 10:01", "m2026/12/27 10:00"])
-        #expect(roots[1].children.map(\.children.count) == [2, 1])
+        #expect(roots[1].children.map(\.children.count) == [1, 1]) // B の2件は1つにまとまる
     }
 
     @Test func idsSurviveNewEvents() {
@@ -145,13 +145,14 @@ struct TreeTests {
         #expect(TreeBuilder.build(events + [active("10:00:06", "A")])[0].children[0].id == "sa4")
     }
 
-    /// 同じ操作が3回以上続いたら、まとめて件数を出す。別の操作が入ったら区切る
+    /// 同じ操作が2回以上続いたら、まとめて件数を出す。別の操作が入ったら区切る
     @Test func gathersRepeatedOperations() {
         func copy(_ text: String) -> HistoryEvent {
             HistoryEvent(time: Timestamp.date(from: "2026-12-27T\(text)")!, kind: .copy, appName: "A")
         }
         let two = [event("10:00:01", "A"), event("10:00:02", "A")]
-        #expect(TreeBuilder.build(two)[0].children[0].children.map(\.id) == ["e1", "e0"])
+        #expect(TreeBuilder.build([two[0]])[0].children[0].children.map(\.id) == ["e0"])
+        #expect(TreeBuilder.build(two)[0].children[0].children.map(\.content) == [.run(.click, time: two[1].time, count: 2)])
         let events = two + [event("10:00:03", "A", detail: "x"), copy("10:00:04"), event("10:00:05", "A")]
         let ops = TreeBuilder.build(events)[0].children[0].children
         #expect(ops.map(\.id) == ["e4", "e3", "r0"])
@@ -169,28 +170,31 @@ struct TreeTests {
         #expect(listed(.click, "「次へ」をクリック", "次へ") == ["次へ", ""])
         #expect(listed(.click, "クリック", "") == ["クリック", ""])
         #expect(listed(.copy, "コピー：一行目", "一行目\n二行目") == ["一行目\n二行目", ""])
-        #expect(listed(.copy, "ファイル：a.txt", "/tmp/a.txt") == ["ファイル：a.txt", "/tmp/a.txt"])
+        #expect(listed(.copy, "ファイル：a.txt", "/tmp/a.txt") == ["ファイル：a.txt", ""]) // パスは「場所：」の行に出る
         #expect(listed(.drag, "ファイル：a.txt（元 → 先）", "/元/a.txt\n\nどこから：元\nどこへ：先\n移した先：/先/a.txt")
             == ["a.txt", "元 → 先\nドラッグ：/元/a.txt\nドロップ：/先/a.txt"])
     }
 
-    /// コピー・切り取り・貼り付けは、どこでしたかを出す。題名を残さないアプリは名前だけ
+    /// ファイルなら「場所：パス」、文字なら「アプリ：名前　題名」。題名を残さないアプリは名前だけ
     @Test func showsWhereItHappened() {
-        func made(_ kind: EventKind, _ app: String, _ title: String) -> HistoryEvent {
-            HistoryEvent(time: .now, kind: kind, appName: app, windowTitle: title, summary: kind.label)
+        func place(_ kind: EventKind, _ summary: String = "", _ detail: String = "", title: String = "書類") -> String? {
+            HistoryEvent(time: .now, kind: kind, appName: "Finder", windowTitle: title, summary: summary, detail: detail).place.map { $0.label + $0.text }
         }
-        for kind in [EventKind.copy, .cut, .paste] {
-            #expect(made(kind, "Finder", "書類").place == "Finder　書類")
-            #expect(made(kind, "メモ", "").place == "メモ")
-            #expect(made(kind, "Finder", "書類").hasDetail) // 中身が分からない貼り付けも、開いて場所を見られる
-        }
-        for kind in [EventKind.click, .drag, .appSwitch] { #expect(made(kind, "Finder", "書類").place == nil) }
+        #expect(place(.copy, "ファイル：a.txt", "/元/a.txt") == "場所：/元/a.txt")
+        #expect(place(.cut, "ファイル 2 件", "/元/a\n/元/b") == "場所：/元/a\n/元/b")
+        #expect(place(.paste, "貼り付け：a.txt", "/先/a 2.txt") == "場所：/先/a 2.txt")
+        #expect(place(.paste, "貼り付け：a.txt", "a.txt") == "アプリ：Finder　書類") // 場所が分からなかった時と、前の記録
+        #expect(place(.copy, "/usr/bin", "/usr/bin") == "アプリ：Finder　書類") // パスの形をした、ただの文字
+        #expect(place(.paste, "貼り付け：/usr/bin", "/usr/bin") == "アプリ：Finder　書類")
+        #expect(place(.cut, "文", "文", title: "") == "アプリ：Finder")
+        #expect(HistoryEvent(time: .now, kind: .paste, appName: "Finder", summary: "貼り付け").hasDetail)
+        for kind in [EventKind.click, .drag, .appSwitch] { #expect(place(kind) == nil) }
     }
 
     /// 開いて見ている操作がまとまる時は、まとめた枝も開いておく。自分で閉じた枝は開け直さない
     @Test func newRunKeepsOpenDetailsVisible() {
-        let two = [event("10:00:01", "A", detail: "x"), event("10:00:02", "A")]
-        let old = TreeBuilder.build(two), new = TreeBuilder.build(two + [event("10:00:03", "A")])
+        let one = [event("10:00:01", "A", detail: "x")]
+        let old = TreeBuilder.build(one), new = TreeBuilder.build(one + [event("10:00:02", "A")])
         #expect(TreeBuilder.newRuns(in: new, since: old, holding: ["e0"]) == ["r0"])
         #expect(TreeBuilder.newRuns(in: new, since: old, holding: []) == [])
         #expect(TreeBuilder.newRuns(in: new, since: new, holding: ["e0"]) == [])
