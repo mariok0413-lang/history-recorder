@@ -77,6 +77,42 @@ extension HistoryEvent {
     }
 }
 
+extension HistoryEvent {
+    /// Mac が裏で動かしている部品（確認の画面やロック画面など）。今は記録しないが、前の記録に残っている分も一覧に出さない。
+    private static let backgroundTools: Set<String> = [
+        "coreautha", "loginwindow", "UserNotificationCenter", "SecurityAgent",
+        "universalAccessAuthWarn", "CoreServicesUIAgent", "ScreenSaverEngine",
+    ]
+
+    var isBackgroundSwitch: Bool { kind == .appSwitch && Self.backgroundTools.contains(appName) }
+
+    /// 種類の名前はすぐ左に出ているので、要約の頭で同じ言葉を繰り返さない（保存データはそのまま）。
+    var rowText: String {
+        let text = summary.firstLine
+        if text == kind.label { return "" }
+        let prefix = kind.label + "："
+        return text.hasPrefix(prefix) ? String(text.dropFirst(prefix.count)) : text
+    }
+
+    /// まとめた枝の中に並べる時の文。もう一段開かなくても全部読めるよう、詳細まで入れる。
+    var listed: (title: String, note: String) {
+        let whole = detail.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let drag {
+            var notes = ["\(drag.from) → \(drag.to)"]
+            let moved = drag.payload.trimmingCharacters(in: .whitespacesAndNewlines)
+            if moved.hasPrefix("/") {
+                notes.append("ドラッグ：\(moved)")
+                if !drag.arrived.isEmpty { notes.append("ドロップ：\(drag.arrived)") }
+                return (drag.item, notes.joined(separator: "\n"))
+            }
+            return (moved.isEmpty ? drag.item : moved, notes[0])
+        }
+        if whole.isEmpty { return (rowText.isEmpty ? kind.label : rowText, "") }
+        if rowText.hasPrefix("ファイル"), whole.hasPrefix("/") { return (rowText, whole) }
+        return (whole, "")
+    }
+}
+
 extension HistoryEvent: Codable {
     enum CodingKeys: String, CodingKey {
         case time = "Time", kind = "Kind", appName = "AppName", windowTitle = "WindowTitle"

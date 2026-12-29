@@ -19,6 +19,17 @@ final class HistoryModel {
     var filter = TreeFilter() {
         didSet { if isLoaded, filter != oldValue { rebuild(followNewest: false) } }
     }
+    /// 見たい時間帯。終わりが始まりより前の間は、直してもらうまで前の時間帯のままにする
+    var times = DayTimes() {
+        didSet {
+            guard !times.isReversed, times != appliedTimes else { return }
+            appliedTimes = times
+            if isLoaded { rebuild(followNewest: false) }
+        }
+    }
+    private(set) var appliedTimes = DayTimes()
+    /// 今日の全部の時間から変えてあるか
+    var isDateFiltered: Bool { times.isActive || canGoForward }
     /// 何分ごとに見出しを付けるか
     var interval = GroupInterval(rawValue: UserDefaults.standard.integer(forKey: intervalKey)) ?? .ten {
         didSet {
@@ -183,6 +194,17 @@ final class HistoryModel {
         show(day: next, forward: days > 0)
     }
 
+    func go(to next: Date) {
+        guard !Calendar.current.isDate(next, inSameDayAs: day), next <= .now else { return }
+        show(day: next, forward: next > day)
+    }
+
+    /// 日時の絞り込みをやめて、今日の全部に戻る
+    func resetDate() {
+        times = DayTimes()
+        go(to: .now)
+    }
+
     private func show(day next: Date, forward: Bool) {
         movingForward = forward
         withAnimation(Self.spring) {
@@ -212,10 +234,10 @@ final class HistoryModel {
 
     private func rebuild(followNewest: Bool) {
         let previous = roots.first
-        let built = TreeBuilder.build(events, filter: filter, every: interval)
+        let built = TreeBuilder.build(events, filter: filter, in: appliedTimes.span(on: day), every: interval)
         expanded.formUnion(TreeBuilder.newRuns(in: built, since: roots, holding: expanded))
         roots = built
-        dayApps = Set(events.map(\.appName).filter { !$0.isEmpty })
+        dayApps = Set(events.filter { !$0.isBackgroundSwitch }.map(\.appName).filter { !$0.isEmpty })
         // 一番新しい時刻は開いておく。前の時刻を閉じていた人には、勝手に開いて見せない。
         if let newest = roots.first {
             let follow = !followNewest || previous.map { expanded.contains($0.id) } ?? true

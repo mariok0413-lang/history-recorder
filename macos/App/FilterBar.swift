@@ -4,26 +4,37 @@ import SwiftUI
 struct FilterBar: View {
     @Binding var filter: TreeFilter
     let apps: [String]
+    /// 渡した時だけ「日時」も選べる（まとめて削除には、別に「期間」がある）
+    var history: HistoryModel?
     @State private var open: Group?
 
-    private enum Group { case apps, kinds }
+    private enum Group { case apps, kinds, date }
+
+    private var isActive: Bool { filter.isActive || history?.isDateFiltered == true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 button(.apps, "アプリ", chosen: filter.apps.sorted())
                 button(.kinds, "操作", chosen: TreeFilter.kinds.filter(filter.kinds.contains).map(\.label))
-                if filter.isActive {
+                if let history { button(.date, "日時", chosen: dateText(history)).layoutPriority(1) }
+                if isActive {
                     Button("解除") {
                         withAnimation(HistoryModel.spring) { open = nil }
                         filter = TreeFilter()
+                        history?.resetDate()
                     }
                     .buttonStyle(.borderless)
                     .transition(.opacity)
                 }
                 Spacer(minLength: 0)
             }
-            if let open {
+            if open == .date, let history {
+                dateFields(history)
+                    .padding(10)
+                    .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 10))
+                    .transition(.offset(y: -8).combined(with: .opacity))
+            } else if let open {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .leading)], alignment: .leading, spacing: 6) {
                         switch open {
@@ -35,6 +46,7 @@ struct FilterBar: View {
                             ForEach(TreeFilter.kinds, id: \.self) { kind in
                                 Toggle(kind.label, isOn: contains(kind, in: \.kinds))
                             }
+                        case .date: EmptyView()
                         }
                     }
                     .toggleStyle(.checkbox)
@@ -46,7 +58,47 @@ struct FilterBar: View {
                 .transition(.offset(y: -8).combined(with: .opacity))
             }
         }
-        .animation(HistoryModel.spring, value: filter.isActive)
+        .animation(HistoryModel.spring, value: isActive)
+    }
+
+    private func dateText(_ history: HistoryModel) -> [String] {
+        guard history.isDateFiltered else { return [] }
+        // 今日なら日付を省いて、短くする
+        let day = history.canGoForward ? Timestamp.format(history.day, "MM/dd") : "", times = history.appliedTimes
+        guard times.isActive else { return [day] }
+        func text(_ minutes: Int) -> String { Timestamp.format(DayTimes.date(minutes, on: history.day), "HH:mm") }
+        return ["\(day) \(text(times.from))〜\(text(times.until))".trimmingCharacters(in: .whitespaces)]
+    }
+
+    private func dateFields(_ history: HistoryModel) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text("日付")
+                Spacer()
+                DatePicker("日付", selection: Binding(get: { history.day }, set: { history.go(to: $0) }), in: ...Date.now, displayedComponents: .date)
+            }
+            HStack(spacing: 6) {
+                Text("時間")
+                Spacer()
+                DatePicker("開始", selection: time(\.from, history), displayedComponents: .hourAndMinute)
+                Text("〜")
+                DatePicker("終了", selection: time(\.until, history), displayedComponents: .hourAndMinute)
+            }
+            if history.times.isReversed {
+                Label("終了は、開始より後にしてください", systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout).foregroundStyle(.orange)
+            }
+        }
+        .labelsHidden()
+        .environment(\.calendar, Calendar(identifier: .gregorian)) // 和暦の設定でも、一覧と同じ西暦にする
+    }
+
+    private func time(_ part: WritableKeyPath<DayTimes, Int>, _ history: HistoryModel) -> Binding<Date> {
+        Binding {
+            DayTimes.date(history.times[keyPath: part], on: history.day)
+        } set: {
+            history.times[keyPath: part] = DayTimes.minutes($0)
+        }
     }
 
     private func button(_ group: Group, _ title: String, chosen: [String]) -> some View {

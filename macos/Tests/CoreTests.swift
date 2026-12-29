@@ -120,6 +120,18 @@ struct TreeTests {
         #expect(new[0].children[0].id == old[0].children[0].children[0].id)
     }
 
+    /// 裏で動く部品へ移っただけの記録は出さない。そこでした操作は出す
+    @Test func hidesBackgroundTools() {
+        func at(_ second: Int, _ kind: EventKind, _ app: String) -> HistoryEvent {
+            HistoryEvent(time: Timestamp.date(from: "2026-12-27T10:00:0\(second)")!, kind: kind, appName: app)
+        }
+        let events = [at(1, .appSwitch, "A"), at(2, .appSwitch, "coreautha"), at(3, .appSwitch, "UserNotificationCenter"), at(4, .click, "UserNotificationCenter")]
+        let apps = TreeBuilder.build(events)[0].children
+        #expect(apps.map(\.id) == ["a3", "sa0"])
+        #expect(TreeBuilder.build([events[1]]).isEmpty)
+        #expect(TreeBuilder.build(events, filter: TreeFilter(kinds: [.appSwitch]))[0].children[0].children.map(\.id) == ["a0"])
+    }
+
     /// 続けて切り替えた分だけまとめ、操作のある枝が入ったら区切る
     @Test func gathersSwitchesInOrder() {
         func active(_ text: String, _ app: String) -> HistoryEvent {
@@ -145,7 +157,21 @@ struct TreeTests {
         #expect(ops.map(\.id) == ["e4", "e3", "r0"])
         #expect(ops[2].content == .run(.click, time: events[2].time, count: 3))
         #expect(ops[2].children.map(\.id) == ["e2", "e1", "e0"])
-        #expect(ops[2].children[0].children.map(\.id) == ["d2"]) // 詳細はその中で開ける
+        #expect(ops[2].children.map(\.children.count) == [0, 0, 0]) // 中身まで並べるので、もう一段は開かない
+    }
+
+    /// まとめた枝では、開かなくても詳細まで読める文になる
+    @Test func listedTextHasEverything() {
+        func listed(_ kind: EventKind, _ summary: String, _ detail: String) -> [String] {
+            let text = HistoryEvent(time: .now, kind: kind, appName: "A", summary: summary, detail: detail).listed
+            return [text.title, text.note]
+        }
+        #expect(listed(.click, "「次へ」をクリック", "次へ") == ["次へ", ""])
+        #expect(listed(.click, "クリック", "") == ["クリック", ""])
+        #expect(listed(.copy, "コピー：一行目", "一行目\n二行目") == ["一行目\n二行目", ""])
+        #expect(listed(.copy, "ファイル：a.txt", "/tmp/a.txt") == ["ファイル：a.txt", "/tmp/a.txt"])
+        #expect(listed(.drag, "ファイル：a.txt（元 → 先）", "/元/a.txt\n\nどこから：元\nどこへ：先\n移した先：/先/a.txt")
+            == ["a.txt", "元 → 先\nドラッグ：/元/a.txt\nドロップ：/先/a.txt"])
     }
 
     /// 開いて見ている操作がまとまる時は、まとめた枝も開いておく。自分で閉じた枝は開け直さない
@@ -168,6 +194,18 @@ struct TreeTests {
         #expect(headings(.ten) == ["10:20 〜 10:29", "10:10 〜 10:19", "10:00 〜 10:09"])
         #expect(headings(.thirty) == ["10:00 〜 10:29"])
         #expect(TreeBuilder.build(events, every: .ten)[1].id == "m2026/12/27 10:10")
+    }
+
+    /// 時間帯は、始まりから終わりの1分までを丸ごと含む
+    @Test func showsOnlyChosenTimes() {
+        let events = ["08:59:59", "09:00:00", "12:00:59", "12:01:00"].map { event($0, "A") }
+        func shown(_ times: DayTimes) -> [String] {
+            TreeBuilder.build(events, in: times.span(on: events[0].time)).flatMap(\.children).flatMap(\.children).map(\.id)
+        }
+        #expect(shown(DayTimes(from: 9 * 60, until: 12 * 60)) == ["e2", "e1"])
+        #expect(shown(DayTimes()).count == 4)
+        #expect(DayTimes.minutes(DayTimes.date(9 * 60 + 5, on: .now)) == 9 * 60 + 5)
+        #expect(DayTimes(from: 10, until: 9).isReversed && !DayTimes(from: 9, until: 9).isReversed)
     }
 
     @Test func filterHidesOnlyWhatDoesNotMatch() {

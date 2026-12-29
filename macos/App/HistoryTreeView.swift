@@ -21,7 +21,10 @@ struct HistoryTreeView: View {
     private func transition(for row: TreeRow) -> AnyTransition {
         if reduceMotion { return .opacity }
         // 詳細は背が高いので、下の行が動くのに合わせて上から広げ、重なって見えないようにする
-        if case .detail = row.content { return AnyTransition(Unroll()) }
+        switch row.content {
+        case .detail, .member: return AnyTransition(Unroll())
+        default: break
+        }
         return .asymmetric(
             insertion: .offset(y: -10).combined(with: .opacity),
             removal: .offset(y: -6).combined(with: .opacity).animation(.smooth(duration: 0.2)))
@@ -96,7 +99,10 @@ struct RowWidths {
             return base + size("00:00:00", body) + 8 + 28 + size(event.kind.label, body) + 8 + size(event.rowText, body)
         case .run(let kind, _, let count):
             return base + size("00:00:00", body) + 8 + 28 + size(kind.label, body) + 8 + size("\(count)件", body)
-        case .member(let event): return base + size("00:00:00", body) + 8 + size(event.memberText, body)
+        case .member(let event):
+            let text = event.listed
+            let widest = [text.title, text.note].flatMap { $0.split(separator: "\n").prefix(8) }.map { size(String($0), body) }.max() ?? 0
+            return base + size("00:00:00", body) + 8 + (event.imageFile == nil ? 0 : MemberView.small.width + 8) + min(widest, title)
         case .step(let text): return base + size(text, bold)
         case .item(let name, let place): return base + size(name, body) + 8 + min(size(place, body), Self.title)
         case .detail(let event): return base + (event.imageFile == nil ? min(size(event.detail, body), detail) : detail)
@@ -121,6 +127,11 @@ private struct TreeRowView: View {
                 DetailView(event: event, imageURL: event.imageFile.flatMap(imageURL))
                     .padding(.leading, Metrics.x(row.depth) + 8)
                     .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if case .member(let event) = row.content {
+                MemberView(event: event, imageURL: event.imageFile.flatMap(imageURL))
+                    .padding(.leading, CGFloat(row.depth) * Metrics.indent + Metrics.chevron + 6)
+                    .padding(.vertical, 5)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else if row.isExpandable {
                 Button(action: toggle) { line }
@@ -201,11 +212,6 @@ private struct TreeRowView: View {
                     .fixedSize()
                 Text("\(count)件").monospacedDigit()
             }
-        case .member(let event):
-            HStack(spacing: 8) {
-                Text(Timestamp.format(event.time, "HH:mm:ss")).monospacedDigit().foregroundStyle(.secondary)
-                Text(event.memberText)
-            }
         case .step(let text):
             Text(text).fontWeight(.semibold).foregroundStyle(EventKind.drag.color)
         case .item(let name, let place):
@@ -215,7 +221,7 @@ private struct TreeRowView: View {
                     .frame(maxWidth: RowWidths.title, alignment: .leading)
                     .help(place)
             }
-        case .detail:
+        case .detail, .member:
             EmptyView()
         }
     }
@@ -227,8 +233,12 @@ private struct GuideLines: Shape {
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let isDetail = if case .detail = row.content { true } else { false }
-        let middle = isDetail ? 16 : rect.height / 2
+        // 背の高い行では、線を1行目の高さに合わせる
+        let middle: CGFloat = switch row.content {
+        case .detail: 16
+        case .member: 14
+        default: rect.height / 2
+        }
 
         for (i, passes) in row.passThrough.enumerated() where passes {
             let x = Metrics.x(i)
@@ -257,30 +267,101 @@ private struct GuideLines: Shape {
     }
 }
 
-private struct DetailView: View {
+/// まとめた枝の中の1件。小さな画像と文を最初から並べ、画像は押すと大きくなる。
+private struct MemberView: View {
+    static let small = CGSize(width: 72, height: 46)
+
     let event: HistoryEvent
     let imageURL: URL?
+    @State private var showsLarge = false
+    @State private var showsAll = false
+
+    var body: some View {
+        let text = event.listed
+        // 大きくした画像は、横に並べると狭いので下へ出す
+        let layout = showsLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        HStack(alignment: .top, spacing: 8) {
+            Text(Timestamp.format(event.time, "HH:mm:ss")).monospacedDigit().foregroundStyle(.secondary)
+            layout {
+                if let imageURL {
+                    Button { withAnimation(HistoryModel.spring) { showsLarge.toggle() } } label: {
+                        ClickImage(url: imageURL, isSmall: !showsLarge)
+                            .frame(width: showsLarge ? nil : Self.small.width, height: showsLarge ? nil : Self.small.height)
+                    }
+                    .buttonStyle(.plain)
+                    .help(showsLarge ? "画像を縮小" : "画像を拡大")
+                    .accessibilityLabel(showsLarge ? "画像を縮小" : "画像を拡大")
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(text.title).lineLimit(showsAll ? nil : 8)
+                    if !text.note.isEmpty { Text(text.note).foregroundStyle(.secondary).lineLimit(showsAll ? nil : 8) }
+                    if isLong(text.title) || isLong(text.note) {
+                        Button(showsAll ? "一部を表示" : "すべて表示") { withAnimation(HistoryModel.spring) { showsAll.toggle() } }
+                            .buttonStyle(.link)
+                    }
+                }
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func isLong(_ text: String) -> Bool { text.count > 300 || text.count(where: \.isNewline) >= 8 }
+}
+
+/// クリックの画像。読み込む前から場所を取っておき、開く動きの途中で高さが変わらないようにする。
+private struct ClickImage: View {
+    let url: URL
+    var isSmall = false
     @State private var image: CGImage?
     @State private var isMissing = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if imageURL != nil {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10).fill(.quaternary.opacity(0.5))
-                    if let image {
-                        Image(decorative: image, scale: 1).resizable().scaledToFit()
-                            .transition(.opacity)
-                    } else if isMissing {
-                        Label("画像が見つかりません", systemImage: "photo").foregroundStyle(.secondary)
-                    }
+        ZStack {
+            RoundedRectangle(cornerRadius: radius).fill(.quaternary.opacity(0.5))
+            if let image {
+                Image(decorative: image, scale: 1).resizable().scaledToFit()
+                    .transition(.opacity)
+            } else if isMissing {
+                if isSmall {
+                    Image(systemName: "photo").foregroundStyle(.secondary).help("画像が見つかりません")
+                } else {
+                    Label("画像が見つかりません", systemImage: "photo").foregroundStyle(.secondary)
                 }
-                // 読み込む前から場所を取っておき、開く動きの途中で高さが変わらないようにする
-                .aspectRatio(560 / 360, contentMode: .fit)
-                .frame(maxWidth: 560)
-                .clipShape(.rect(cornerRadius: 10))
-                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.separator) }
             }
+        }
+        .aspectRatio(560 / 360, contentMode: .fit)
+        .frame(maxWidth: 560)
+        .clipShape(.rect(cornerRadius: radius))
+        .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(.separator) }
+        .task(id: isSmall ? "\(url.path)/s" : url.path) {
+            let loaded = await Self.load(url, size: isSmall ? 200 : 1120)
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth(duration: 0.3)) {
+                image = loaded
+                isMissing = loaded == nil
+            }
+        }
+    }
+
+    private var radius: CGFloat { isSmall ? 6 : 10 }
+
+    @concurrent private static func load(_ url: URL, size: Int) async -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: size,
+        ] as CFDictionary)
+    }
+}
+
+private struct DetailView: View {
+    let event: HistoryEvent
+    let imageURL: URL?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let imageURL { ClickImage(url: imageURL) }
             if !event.detail.isEmpty {
                 Text(event.detail)
                     .foregroundStyle(.secondary)
@@ -289,36 +370,7 @@ private struct DetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .task(id: imageURL) {
-            guard let imageURL else { return }
-            let loaded = await Self.load(imageURL)
-            withAnimation(.smooth(duration: 0.3)) {
-                image = loaded
-                isMissing = loaded == nil
-            }
-        }
     }
-
-    @concurrent private static func load(_ url: URL) async -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: 1120,
-        ] as CFDictionary)
-    }
-}
-
-private extension HistoryEvent {
-    /// 種類の名前はすぐ左に出ているので、要約の頭で同じ言葉を繰り返さない（保存データはそのまま）。
-    var rowText: String {
-        let text = summary.firstLine
-        if text == kind.label { return "" }
-        let prefix = kind.label + "："
-        return text.hasPrefix(prefix) ? String(text.dropFirst(prefix.count)) : text
-    }
-
-    /// まとめた枝の中では種類の名前を省く。中身の分からない操作だけは、空の行にならないように名前を出す。
-    var memberText: String { rowText.isEmpty ? kind.label : rowText }
 }
 
 private extension EventKind {

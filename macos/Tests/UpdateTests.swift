@@ -109,6 +109,14 @@ struct UpdateInstallTests {
         #expect(try installed == "0.2.0")
         try Self.run("/usr/bin/codesign", "--verify", "--deep", "--strict", app.path)
         #expect(try FileManager.default.contentsOfDirectory(atPath: app.deletingLastPathComponent().path) == [UpdateInstaller.appName])
+        // つないだディスクが残っていない
+        let pipe = Pipe(), process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/hdiutil")
+        process.arguments = ["info"]
+        process.standardOutput = pipe
+        try process.run()
+        let disks = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        #expect(!disks.contains(root.lastPathComponent))
     }
 
     @Test(arguments: ["hash", "id", "version", "signature"])

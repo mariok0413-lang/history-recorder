@@ -56,6 +56,29 @@ struct TreeFilter: Equatable, Sendable {
     }
 }
 
+/// 1日の中の、見たい時間帯。0時からの分で持つので、日付を変えても同じ時間帯で見られる
+struct DayTimes: Equatable, Sendable {
+    var from = 0
+    var until = 24 * 60 - 1
+
+    var isActive: Bool { self != DayTimes() }
+    var isReversed: Bool { until < from }
+
+    /// 画面に出るのは分までなので、終わりの1分は丸ごと入れる
+    func span(on day: Date) -> TimeSpan {
+        isActive ? TimeSpan(from: Self.date(from, on: day), until: Self.date(until, on: day).addingTimeInterval(60)) : TimeSpan()
+    }
+
+    static func date(_ minutes: Int, on day: Date) -> Date {
+        Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day) ?? day
+    }
+
+    static func minutes(_ time: Date) -> Int {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+    }
+}
+
 /// 何分ごとに見出しを付けてまとめるか。最初の値は10分
 enum GroupInterval: Int, CaseIterable, Sendable {
     case one = 1, five = 5, ten = 10, thirty = 30
@@ -78,9 +101,9 @@ enum TreeBuilder {
 
     /// 「時刻 → アプリ → 操作」に新しい順で組み立てる。
     /// id は古い側の記録を基準に決めるので、新しい記録が増えても変わらない（開閉の状態が保たれる）。
-    static func build(_ events: [HistoryEvent], filter: TreeFilter = TreeFilter(), every interval: GroupInterval = .one) -> [TreeNode] {
+    static func build(_ events: [HistoryEvent], filter: TreeFilter = TreeFilter(), in span: TimeSpan = TimeSpan(), every interval: GroupInterval = .one) -> [TreeNode] {
         // 番号を付けてから絞るので、絞り込みを変えても id は変わらない
-        let sorted = events.enumerated().filter { filter.accepts($0.element) }.sorted {
+        let sorted = events.enumerated().filter { !$0.element.isBackgroundSwitch && filter.accepts($0.element) && span.contains($0.element.time) }.sorted {
             $0.element.time != $1.element.time ? $0.element.time > $1.element.time : $0.offset < $1.offset
         }
         var roots: [TreeNode] = []
@@ -99,7 +122,8 @@ enum TreeBuilder {
                             TreeNode(
                                 id: "e\(item.offset)",
                                 content: isLong ? .member(item.element) : .event(item.element),
-                                children: inside(item.element, offset: item.offset)
+                                // まとめた枝は、開いた時に中身まで全部並べるので、もう一段は作らない
+                                children: isLong ? [] : inside(item.element, offset: item.offset)
                             )
                         }
                         guard isLong else { return nodes }
@@ -158,7 +182,7 @@ enum TreeBuilder {
         return []
     }
 
-    /// 新しくまとまった枝のうち、中で開いている物がある枝。見ている途中の詳細が、急に隠れないように開いておく。
+    /// 新しくまとまった枝のうち、さっきまで開いていた操作が入る枝。見ている途中の詳細が、急に隠れないように開いておく。
     static func newRuns(in roots: [TreeNode], since previous: [TreeNode], holding expanded: Set<String>) -> Set<String> {
         func runs(_ roots: [TreeNode]) -> [TreeNode] {
             roots.flatMap(\.children).flatMap(\.children).filter { if case .run = $0.content { true } else { false } }

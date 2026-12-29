@@ -284,7 +284,7 @@ private struct EdgePanelView: View {
     private var history: some View {
         VStack(spacing: 0) {
             header
-            FilterBar(filter: $model.filter, apps: model.appNames)
+            FilterBar(filter: $model.filter, apps: model.appNames, history: model)
                 .padding(.horizontal, 16).padding(.vertical, 8)
             UpdateNotice(updater: model.updater)
             Divider().opacity(0.5)
@@ -292,7 +292,7 @@ private struct EdgePanelView: View {
                 if !model.rows.isEmpty {
                     HistoryTreeView(model: model).id(model.dayID).transition(.opacity)
                 } else if model.isLoaded {
-                    if model.filter.isActive, !model.dayApps.isEmpty {
+                    if model.filter.isActive || model.appliedTimes.isActive, !model.dayApps.isEmpty {
                         ContentUnavailableView("該当する記録はありません", systemImage: "line.3.horizontal.decrease.circle")
                     } else {
                         ContentUnavailableView("この日の記録はありません", systemImage: "clock.arrow.circlepath")

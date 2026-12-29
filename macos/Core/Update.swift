@@ -82,10 +82,10 @@ enum UpdateInstaller {
         defer { try? fm.removeItem(at: work) }
         let volume = work.appending(path: "dmg", directoryHint: .isDirectory)
         try fm.createDirectory(at: volume, withIntermediateDirectories: false)
-        try run("/usr/bin/hdiutil", "attach", "-quiet", "-nobrowse", "-noautoopen", "-readonly", "-mountpoint", volume.path, dmg.path)
+        let disk = try attach(dmg, at: volume)
         let fresh = work.appending(path: appName, directoryHint: .isDirectory)
         do {
-            defer { try? run("/usr/bin/hdiutil", "detach", "-quiet", "-force", volume.path) }
+            defer { try? retry { try run("/usr/bin/hdiutil", "detach", "-quiet", "-force", disk) } }
             try fm.copyItem(at: volume.appending(path: appName), to: fresh)
         }
         try check(fresh, version: update.version, sameAs: app)
@@ -110,16 +110,40 @@ enum UpdateInstaller {
         return try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] ?? [:]
     }
 
-    private static func run(_ tool: String, _ arguments: String...) throws {
+    /// DMG をつなぎ、外す時に使うディスクの名前を返す。場所で外すと、中身だけが閉じてディスクが残ることがあるため。
+    private static func attach(_ dmg: URL, at volume: URL) throws -> String {
+        let output = try retry {
+            try run("/usr/bin/hdiutil", "attach", "-plist", "-nobrowse", "-noautoopen", "-readonly", "-mountpoint", volume.path, dmg.path)
+        }
+        let info = try PropertyListSerialization.propertyList(from: output, format: nil) as? [String: Any]
+        let entries = info?["system-entities"] as? [[String: Any]] ?? []
+        let whole = entries.first { ($0["content-hint"] as? String)?.contains("partition_scheme") == true }
+        return whole?["dev-entry"] as? String ?? volume.path
+    }
+
+    /// Mac が忙しくて一度断られることがあるので、少し待って3回まで試す
+    private static func retry<T>(_ work: () throws -> T) throws -> T {
+        for _ in 0..<2 {
+            if let result = try? work() { return result }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return try work()
+    }
+
+    @discardableResult
+    private static func run(_ tool: String, _ arguments: String...) throws -> Data {
         let process = Process()
         process.executableURL = URL(filePath: tool)
         process.arguments = arguments
         process.standardInput = FileHandle.nullDevice
-        process.standardOutput = FileHandle.nullDevice
+        let pipe = Pipe()
+        process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         try process.run()
+        let output = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { throw UpdateError.failed("\(tool) \(process.terminationStatus)") }
+        return output
     }
 
     /// このアプリが終わるのを待ってから、入れ替えた方を開く。2つ同時に動くと、古い方へ譲ってしまうため。

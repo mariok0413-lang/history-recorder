@@ -135,7 +135,8 @@ final class Recorder {
     }
 
     private func checkFrontApp() async {
-        guard let app = frontApp(), !skips(app), !app.name.isEmpty else { return }
+        // Dock に出ない、裏で動く部品（パスワードや指紋の確認画面など）へ移っただけの時は残さない
+        guard let app = frontApp(), app.isRegular, !skips(app), !app.name.isEmpty else { return }
         let title = await Self.title(app)
         let key = [app.name, title]
         guard key != lastAppKey, frontApp()?.pid == app.pid else { return }
