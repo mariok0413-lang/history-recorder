@@ -41,6 +41,13 @@ public sealed class Recorder : IDisposable
 
     private const string OwnProcess = "HistoryRecorder";
 
+    /// <summary>「ボタン以外のクリックも記録」が切の時に記録する部品の種類。</summary>
+    private static readonly HashSet<string> ClickableTypes = new()
+    {
+        "Button", "Hyperlink", "ListItem", "MenuItem", "TabItem",
+        "CheckBox", "RadioButton", "TreeItem", "DataItem", "SplitButton", "ComboBox"
+    };
+
     public Recorder(IClipboard clipboard) => _clipboard = clipboard;
 
     private static bool IsPasswordManager(string processName)
@@ -55,6 +62,7 @@ public sealed class Recorder : IDisposable
         fg.ProcessId == Environment.ProcessId ||
         fg.ProcessName == OwnProcess ||
         IsPasswordManager(fg.ProcessName) ||
+        AppSettings.IsUserExcluded(fg.ProcessName) ||
         IsOwnShellUi(fg);
 
     // 自分のジャンプリストなど、Windows側の仕組み（ShellExperienceHost）が
@@ -139,7 +147,7 @@ public sealed class Recorder : IDisposable
         if (seq == _lastClipSeq) return;
         _lastClipSeq = seq;
 
-        if (IsExcluded(fg))
+        if (IsExcluded(fg) || !AppSettings.RecordCopy)
         {
             // 記録しなかったコピーは、貼り付けの時に前のコピーの内容が
             // 付かないよう、控えを空にする
@@ -221,7 +229,7 @@ public sealed class Recorder : IDisposable
                 var data = Marshal.PtrToStructure<Native.MsLlHookStruct>(lParam);
                 var pt = data.Pt;
                 var fg = Native.GetForeground();
-                if (!IsExcluded(fg))
+                if (AppSettings.RecordClick && !IsExcluded(fg))
                 {
                     var now = DateTime.Now;
                     var doShot = now - _lastClickShot > TimeSpan.FromMilliseconds(350);
@@ -229,6 +237,11 @@ public sealed class Recorder : IDisposable
                     Task.Run(() =>
                     {
                         var element = Native.ElementAtPoint(pt);
+                        var type = element?.ControlType ?? "";
+                        // 通常は、ボタン・項目・リンクなどだけを記録する
+                        if (!AppSettings.RecordAllClicks && !ClickableTypes.Contains(type)) return;
+                        // 文字を入力する所は、名前を読まない
+                        var name = type is "Edit" or "Document" ? "" : element?.Name ?? "";
                         string? image = null;
                         if (doShot) image = Native.CaptureWithTarget(pt, element);
                         var ev = new HistoryEvent
@@ -237,11 +250,11 @@ public sealed class Recorder : IDisposable
                             Kind = EventKind.Click,
                             AppName = fg.ProcessName,
                             WindowTitle = fg.WindowTitle,
-                            Summary = !string.IsNullOrWhiteSpace(element?.Name)
-                                ? $"「{element!.Name}」をクリック"
+                            Summary = !string.IsNullOrWhiteSpace(name)
+                                ? $"「{name}」をクリック"
                                 : "クリック",
-                            Detail = element?.Name ?? "",
-                            ElementName = element?.Name,
+                            Detail = name,
+                            ElementName = string.IsNullOrEmpty(name) ? null : name,
                             ImageFile = image
                         };
                         Dispatcher.UIThread.Post(() => Emit(ev));
@@ -264,7 +277,7 @@ public sealed class Recorder : IDisposable
                 var isPaste =
                     (data.VkCode == Native.VK_V && Native.IsKeyDown(Native.VK_CONTROL)) ||
                     (data.VkCode == Native.VK_INSERT && Native.IsKeyDown(Native.VK_SHIFT));
-                if (isPaste)
+                if (isPaste && AppSettings.RecordPaste)
                 {
                     var fg = Native.GetForeground();
                     if (!IsExcluded(fg))

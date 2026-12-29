@@ -1,22 +1,30 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
+using Point = System.Drawing.Point;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace HistoryRecorder;
 
 /// <summary>
-/// 画面右端のパネル。タイトルバーはなく、トレイアイコンで開閉する。
-/// 外を押すか Esc で閉じる（固定中は外を押しても閉じない）。
-/// パネルを閉じても記録は続く。
+/// 画面右端のパネル。タイトルバーはなく、トレイアイコン・開くキー・右端に
+/// マウスを当てる、のどれかで開く。パネルを閉じても記録は続く。
+/// 開き方で閉じ方が変わる（Mac版と共通の仕様）：
+/// ・端から出した時：マウスが離れるか、外を押すか、Esc でしまう
+/// ・アイコンやキーで開いた時：外を押すか、Esc でしまう
+/// ・固定中：外を押しても離れてもしまわない。Esc・アイコン・キーではしまう
 /// </summary>
 public partial class MainWindow : Window
 {
+    private enum OpenMode { Manual, Edge }
+
     private Recorder? _recorder;
     private DateTime _shownDay = DateTime.Today;
     private DispatcherTimer? _refreshTimer;
@@ -24,7 +32,26 @@ public partial class MainWindow : Window
     private bool _refreshQueued;
     private bool _pinned;
     private bool _allowClose;
+    private OpenMode _openMode = OpenMode.Manual;
+    private bool _settingsOpen;
+
+    // ツリーと絞り込み
     private List<TreeNode> _roots = new();
+    private List<TreeNode> _displayRoots = new();
+    private readonly HashSet<string> _expandedKeys = new();
+    private readonly HashSet<string> _filterApps = new();
+    private readonly HashSet<EventKind> _filterOps = new();
+    private string _filterListMode = ""; // "" / "app" / "op"
+    private DateTime _lastCleanupDate = DateTime.MinValue;
+
+    // 端から出す・マウスが離れたらしまう・開くキー（自分のフック）
+    private Native.HookProc? _uiMouseProc;
+    private Native.HookProc? _uiKeyboardProc;
+    private IntPtr _uiMouseHook = IntPtr.Zero;
+    private IntPtr _uiKeyboardHook = IntPtr.Zero;
+    private Point _cursor;
+    private DateTime? _edgeSince;
+    private DispatcherTimer? _edgeTimer;
 
     public event Action? RecordingStateChanged;
     public bool IsRecording => _recorder?.IsRecording ?? false;
@@ -33,23 +60,48 @@ public partial class MainWindow : Window
     private TextBlock DateLabelEl => this.FindControl<TextBlock>("DateLabel")!;
     private Button RecordToggleEl => this.FindControl<Button>("RecordToggleButton")!;
     private Button PinButtonEl => this.FindControl<Button>("PinButton")!;
+    private Button NextDayEl => this.FindControl<Button>("NextDayButton")!;
+    private Control MainViewEl => this.FindControl<Control>("MainView")!;
+    private Control SettingsViewEl => this.FindControl<Control>("SettingsView")!;
+    private Button FilterAppButtonEl => this.FindControl<Button>("FilterAppButton")!;
+    private Button FilterOpButtonEl => this.FindControl<Button>("FilterOpButton")!;
+    private Button FilterClearButtonEl => this.FindControl<Button>("FilterClearButton")!;
+    private Control FilterListPanelEl => this.FindControl<Control>("FilterListPanel")!;
+    private StackPanel FilterListItemsEl => this.FindControl<StackPanel>("FilterListItems")!;
+    private TextBlock FilterEmptyLabelEl => this.FindControl<TextBlock>("FilterEmptyLabel")!;
 
     public MainWindow()
     {
         AvaloniaXamlLoader.Load(this);
 
         this.FindControl<Button>("PrevDayButton")!.Click += (_, _) => { _shownDay = _shownDay.AddDays(-1); Reload(); };
-        this.FindControl<Button>("NextDayButton")!.Click += (_, _) => { _shownDay = _shownDay.AddDays(1); Reload(); };
-        this.FindControl<Button>("OpenFolderButton")!.Click += (_, _) =>
-        {
-            try { Process.Start(new ProcessStartInfo("explorer.exe", Store.RootDir) { UseShellExecute = true }); } catch { }
-        };
+        NextDayEl.Click += (_, _) => { _shownDay = _shownDay.AddDays(1); Reload(); };
         RecordToggleEl.Click += (_, _) => ToggleRecording();
         PinButtonEl.Click += (_, _) =>
         {
             _pinned = !_pinned;
             PinButtonEl.Content = _pinned ? "固定中" : "固定する";
         };
+        this.FindControl<Button>("SettingsButton")!.Click += (_, _) => ShowSettings();
+        this.FindControl<Button>("SettingsBackButton")!.Click += (_, _) => CloseSettings();
+        FilterAppButtonEl.Click += (_, _) => ToggleFilterList("app");
+        FilterOpButtonEl.Click += (_, _) => ToggleFilterList("op");
+        FilterClearButtonEl.Click += (_, _) =>
+        {
+            _filterApps.Clear();
+            _filterOps.Clear();
+            _filterListMode = "";
+            FilterListPanelEl.IsVisible = false;
+            ApplyFilter();
+        };
+        HistoryTreeEl.PointerReleased += (_, _) =>
+        {
+            // 枝の開閉が幅に効くので、押した後に状態を取り直して広げる
+            Dispatcher.UIThread.Post(() => { CaptureExpandedKeys(); AdjustWidth(); },
+                DispatcherPriority.Background);
+        };
+        InitSettingsControls();
+        InstallUiHooks();
 
         // 外を押したら閉じる（固定中は閉じない）。
         // トレイアイコンをもう一度押した時、Deactivated が Click より先に
@@ -81,6 +133,7 @@ public partial class MainWindow : Window
         };
     }
 
+    // ---------- 起動・記録の開始／停止 ----------
     /// <summary>起動時に1回。パネルを出さずに記録だけ始める。
     /// 実際に記録が始まったかどうかを返す（初回のお知らせの表示判定に使う）。</summary>
     public bool StartRecording()
@@ -105,32 +158,61 @@ public partial class MainWindow : Window
         if (_recorder.IsRecording)
         {
             _recorder.Stop();
-            RecordToggleEl.Content = "▶ 記録を始める";
+            RecordToggleEl.Content = "○ 停止中";
         }
         else
         {
             _recorder.Start();
-            RecordToggleEl.Content = "⏸ 記録を止める";
+            RecordToggleEl.Content = "● 記録中";
         }
         RecordingStateChanged?.Invoke();
     }
 
+    // ---------- パネルの開閉 ----------
     public void TogglePanel()
     {
         if (IsVisible) Hide();
         else ShowPanel();
     }
 
-    public void ShowPanel()
+    public void ShowPanel() => ShowPanel(OpenMode.Manual);
+
+    private void ShowPanel(OpenMode mode)
     {
         _hideTimer?.Stop();
+        _openMode = mode;
         if (_recorder == null) StartRecording();
         _shownDay = DateTime.Today;
+        CloseSettingsViewOnly();
         Reload();
         PositionPanel();
         Show();
         Activate();
         FadeIn();
+    }
+
+    /// <summary>トレイの「設定」から。パネルを設定の画面で開く。</summary>
+    public void ShowSettings()
+    {
+        if (!IsVisible) ShowPanel(OpenMode.Manual);
+        _settingsOpen = true;
+        MainViewEl.IsVisible = false;
+        SettingsViewEl.IsVisible = true;
+        LoadSettingsControls();
+    }
+
+    private void CloseSettings()
+    {
+        _settingsOpen = false;
+        CloseSettingsViewOnly();
+        Reload();
+    }
+
+    private void CloseSettingsViewOnly()
+    {
+        _settingsOpen = false;
+        SettingsViewEl.IsVisible = false;
+        MainViewEl.IsVisible = true;
     }
 
     private void PositionPanel()
@@ -181,6 +263,7 @@ public partial class MainWindow : Window
         guard.Start();
     }
 
+    // ---------- 記録が来た時 ----------
     private void OnRecorded(HistoryEvent ev)
     {
         Store.Append(ev);
@@ -201,25 +284,197 @@ public partial class MainWindow : Window
         Reload();
     }
 
+    // ---------- ツリーの組み立てと絞り込み ----------
     private void Reload()
     {
+        CaptureExpandedKeys();
         DateLabelEl.Text = $"{_shownDay:yyyy/MM/dd}";
+        NextDayEl.IsEnabled = _shownDay.Date < DateTime.Today; // 未来の日付には進めない
         var events = Store.LoadDay(_shownDay);
         _roots = TreeBuilder.Build(events);
-        HistoryTreeEl.ItemsSource = _roots;
+        ApplyFilter();
+        MaybeCleanupOldRecords();
+    }
+
+    private void ApplyFilter()
+    {
+        _displayRoots = FilterRoots(_roots);
+        HistoryTreeEl.ItemsSource = _displayRoots;
+        FilterEmptyLabelEl.IsVisible = (_filterApps.Count > 0 || _filterOps.Count > 0)
+            && _displayRoots.Count == 0;
+        UpdateFilterButtons();
+        RestoreExpandedKeys();
         AdjustWidth();
     }
 
-    // 横スクロールは出さない。その代わり、階層の深さと文字の長さに合わせて
-    // パネルの幅を広げる（最小600、最大でも画面の作業領域の92%まで）。
+    private List<TreeNode> FilterRoots(List<TreeNode> roots)
+    {
+        if (_filterApps.Count == 0 && _filterOps.Count == 0) return roots;
+        var result = new List<TreeNode>();
+        foreach (var minute in roots)
+        {
+            var apps = new List<TreeNode>();
+            foreach (var app in minute.Children)
+            {
+                if (app is not AppNode appNode) continue;
+                if (_filterApps.Count > 0 && !_filterApps.Contains(appNode.AppName)) continue;
+                if (_filterOps.Count == 0)
+                {
+                    // アプリだけで絞った時は、切り替わっただけの枝も残す
+                    apps.Add(appNode);
+                }
+                else
+                {
+                    var kept = appNode.Children
+                        .Where(c => c is EventNode en && _filterOps.Contains(en.Event.Kind))
+                        .ToList();
+                    if (kept.Count == 0) continue;
+                    apps.Add(new AppNode
+                    {
+                        Label = appNode.Label,
+                        AppName = appNode.AppName,
+                        DisplayLabel = appNode.DisplayLabel,
+                        Items = kept,
+                        Key = appNode.Key
+                    });
+                }
+            }
+            if (apps.Count == 0) continue;
+            result.Add(new MinuteNode
+            {
+                Label = ((MinuteNode)minute).Label,
+                Items = apps,
+                Key = minute.Key
+            });
+        }
+        return result;
+    }
+
+    private void UpdateFilterButtons()
+    {
+        FilterAppButtonEl.Content = _filterApps.Count == 0
+            ? "アプリ：すべて ▾"
+            : $"アプリ：{string.Join("・", _filterApps.Take(2))}{(_filterApps.Count > 2 ? " ほか" : "")} ▾";
+        FilterOpButtonEl.Content = _filterOps.Count == 0
+            ? "操作：すべて ▾"
+            : $"操作：{string.Join("・", _filterOps.Select(OpLabel).Take(2))}{(_filterOps.Count > 2 ? " ほか" : "")} ▾";
+        var active = new SolidColorBrush(Color.Parse("#E3ECFD"));
+        FilterAppButtonEl.Background = _filterApps.Count > 0 ? active : null;
+        FilterOpButtonEl.Background = _filterOps.Count > 0 ? active : null;
+        FilterClearButtonEl.IsVisible = _filterApps.Count > 0 || _filterOps.Count > 0;
+    }
+
+    private static string OpLabel(EventKind kind) => kind switch
+    {
+        EventKind.Click => "クリック",
+        EventKind.Copy => "コピー",
+        EventKind.Paste => "貼り付け",
+        _ => kind.ToString()
+    };
+
+    private void ToggleFilterList(string mode)
+    {
+        if (_filterListMode == mode && FilterListPanelEl.IsVisible)
+        {
+            _filterListMode = "";
+            FilterListPanelEl.IsVisible = false;
+            return;
+        }
+        _filterListMode = mode;
+        FilterListItemsEl.Children.Clear();
+        if (mode == "app")
+        {
+            // その日に記録のあるアプリ名だけを出す
+            var apps = _roots.OfType<MinuteNode>()
+                .SelectMany(m => m.Children.OfType<AppNode>())
+                .Select(a => a.AppName)
+                .Distinct()
+                .ToList();
+            if (apps.Count == 0)
+            {
+                FilterListItemsEl.Children.Add(new TextBlock { Text = "この日の記録はありません" });
+            }
+            foreach (var app in apps)
+            {
+                var cb = new CheckBox { Content = app, IsChecked = _filterApps.Contains(app) };
+                cb.IsCheckedChanged += (_, _) =>
+                {
+                    if (cb.IsChecked == true) _filterApps.Add(app);
+                    else _filterApps.Remove(app);
+                    ApplyFilter();
+                };
+                FilterListItemsEl.Children.Add(cb);
+            }
+        }
+        else
+        {
+            foreach (var kind in new[] { EventKind.Click, EventKind.Copy, EventKind.Paste })
+            {
+                var cb = new CheckBox { Content = OpLabel(kind), IsChecked = _filterOps.Contains(kind) };
+                cb.IsCheckedChanged += (_, _) =>
+                {
+                    if (cb.IsChecked == true) _filterOps.Add(kind);
+                    else _filterOps.Remove(kind);
+                    ApplyFilter();
+                };
+                FilterListItemsEl.Children.Add(cb);
+            }
+        }
+        FilterListPanelEl.IsVisible = true;
+    }
+
+    // ---------- 枝の開閉を保つ ----------
+    private void CaptureExpandedKeys()
+    {
+        try
+        {
+            foreach (var item in HistoryTreeEl.GetVisualDescendants().OfType<TreeViewItem>())
+            {
+                if (item.DataContext is TreeNode node && node.Key.Length > 0)
+                {
+                    if (item.IsExpanded) _expandedKeys.Add(node.Key);
+                    else _expandedKeys.Remove(node.Key);
+                }
+            }
+        }
+        catch { /* 画面がまだ出来ていない時は何もしない */ }
+    }
+
+    private void RestoreExpandedKeys()
+    {
+        if (_expandedKeys.Count == 0) return;
+        var passes = 0;
+        void Pass()
+        {
+            try
+            {
+                foreach (var item in HistoryTreeEl.GetVisualDescendants().OfType<TreeViewItem>())
+                {
+                    if (item.DataContext is TreeNode node && _expandedKeys.Contains(node.Key))
+                        item.IsExpanded = true;
+                }
+            }
+            catch { }
+            if (++passes < 3)
+                Dispatcher.UIThread.Post(Pass, DispatcherPriority.Background);
+            else
+                AdjustWidth();
+        }
+        Dispatcher.UIThread.Post(Pass, DispatcherPriority.Render);
+    }
+
+    // ---------- パネルの幅 ----------
+    // 横スクロールは出さない。開いて見えている行に合わせて幅を広げる。
+    // 開いている間は広がるだけで、縮むのは次に開いた時。
     private void AdjustWidth()
     {
-        const double minWidth = 600;
+        const double minWidth = 480;
         var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
         var maxWidth = minWidth;
         if (screen != null)
             maxWidth = Math.Max(minWidth, Math.Min(1200, screen.WorkingArea.Width / screen.Scaling * 0.92));
-        var target = Math.Clamp(MeasureNodes(_roots, 0) + 56, minWidth, maxWidth);
+        var target = Math.Clamp(MeasureNodes(_displayRoots, 0) + 56, minWidth, maxWidth);
+        if (IsVisible) target = Math.Max(Width, target); // 開いている間は縮めない
         if (Math.Abs(Width - target) < 0.5) return;
         Width = target;
         if (IsVisible) PositionPanel();
@@ -230,25 +485,229 @@ public partial class MainWindow : Window
         var max = 0.0;
         foreach (var node in nodes)
         {
-            var w = depth * 20.0 + MeasureText(node);
+            var text = node is AppNode app ? app.DisplayLabel : node.Title;
+            var w = depth * 20.0 + TextMeasure.Width(text,
+                node is MinuteNode ? 14 : 14,
+                node is MinuteNode ? FontWeight.Bold : node is AppNode ? FontWeight.SemiBold : FontWeight.Normal) + 28;
             if (node is EventDetailNode { HasImage: true }) w = Math.Max(w, depth * 20.0 + 480);
             max = Math.Max(max, w);
-            if (node.Children.Count > 0)
+            // 子は、枝が開いている時だけ数える
+            if (node.Children.Count > 0 && _expandedKeys.Contains(node.Key))
                 max = Math.Max(max, MeasureNodes(node.Children, depth + 1));
         }
         return max;
     }
 
-    private static double MeasureText(TreeNode node)
+    // ---------- 古い記録の自動消去の確認 ----------
+    private void MaybeCleanupOldRecords()
     {
-        var (size, weight) = node switch
+        if (AppSettings.AutoDeleteDays <= 0) return;
+        if (_lastCleanupDate == DateTime.Today) return;
+        _lastCleanupDate = DateTime.Today;
+        Store.CleanupOldRecords(AppSettings.AutoDeleteDays);
+    }
+
+    // ---------- 端から出す・離れたらしまう・開くキー ----------
+    private void InstallUiHooks()
+    {
+        _uiMouseProc = UiMouseHookCallback;
+        _uiKeyboardProc = UiKeyboardHookCallback;
+        var hMod = Native.GetModuleHandle(null);
+        _uiMouseHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, _uiMouseProc, hMod, 0);
+        _uiKeyboardHook = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, _uiKeyboardProc, hMod, 0);
+        _edgeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        _edgeTimer.Tick += (_, _) => EvaluateEdge();
+        _edgeTimer.Start();
+    }
+
+    private IntPtr UiMouseHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode >= 0 && (int)wParam == 0x0200) // WM_MOUSEMOVE
         {
-            MinuteNode => (14.0, FontWeight.Bold),
-            AppNode => (14.0, FontWeight.SemiBold),
-            _ => (14.0, FontWeight.Normal),
+            try
+            {
+                var data = Marshal.PtrToStructure<Native.MsLlHookStruct>(lParam);
+                _cursor = data.Pt;
+            }
+            catch { }
+        }
+        return Native.CallNextHookEx(_uiMouseHook, nCode, wParam, lParam);
+    }
+
+    private IntPtr UiKeyboardHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode >= 0 && ((int)wParam == Native.WM_KEYDOWN || (int)wParam == Native.WM_SYSKEYDOWN))
+        {
+            try
+            {
+                var data = Marshal.PtrToStructure<Native.KbLlHookStruct>(lParam);
+                if (data.VkCode == Native.VK_H
+                    && Native.IsKeyDown(Native.VK_CONTROL) && Native.IsKeyDown(Native.VK_MENU)
+                    && AppSettings.UseHotkey)
+                {
+                    Dispatcher.UIThread.Post(() => TogglePanel());
+                }
+            }
+            catch { }
+        }
+        return Native.CallNextHookEx(_uiKeyboardHook, nCode, wParam, lParam);
+    }
+
+    private void EvaluateEdge()
+    {
+        var screenRight = Native.VirtualScreen.Right;
+        var atEdge = _cursor.X >= screenRight - 2;
+        if (!IsVisible)
+        {
+            if (!AppSettings.EdgeShow || !atEdge || Native.IsMouseButtonDown()
+                || Native.IsForegroundFullscreen())
+            {
+                _edgeSince = null;
+                return;
+            }
+            _edgeSince ??= DateTime.Now;
+            if ((DateTime.Now - _edgeSince.Value).TotalMilliseconds >= AppSettings.EdgeDelayMs)
+            {
+                _edgeSince = null;
+                ShowPanel(OpenMode.Edge);
+            }
+            return;
+        }
+        // 端から出した時だけ、マウスが離れたらしまう（固定中・設定中は除く）
+        if (_openMode != OpenMode.Edge || _pinned || _settingsOpen) return;
+        var scaling = Screens.Primary?.Scaling ?? 1.0;
+        var left = Position.X - 6;
+        var top = Position.Y - 6;
+        var right = Position.X + (int)Math.Round(Width * scaling) + 6;
+        var bottom = Position.Y + (int)Math.Round(Height * scaling) + 6;
+        if (_cursor.X < left || _cursor.X > right || _cursor.Y < top || _cursor.Y > bottom)
+            Hide();
+    }
+
+    // ---------- 設定の画面 ----------
+    private bool _loadingSettings;
+    private int _pendingAutoDeleteDays = -1;
+
+    private CheckBox AutoStartCheckEl => this.FindControl<CheckBox>("AutoStartCheck")!;
+    private CheckBox EdgeShowCheckEl => this.FindControl<CheckBox>("EdgeShowCheck")!;
+    private ComboBox EdgeDelayComboEl => this.FindControl<ComboBox>("EdgeDelayCombo")!;
+    private CheckBox HotkeyCheckEl => this.FindControl<CheckBox>("HotkeyCheck")!;
+    private CheckBox RecordCopyCheckEl => this.FindControl<CheckBox>("RecordCopyCheck")!;
+    private CheckBox RecordPasteCheckEl => this.FindControl<CheckBox>("RecordPasteCheck")!;
+    private CheckBox RecordClickCheckEl => this.FindControl<CheckBox>("RecordClickCheck")!;
+    private CheckBox RecordAllClicksCheckEl => this.FindControl<CheckBox>("RecordAllClicksCheck")!;
+    private TextBox ExcludedAppInputEl => this.FindControl<TextBox>("ExcludedAppInput")!;
+    private ListBox ExcludedAppListEl => this.FindControl<ListBox>("ExcludedAppList")!;
+    private ComboBox AutoDeleteComboEl => this.FindControl<ComboBox>("AutoDeleteCombo")!;
+    private Control AutoDeleteConfirmPanelEl => this.FindControl<Control>("AutoDeleteConfirmPanel")!;
+    private TextBlock AutoDeleteConfirmTextEl => this.FindControl<TextBlock>("AutoDeleteConfirmText")!;
+
+    private void InitSettingsControls()
+    {
+        AutoStartCheckEl.IsCheckedChanged += (_, _) =>
+        {
+            if (_loadingSettings) return;
+            App.SetAutoStartEnabled(AutoStartCheckEl.IsChecked == true);
         };
-        var ft = new FormattedText(node.Title, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            new Typeface(Typeface.Default.FontFamily, FontStyle.Normal, weight), size, Brushes.Black);
-        return ft.Width + 28; // 開閉の印と余白ぶん
+        EdgeShowCheckEl.IsCheckedChanged += (_, _) =>
+        { if (!_loadingSettings) AppSettings.SetEdgeShow(EdgeShowCheckEl.IsChecked == true); };
+        HotkeyCheckEl.IsCheckedChanged += (_, _) =>
+        { if (!_loadingSettings) AppSettings.SetUseHotkey(HotkeyCheckEl.IsChecked == true); };
+        RecordCopyCheckEl.IsCheckedChanged += (_, _) =>
+        { if (!_loadingSettings) AppSettings.SetRecordCopy(RecordCopyCheckEl.IsChecked == true); };
+        RecordPasteCheckEl.IsCheckedChanged += (_, _) =>
+        { if (!_loadingSettings) AppSettings.SetRecordPaste(RecordPasteCheckEl.IsChecked == true); };
+        RecordClickCheckEl.IsCheckedChanged += (_, _) =>
+        { if (!_loadingSettings) AppSettings.SetRecordClick(RecordClickCheckEl.IsChecked == true); };
+        RecordAllClicksCheckEl.IsCheckedChanged += (_, _) =>
+        { if (!_loadingSettings) AppSettings.SetRecordAllClicks(RecordAllClicksCheckEl.IsChecked == true); };
+        EdgeDelayComboEl.SelectionChanged += (_, _) =>
+        {
+            if (_loadingSettings) return;
+            var ms = EdgeDelayComboEl.SelectedIndex switch { 0 => 300, 1 => 500, 2 => 1000, 3 => 2000, _ => 500 };
+            AppSettings.SetEdgeDelayMs(ms);
+        };
+        this.FindControl<Button>("ExcludedAppAddButton")!.Click += (_, _) =>
+        {
+            var name = (ExcludedAppInputEl.Text ?? "").Trim();
+            if (name.Length == 0) return;
+            var list = new List<string>(AppSettings.ExcludedApps) { name };
+            AppSettings.SetExcludedApps(list);
+            ExcludedAppInputEl.Text = "";
+            RefreshExcludedAppList();
+        };
+        this.FindControl<Button>("ExcludedAppRemoveButton")!.Click += (_, _) =>
+        {
+            if (ExcludedAppListEl.SelectedItem is string selected)
+            {
+                var list = new List<string>(AppSettings.ExcludedApps);
+                list.RemoveAll(a => string.Equals(a, selected, StringComparison.OrdinalIgnoreCase));
+                AppSettings.SetExcludedApps(list);
+                RefreshExcludedAppList();
+            }
+        };
+        AutoDeleteComboEl.SelectionChanged += (_, _) =>
+        {
+            if (_loadingSettings) return;
+            var days = AutoDeleteComboEl.SelectedIndex switch { 0 => 0, 1 => 30, 2 => 90, 3 => 365, _ => 0 };
+            if (days == AppSettings.AutoDeleteDays)
+            {
+                AutoDeleteConfirmPanelEl.IsVisible = false;
+                return;
+            }
+            if (days == 0)
+            {
+                // 「消さない」への変更は、消す操作ではないので確認なし
+                AppSettings.SetAutoDeleteDays(0);
+                AutoDeleteConfirmPanelEl.IsVisible = false;
+                return;
+            }
+            _pendingAutoDeleteDays = days;
+            AutoDeleteConfirmTextEl.Text = days >= 365
+                ? "1年より前の記録を消す設定にします。対象になった記録は、アプリが始まった時と日付が変わった時に消えます。元に戻せません。"
+                : $"{days}日より前の記録を消す設定にします。対象になった記録は、アプリが始まった時と日付が変わった時に消えます。元に戻せません。";
+            AutoDeleteConfirmPanelEl.IsVisible = true;
+        };
+        this.FindControl<Button>("AutoDeleteConfirmButton")!.Click += (_, _) =>
+        {
+            if (_pendingAutoDeleteDays > 0) AppSettings.SetAutoDeleteDays(_pendingAutoDeleteDays);
+            _pendingAutoDeleteDays = -1;
+            AutoDeleteConfirmPanelEl.IsVisible = false;
+        };
+        this.FindControl<Button>("AutoDeleteCancelButton")!.Click += (_, _) =>
+        {
+            _pendingAutoDeleteDays = -1;
+            AutoDeleteConfirmPanelEl.IsVisible = false;
+            _loadingSettings = true;
+            AutoDeleteComboEl.SelectedIndex = AppSettings.AutoDeleteDays switch { 0 => 0, 30 => 1, 90 => 2, 365 => 3, _ => 0 };
+            _loadingSettings = false;
+        };
+        this.FindControl<Button>("OpenFolderButton")!.Click += (_, _) =>
+        {
+            try { Process.Start(new ProcessStartInfo("explorer.exe", Store.RootDir) { UseShellExecute = true }); } catch { }
+        };
+    }
+
+    private void LoadSettingsControls()
+    {
+        _loadingSettings = true;
+        AutoStartCheckEl.IsChecked = App.IsAutoStartEnabled();
+        EdgeShowCheckEl.IsChecked = AppSettings.EdgeShow;
+        EdgeDelayComboEl.SelectedIndex = AppSettings.EdgeDelayMs switch { 300 => 0, 500 => 1, 1000 => 2, 2000 => 3, _ => 1 };
+        HotkeyCheckEl.IsChecked = AppSettings.UseHotkey;
+        RecordCopyCheckEl.IsChecked = AppSettings.RecordCopy;
+        RecordPasteCheckEl.IsChecked = AppSettings.RecordPaste;
+        RecordClickCheckEl.IsChecked = AppSettings.RecordClick;
+        RecordAllClicksCheckEl.IsChecked = AppSettings.RecordAllClicks;
+        AutoDeleteComboEl.SelectedIndex = AppSettings.AutoDeleteDays switch { 0 => 0, 30 => 1, 90 => 2, 365 => 3, _ => 0 };
+        AutoDeleteConfirmPanelEl.IsVisible = false;
+        _pendingAutoDeleteDays = -1;
+        _loadingSettings = false;
+        RefreshExcludedAppList();
+    }
+
+    private void RefreshExcludedAppList()
+    {
+        ExcludedAppListEl.ItemsSource = new List<string>(AppSettings.ExcludedApps);
     }
 }

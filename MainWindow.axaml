@@ -3,7 +3,7 @@
         xmlns:local="using:HistoryRecorder"
         x:Class="HistoryRecorder.MainWindow"
         Title="History Recorder"
-        Width="600" Height="700"
+        Width="480" Height="700"
         CanResize="False"
         SystemDecorations="None"
         TransparencyLevelHint="Transparent"
@@ -12,49 +12,132 @@
         Topmost="True">
   <Border CornerRadius="12" Background="#FBFBFD" BorderBrush="#D8D8D2" BorderThickness="1"
           BoxShadow="0 6 24 0 #33000000" Margin="4">
-    <DockPanel>
-      <Border DockPanel.Dock="Top" Background="#F5F5F7" BorderBrush="#E5E5EA" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0">
-        <!-- 2段組み（くろの案）：上段＝タイトル＋記録を止める＋固定する、
-             下段＝前日・日付・翌日＋保存先を開く。1段だと幅600に入りきらず
-             「固定する」が切れるため -->
-        <StackPanel Margin="14,10" Spacing="8">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-              <Button x:Name="RecordToggleButton" Content="⏸ 記録を止める" />
-              <Button x:Name="PinButton" Content="固定する" />
-            </StackPanel>
-            <TextBlock Text="History Recorder" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
+    <Grid>
+      <!-- ===== 通常の表示（記録のツリー） ===== -->
+      <DockPanel x:Name="MainView">
+        <Border DockPanel.Dock="Top" Background="#F5F5F7" BorderBrush="#E5E5EA" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0">
+          <StackPanel Margin="14,10" Spacing="8">
+            <!-- 上段：前の日・日付・次の日 … 記録中／停止中・固定する・歯車 -->
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                <Button x:Name="RecordToggleButton" Content="● 記録中" />
+                <Button x:Name="PinButton" Content="固定する" />
+                <Button x:Name="SettingsButton" Content="⚙" ToolTip.Tip="設定" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button x:Name="PrevDayButton" Content="◀ 前の日" />
+                <TextBlock x:Name="DateLabel" VerticalAlignment="Center" FontWeight="SemiBold" Margin="4,0" />
+                <Button x:Name="NextDayButton" Content="次の日 ▶" />
+              </StackPanel>
+            </DockPanel>
+            <!-- 絞り込みの行 -->
+            <DockPanel>
+              <Button x:Name="FilterClearButton" DockPanel.Dock="Right" Content="解除" IsVisible="False" />
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button x:Name="FilterAppButton" Content="アプリ：すべて ▾" />
+                <Button x:Name="FilterOpButton" Content="操作：すべて ▾" />
+              </StackPanel>
+            </DockPanel>
+            <!-- 絞り込みの選択リスト（ボタンのすぐ下に開く） -->
+            <Border x:Name="FilterListPanel" IsVisible="False" Background="White"
+                    BorderBrush="#D8D8D2" BorderThickness="1" CornerRadius="8">
+              <StackPanel x:Name="FilterListItems" Margin="10,6" Spacing="2" />
+            </Border>
+          </StackPanel>
+        </Border>
+        <Grid>
+          <TreeView x:Name="HistoryTree" Margin="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <TreeView.DataTemplates>
+              <TreeDataTemplate DataType="local:MinuteNode" ItemsSource="{Binding Children}">
+                <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" Margin="2,3" />
+              </TreeDataTemplate>
+              <TreeDataTemplate DataType="local:AppNode" ItemsSource="{Binding Children}">
+                <TextBlock Text="{Binding DisplayLabel}" FontWeight="SemiBold" Margin="2,2"
+                           ToolTip.Tip="{Binding Label}" />
+              </TreeDataTemplate>
+              <TreeDataTemplate DataType="local:EventNode" ItemsSource="{Binding Children}">
+                <TextBlock Text="{Binding Title}" Margin="2,1" />
+              </TreeDataTemplate>
+              <DataTemplate DataType="local:EventDetailNode">
+                <StackPanel Margin="2,2,8,6" MaxWidth="560">
+                  <Image Source="{Binding Image}" MaxWidth="480" Stretch="Uniform"
+                         IsVisible="{Binding HasImage}" HorizontalAlignment="Left" Margin="0,0,0,6" />
+                  <TextBlock Text="{Binding DetailText}" TextWrapping="Wrap" Foreground="#444444" />
+                </StackPanel>
+              </DataTemplate>
+            </TreeView.DataTemplates>
+          </TreeView>
+          <TextBlock x:Name="FilterEmptyLabel" Text="当てはまる記録はありません"
+                     IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Foreground="#666666" />
+        </Grid>
+      </DockPanel>
+
+      <!-- ===== 設定（パネルの中で切り替わる） ===== -->
+      <DockPanel x:Name="SettingsView" IsVisible="False">
+        <Border DockPanel.Dock="Top" Background="#F5F5F7" BorderBrush="#E5E5EA" BorderThickness="0,0,0,1" CornerRadius="12,12,0,0">
+          <DockPanel Margin="14,10">
+            <TextBlock Text="設定" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
+            <Button x:Name="SettingsBackButton" Content="← 戻る" DockPanel.Dock="Left" Margin="0,0,10,0" />
           </DockPanel>
-          <DockPanel>
-            <Button x:Name="OpenFolderButton" DockPanel.Dock="Right" Content="保存先を開く" />
+        </Border>
+        <ScrollViewer>
+          <StackPanel Margin="16" Spacing="6">
+            <TextBlock Text="起動" FontWeight="Bold" FontSize="14" Margin="0,4,0,2" />
+            <CheckBox x:Name="AutoStartCheck" Content="PCを付けた時に自動で開く" />
+
+            <TextBlock Text="パネル" FontWeight="Bold" FontSize="14" Margin="0,12,0,2" />
+            <CheckBox x:Name="EdgeShowCheck" Content="端に当てて出す（右端）" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="出るまでの時間" VerticalAlignment="Center" />
+              <ComboBox x:Name="EdgeDelayCombo" Width="110">
+                <ComboBoxItem Content="0.3秒" />
+                <ComboBoxItem Content="0.5秒" />
+                <ComboBoxItem Content="1秒" />
+                <ComboBoxItem Content="2秒" />
+              </ComboBox>
+            </StackPanel>
+            <CheckBox x:Name="HotkeyCheck" Content="開くキーを使う（Ctrl＋Alt＋H）" />
+
+            <TextBlock Text="記録する物" FontWeight="Bold" FontSize="14" Margin="0,12,0,2" />
+            <CheckBox x:Name="RecordCopyCheck" Content="コピー" />
+            <CheckBox x:Name="RecordPasteCheck" Content="貼り付け" />
+            <CheckBox x:Name="RecordClickCheck" Content="クリック" />
+            <CheckBox x:Name="RecordAllClicksCheck" Content="ボタン以外のクリックも記録" />
+            <TextBlock Text="記録しないアプリ" Margin="0,6,0,0" />
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <Button x:Name="PrevDayButton" Content="◀ 前の日" />
-              <TextBlock x:Name="DateLabel" VerticalAlignment="Center" FontWeight="SemiBold" Margin="4,0" />
-              <Button x:Name="NextDayButton" Content="次の日 ▶" />
+              <TextBox x:Name="ExcludedAppInput" Width="220" Watermark="アプリ名（例：notepad）" />
+              <Button x:Name="ExcludedAppAddButton" Content="足す" />
+              <Button x:Name="ExcludedAppRemoveButton" Content="消す" />
             </StackPanel>
-          </DockPanel>
-        </StackPanel>
-      </Border>
-      <TreeView x:Name="HistoryTree" Margin="6" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-        <TreeView.DataTemplates>
-          <TreeDataTemplate DataType="local:MinuteNode" ItemsSource="{Binding Children}">
-            <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" Margin="2,3" />
-          </TreeDataTemplate>
-          <TreeDataTemplate DataType="local:AppNode" ItemsSource="{Binding Children}">
-            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="2,2" />
-          </TreeDataTemplate>
-          <TreeDataTemplate DataType="local:EventNode" ItemsSource="{Binding Children}">
-            <TextBlock Text="{Binding Title}" Margin="2,1" />
-          </TreeDataTemplate>
-          <DataTemplate DataType="local:EventDetailNode">
-            <StackPanel Margin="2,2,8,6" MaxWidth="560">
-              <Image Source="{Binding Image}" MaxWidth="480" Stretch="Uniform"
-                     IsVisible="{Binding HasImage}" HorizontalAlignment="Left" Margin="0,0,0,6" />
-              <TextBlock Text="{Binding DetailText}" TextWrapping="Wrap" Foreground="#444444" />
+            <ListBox x:Name="ExcludedAppList" Height="84" />
+            <TextBlock Text="パスワード管理アプリは、いつも記録しません（この設定では変えられません）"
+                       Foreground="#666666" TextWrapping="Wrap" />
+
+            <TextBlock Text="保存" FontWeight="Bold" FontSize="14" Margin="0,12,0,2" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="古い記録を自動で消す" VerticalAlignment="Center" />
+              <ComboBox x:Name="AutoDeleteCombo" Width="130">
+                <ComboBoxItem Content="消さない" />
+                <ComboBoxItem Content="30日より前" />
+                <ComboBoxItem Content="90日より前" />
+                <ComboBoxItem Content="1年より前" />
+              </ComboBox>
             </StackPanel>
-          </DataTemplate>
-        </TreeView.DataTemplates>
-      </TreeView>
-    </DockPanel>
+            <Border x:Name="AutoDeleteConfirmPanel" IsVisible="False" Background="#FFF4E5"
+                    BorderBrush="#E5C07B" BorderThickness="1" CornerRadius="8" Padding="10">
+              <StackPanel Spacing="8">
+                <TextBlock x:Name="AutoDeleteConfirmText" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Button x:Name="AutoDeleteConfirmButton" Content="消す" />
+                  <Button x:Name="AutoDeleteCancelButton" Content="やめる" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <Button x:Name="OpenFolderButton" Content="保存先を開く" Margin="0,6,0,0" />
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Grid>
   </Border>
 </Window>

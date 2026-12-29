@@ -16,6 +16,8 @@ public sealed class ForegroundInfo
 public sealed class ElementInfo
 {
     public string Name { get; init; } = "";
+    /// <summary>部品の種類（Button / Edit / ListItem など）。取れない時は空。</summary>
+    public string ControlType { get; init; } = "";
     public Rectangle Bounds { get; init; }
     public bool HasBounds { get; init; }
 }
@@ -112,6 +114,8 @@ public static class Native
             if (el == null) return null;
             var name = "";
             try { name = el.CurrentName ?? ""; } catch { }
+            var controlType = "";
+            try { controlType = ControlTypeName(el.CurrentControlType); } catch { }
             var hasBounds = false;
             var bounds = Rectangle.Empty;
             try
@@ -124,10 +128,60 @@ public static class Native
                 }
             }
             catch { }
-            return new ElementInfo { Name = name, Bounds = bounds, HasBounds = hasBounds };
+            return new ElementInfo { Name = name, ControlType = controlType, Bounds = bounds, HasBounds = hasBounds };
         }
         catch { return null; }
     }
+
+    /// <summary>UI Automation の部品の種類の番号を名前に変える（必要な物だけ）。</summary>
+    private static string ControlTypeName(int id) => id switch
+    {
+        50000 => "Button",
+        50002 => "CheckBox",
+        50003 => "ComboBox",
+        50004 => "Edit",
+        50005 => "Hyperlink",
+        50007 => "ListItem",
+        50011 => "MenuItem",
+        50013 => "RadioButton",
+        50018 => "TabItem",
+        50024 => "TreeItem",
+        50029 => "DataItem",
+        50030 => "Document",
+        50031 => "SplitButton",
+        50032 => "Window",
+        50033 => "Pane",
+        _ => ""
+    };
+
+    // ---------- 前面ウィンドウの大きさ（全画面の判定） ----------
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+
+    /// <summary>前面のアプリが画面いっぱい（全画面）かどうか。</summary>
+    public static bool IsForegroundFullscreen()
+    {
+        try
+        {
+            var hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero) return false;
+            if (!GetWindowRect(hwnd, out var r)) return false;
+            var w = GetSystemMetrics(0);
+            var h = GetSystemMetrics(1);
+            if (r.Left > 0 || r.Top > 0 || r.Right < w || r.Bottom < h) return false;
+            var fg = GetForeground();
+            // デスクトップ（explorer）も画面いっぱいだが、全画面とは扱わない
+            return fg.ProcessName != "explorer";
+        }
+        catch { return false; }
+    }
+
+    /// <summary>マウスのボタンが押されているか（左・右）。</summary>
+    public static bool IsMouseButtonDown() => IsKeyDown(0x01) || IsKeyDown(0x02);
+
+    public const int VK_H = 0x48;
+    public const int VK_MENU = 0x12;
 
     // ---------- スクリーンショット（赤いターゲット付き） ----------
     /// <summary>

@@ -1,3 +1,6 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 
 namespace HistoryRecorder;
@@ -7,6 +10,8 @@ public abstract class TreeNode
 {
     public virtual IReadOnlyList<TreeNode> Children => Array.Empty<TreeNode>();
     public virtual string Title => "";
+    /// <summary>枝の開閉状態を覚えるための印（分・アプリ・操作を順に繋いだ文字列）。</summary>
+    public string Key { get; set; } = "";
 }
 
 public sealed class MinuteNode : TreeNode
@@ -20,9 +25,44 @@ public sealed class MinuteNode : TreeNode
 public sealed class AppNode : TreeNode
 {
     public required string Label { get; init; }
+    /// <summary>アプリ名（プロセス名）。絞り込みの判定に使う。</summary>
+    public required string AppName { get; init; }
+    /// <summary>画面に出す名前。ウィンドウの題名が長い時は、題名の部分だけ
+    /// 幅320までに「…」で省く（記録には全部残っている）。</summary>
+    public required string DisplayLabel { get; init; }
     public required List<TreeNode> Items { get; init; }
     public override IReadOnlyList<TreeNode> Children => Items;
     public override string Title => Label;
+}
+
+/// <summary>文字の幅を測って、長い題名を「…」で省くための道具。</summary>
+public static class TextMeasure
+{
+    /// <summary>題名の部分の幅の上限（Mac版と共通の決め）。</summary>
+    public const double TitleMaxWidth = 320;
+
+    public static double Width(string text, double size, FontWeight weight)
+    {
+        if (string.IsNullOrEmpty(text)) return 0;
+        var ft = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(Typeface.Default.FontFamily, FontStyle.Normal, weight), size, Brushes.Black);
+        return ft.Width;
+    }
+
+    /// <summary>測った幅が maxWidth を超えたら、収まる所で切って「…」を付ける。</summary>
+    public static string TruncateToWidth(string text, double maxWidth, double size, FontWeight weight)
+    {
+        if (Width(text, size, weight) <= maxWidth) return text;
+        var lo = 0;
+        var hi = text.Length;
+        while (lo < hi)
+        {
+            var mid = (lo + hi + 1) / 2;
+            if (Width(text[..mid] + "…", size, weight) <= maxWidth) lo = mid;
+            else hi = mid - 1;
+        }
+        return text[..lo] + "…";
+    }
 }
 
 public sealed class EventNode : TreeNode
@@ -87,7 +127,7 @@ public static class TreeBuilder
             {
                 curMinute = minute;
                 curApps = new List<TreeNode>();
-                roots.Add(new MinuteNode { Label = minute, Items = curApps });
+                roots.Add(new MinuteNode { Label = minute, Items = curApps, Key = minute });
                 curApp = null;
             }
             var appLabel = string.IsNullOrWhiteSpace(ev.WindowTitle)
@@ -97,12 +137,26 @@ public static class TreeBuilder
             {
                 curApp = appLabel;
                 curEvents = new List<TreeNode>();
-                curApps!.Add(new AppNode { Label = appLabel, Items = curEvents });
+                var displayLabel = string.IsNullOrWhiteSpace(ev.WindowTitle)
+                    ? ev.AppName
+                    : $"{ev.AppName}　{TextMeasure.TruncateToWidth(ev.WindowTitle, TextMeasure.TitleMaxWidth, 14, FontWeight.SemiBold)}";
+                curApps!.Add(new AppNode
+                {
+                    Label = appLabel,
+                    AppName = ev.AppName,
+                    DisplayLabel = displayLabel,
+                    Items = curEvents,
+                    Key = curMinute + "\n" + appLabel
+                });
             }
             // アプリ切替は、枝ができること自体が記録になるので、
             // 枝の中に同じ内容の行は出さない（名前が重なって見えるため）
             if (ev.Kind == EventKind.AppSwitch) continue;
-            curEvents!.Add(new EventNode { Event = ev });
+            curEvents!.Add(new EventNode
+            {
+                Event = ev,
+                Key = curMinute + "\n" + curApp + "\n" + ev.Time.Ticks + "\n" + ev.Kind
+            });
         }
         return roots;
     }

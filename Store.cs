@@ -44,6 +44,44 @@ public static class Store
         }
     }
 
+    /// <summary>
+    /// 指定した日数より前の記録を消す。消すのは logs の日付ファイルと、
+    /// その中に名前が書いてある画像だけ。他のファイルには触らない。
+    /// </summary>
+    public static void CleanupOldRecords(int days)
+    {
+        if (days <= 0) return;
+        try
+        {
+            var cutoff = DateTime.Today.AddDays(-days);
+            foreach (var file in Directory.GetFiles(LogDir, "*.jsonl"))
+            {
+                var name = Path.GetFileNameWithoutExtension(file);
+                if (!DateTime.TryParseExact(name, "yyyy-MM-dd",
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out var day)) continue;
+                if (day.Date >= cutoff) continue;
+                var images = new HashSet<string>();
+                foreach (var line in File.ReadLines(file, Encoding.UTF8))
+                {
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    try
+                    {
+                        var ev = JsonSerializer.Deserialize<HistoryEvent>(line, JsonOpts);
+                        if (ev?.ImageFile != null) images.Add(ev.ImageFile);
+                    }
+                    catch { /* 壊れた行は読み飛ばす */ }
+                }
+                foreach (var img in images)
+                {
+                    try { File.Delete(Path.Combine(ImgDir, img)); } catch { }
+                }
+                try { File.Delete(file); } catch { }
+            }
+        }
+        catch { /* 掃除の失敗で本体を落とさない */ }
+    }
+
     public static List<HistoryEvent> LoadDay(DateTime day)
     {
         var result = new List<HistoryEvent>();

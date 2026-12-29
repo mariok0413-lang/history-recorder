@@ -3,8 +3,9 @@ using System.Text.Json.Nodes;
 namespace HistoryRecorder;
 
 /// <summary>
-/// アプリ側の小さな設定。%AppData%\HistoryRecorder\settings.json に置く。
+/// アプリ側の設定。%AppData%\HistoryRecorder\settings.json に置く。
 /// 記録データ（logs/img）とは別物で、記録の形式には触れない。
+/// 項目と最初の値は Mac版と共通（2026-12-29 に決めた仕様）。
 /// </summary>
 public static class AppSettings
 {
@@ -12,27 +13,118 @@ public static class AppSettings
 
     public static bool FirstRunNoticeShown { get; private set; }
 
+    // パネル
+    /// <summary>右端にマウスを当ててパネルを出す。</summary>
+    public static bool EdgeShow { get; private set; } = true;
+    /// <summary>端に出すまでの時間（ミリ秒）。300 / 500 / 1000 / 2000。</summary>
+    public static int EdgeDelayMs { get; private set; } = 500;
+    /// <summary>開くキー（Ctrl+Alt+H）を使う。</summary>
+    public static bool UseHotkey { get; private set; } = true;
+
+    // 記録する物
+    public static bool RecordCopy { get; private set; } = true;
+    public static bool RecordPaste { get; private set; } = true;
+    public static bool RecordClick { get; private set; } = true;
+    /// <summary>ボタン以外のクリックも記録する（切が最初の値）。</summary>
+    public static bool RecordAllClicks { get; private set; } = false;
+    /// <summary>記録しないアプリ（プロセス名の一覧）。パスワード管理アプリの
+    /// 記録しない決めは、これとは別に常に効く（設定では切れない）。</summary>
+    public static List<string> ExcludedApps { get; private set; } = new();
+
+    // 保存
+    /// <summary>古い記録を自動で消す日数。0 = 消さない。</summary>
+    public static int AutoDeleteDays { get; private set; } = 0;
+
     static AppSettings()
     {
         try
         {
-            if (File.Exists(FilePath))
+            if (!File.Exists(FilePath)) return;
+            var root = JsonNode.Parse(File.ReadAllText(FilePath)) as JsonObject;
+            if (root == null) return;
+            FirstRunNoticeShown = Bool(root, "FirstRunNoticeShown", false);
+            EdgeShow = Bool(root, "EdgeShow", true);
+            EdgeDelayMs = Int(root, "EdgeDelayMs", 500);
+            UseHotkey = Bool(root, "UseHotkey", true);
+            RecordCopy = Bool(root, "RecordCopy", true);
+            RecordPaste = Bool(root, "RecordPaste", true);
+            RecordClick = Bool(root, "RecordClick", true);
+            RecordAllClicks = Bool(root, "RecordAllClicks", false);
+            AutoDeleteDays = Int(root, "AutoDeleteDays", 0);
+            if (root["ExcludedApps"] is JsonArray arr)
             {
-                var root = JsonNode.Parse(File.ReadAllText(FilePath)) as JsonObject;
-                FirstRunNoticeShown = root?["FirstRunNoticeShown"]?.GetValue<bool>() ?? false;
+                ExcludedApps = arr.Select(n => n?.GetValue<string>() ?? "")
+                    .Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
             }
         }
         catch { /* 壊れていたら初期値で続ける */ }
     }
 
-    public static void MarkFirstRunNoticeShown()
+    private static bool Bool(JsonObject root, string key, bool fallback) =>
+        root[key]?.GetValue<bool>() ?? fallback;
+
+    private static int Int(JsonObject root, string key, int fallback) =>
+        root[key]?.GetValue<int>() ?? fallback;
+
+    private static void Save()
     {
-        FirstRunNoticeShown = true;
         try
         {
-            var root = new JsonObject { ["FirstRunNoticeShown"] = true };
+            var root = new JsonObject
+            {
+                ["FirstRunNoticeShown"] = FirstRunNoticeShown,
+                ["EdgeShow"] = EdgeShow,
+                ["EdgeDelayMs"] = EdgeDelayMs,
+                ["UseHotkey"] = UseHotkey,
+                ["RecordCopy"] = RecordCopy,
+                ["RecordPaste"] = RecordPaste,
+                ["RecordClick"] = RecordClick,
+                ["RecordAllClicks"] = RecordAllClicks,
+                ["AutoDeleteDays"] = AutoDeleteDays,
+                ["ExcludedApps"] = new JsonArray(ExcludedApps.Select(s => (JsonNode)s).ToArray()),
+            };
             File.WriteAllText(FilePath, root.ToJsonString());
         }
         catch { /* 保存に失敗しても本体は続ける */ }
+    }
+
+    public static void MarkFirstRunNoticeShown()
+    {
+        FirstRunNoticeShown = true;
+        Save();
+    }
+
+    public static void SetEdgeShow(bool v) { EdgeShow = v; Save(); }
+    public static void SetEdgeDelayMs(int v) { EdgeDelayMs = v; Save(); }
+    public static void SetUseHotkey(bool v) { UseHotkey = v; Save(); }
+    public static void SetRecordCopy(bool v) { RecordCopy = v; Save(); }
+    public static void SetRecordPaste(bool v) { RecordPaste = v; Save(); }
+    public static void SetRecordClick(bool v) { RecordClick = v; Save(); }
+    public static void SetRecordAllClicks(bool v) { RecordAllClicks = v; Save(); }
+    public static void SetAutoDeleteDays(int v) { AutoDeleteDays = v; Save(); }
+
+    public static void SetExcludedApps(IEnumerable<string> apps)
+    {
+        ExcludedApps = apps
+            .Select(NormalizeAppName)
+            .Where(s => s.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        Save();
+    }
+
+    /// <summary>アプリ名の表記ゆれをそろえる（.exe を取り、大文字小文字は比べる時に無視）。</summary>
+    public static string NormalizeAppName(string name)
+    {
+        var s = name.Trim();
+        if (s.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) s = s[..^4];
+        return s;
+    }
+
+    public static bool IsUserExcluded(string processName)
+    {
+        if (ExcludedApps.Count == 0) return false;
+        var p = NormalizeAppName(processName);
+        return ExcludedApps.Any(a => string.Equals(a, p, StringComparison.OrdinalIgnoreCase));
     }
 }

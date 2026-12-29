@@ -15,7 +15,6 @@ public partial class App : Application
     private MainWindow? _window;
     private TrayIcon? _tray;
     private NativeMenuItem? _toggleRecordItem;
-    private NativeMenuItem? _autoStartItem;
     private WindowIcon? _iconRecording;
     private WindowIcon? _iconStopped;
 
@@ -34,23 +33,14 @@ public partial class App : Application
             _iconRecording = LoadIcon("tray-record.ico");
             _iconStopped = LoadIcon("tray-stop.ico");
 
-            var openItem = new NativeMenuItem("開く");
+            var openItem = new NativeMenuItem("パネルを開く");
             openItem.Click += (_, _) => _window?.TogglePanel();
+
+            var settingsItem = new NativeMenuItem("設定");
+            settingsItem.Click += (_, _) => _window?.ShowSettings();
 
             _toggleRecordItem = new NativeMenuItem("記録を止める");
             _toggleRecordItem.Click += (_, _) => _window?.ToggleRecording();
-
-            _autoStartItem = new NativeMenuItem("PCを付けた時に自動で開く")
-            {
-                ToggleType = NativeMenuItemToggleType.CheckBox,
-                IsChecked = IsAutoStartEnabled(),
-            };
-            _autoStartItem.Click += (_, _) =>
-            {
-                var next = !IsAutoStartEnabled();
-                SetAutoStart(next);
-                if (_autoStartItem != null) _autoStartItem.IsChecked = next;
-            };
 
             var quitItem = new NativeMenuItem("終了");
             quitItem.Click += (_, _) => Quit(desktop);
@@ -59,15 +49,29 @@ public partial class App : Application
             {
                 Icon = _iconRecording,
                 ToolTipText = "History Recorder（記録中）",
-                Menu = new NativeMenu { openItem, _toggleRecordItem, _autoStartItem, quitItem },
+                Menu = new NativeMenu { openItem, settingsItem, _toggleRecordItem, quitItem },
                 IsVisible = true,
             };
             _tray.Clicked += (_, _) => _window?.TogglePanel();
             TrayIcon.SetIcons(this, new TrayIcons { _tray });
 
-            // 起動時はパネルを出さず、記録だけ始める
+            // 2つ目の起動があったら、パネルを開く（自分で開いた時はパネルを出す）
+            var showThread = new Thread(() =>
+            {
+                while (true)
+                {
+                    Program.ShowPanelEvent.WaitOne();
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => _window?.ShowPanel());
+                }
+            })
+            { IsBackground = true };
+            showThread.Start();
+
+            // 起動時は記録だけ始める。自分で開いた時（自動起動でない時）は
+            // パネルも出す。自動で始まった時は出さない。
             var started = _window.StartRecording();
             UpdateTrayState();
+            if (!Program.StartedViaAutoStart) _window.ShowPanel();
 
             // 初回のお知らせは、実際に記録が始まった時だけ出す
             if (started && !AppSettings.FirstRunNoticeShown)
@@ -79,7 +83,7 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static bool IsAutoStartEnabled()
+    internal static bool IsAutoStartEnabled()
     {
         if (!OperatingSystem.IsWindows()) return false;
         try
@@ -90,6 +94,8 @@ public partial class App : Application
         catch { return false; }
     }
 
+    internal static void SetAutoStartEnabled(bool enabled) => SetAutoStart(enabled);
+
     private static void SetAutoStart(bool enabled)
     {
         if (!OperatingSystem.IsWindows()) return;
@@ -99,8 +105,9 @@ public partial class App : Application
             if (key == null) return;
             if (enabled)
             {
+                // 自動起動の時は /autostart を付けて、パネルを出さない側と区別する
                 var exe = Environment.ProcessPath;
-                if (exe != null) key.SetValue(RunValueName, $"\"{exe}\"");
+                if (exe != null) key.SetValue(RunValueName, $"\"{exe}\" /autostart");
             }
             else
             {
