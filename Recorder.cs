@@ -25,6 +25,7 @@ public sealed class Recorder : IDisposable
     private DispatcherTimer? _clipTimer;
     private DispatcherTimer? _appTimer;
     private uint _lastClipSeq;
+    private ForegroundInfo? _lastFg;
     private string _lastAppKey = "";
     private string _lastCopiedSummary = "";
     private DateTime _lastClickShot = DateTime.MinValue;
@@ -76,7 +77,20 @@ public sealed class Recorder : IDisposable
         _keyboardHook = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, _keyboardProc, hMod, 0);
 
         _clipTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
-        _clipTimer.Tick += async (_, _) => await CheckClipboardAsync();
+        _clipTimer.Tick += async (_, _) =>
+        {
+            var fg = Native.GetForeground();
+            // アプリが切り替わった直後は、まず「切り替わる前のアプリ」の分として
+            // 確かめる。パスワード管理アプリでコピーしてすぐ別のアプリに移った
+            // 場合に、移った先のコピーとして記録してしまうのを防ぐため。
+            if (_lastFg != null && fg.ProcessId != _lastFg.ProcessId
+                && !string.IsNullOrEmpty(_lastFg.ProcessName))
+            {
+                await CheckClipboardAsync(_lastFg);
+            }
+            _lastFg = fg;
+            await CheckClipboardAsync(fg);
+        };
         _clipTimer.Start();
 
         _appTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
@@ -118,17 +132,42 @@ public sealed class Recorder : IDisposable
     }
 
     // ---------- クリップボード（コピー） ----------
-    private async Task CheckClipboardAsync()
+    private async Task CheckClipboardAsync(ForegroundInfo fg)
     {
         var seq = Native.GetClipboardSequenceNumber();
         if (seq == _lastClipSeq) return;
         _lastClipSeq = seq;
 
-        var fg = Native.GetForeground();
-        if (IsExcluded(fg)) return; // パスワード管理アプリでのコピーは記録しない
+        if (IsExcluded(fg))
+        {
+            // 記録しなかったコピーは、貼り付けの時に前のコピーの内容が
+            // 付かないよう、控えを空にする
+            _lastCopiedSummary = "";
+            return;
+        }
 
         try
         {
+            // 「記録しないで」という印の付いたコピーは中身を読まない
+            var formats = await _clipboard.GetFormatsAsync();
+            if (formats != null)
+            {
+                if (formats.Contains("ExcludeClipboardContentFromMonitorProcessing"))
+                {
+                    _lastCopiedSummary = "";
+                    return;
+                }
+                if (formats.Contains("CanIncludeInClipboardHistory"))
+                {
+                    var raw = await _clipboard.GetDataAsync("CanIncludeInClipboardHistory") as byte[];
+                    if (raw is { Length: >= 4 } && BitConverter.ToUInt32(raw, 0) == 0)
+                    {
+                        _lastCopiedSummary = "";
+                        return;
+                    }
+                }
+            }
+
             var text = await _clipboard.GetTextAsync();
             if (!string.IsNullOrEmpty(text))
             {
