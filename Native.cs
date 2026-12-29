@@ -94,6 +94,23 @@ public static class Native
         catch { return null; }
     }
 
+    // ---------- 場所から窓の持ち主を取る ----------
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(System.Drawing.Point pt);
+
+    /// <summary>その場所にある窓を持っているアプリのプロセス名。
+    /// 部品（UI Automation）が取れない時の代わりに使う。取れない時は空。</summary>
+    public static string WindowOwnerProcessName(System.Drawing.Point pt)
+    {
+        try
+        {
+            var h = WindowFromPoint(pt);
+            if (h == IntPtr.Zero) return "";
+            GetWindowThreadProcessId(h, out var pid);
+            return pid > 0 ? Process.GetProcessById((int)pid).ProcessName : "";
+        }
+        catch { return ""; }
+    }
+
     // ---------- クリップボード ----------
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
 
@@ -108,6 +125,7 @@ public static class Native
     public const int WH_MOUSE_LL = 14;
     public const int WH_KEYBOARD_LL = 13;
     public const int WM_LBUTTONDOWN = 0x0201;
+    public const int WM_LBUTTONUP = 0x0202;
     public const int WM_KEYDOWN = 0x0100;
     public const int WM_SYSKEYDOWN = 0x0104;
 
@@ -127,7 +145,9 @@ public static class Native
     public const int VK_CONTROL = 0x11;
     public const int VK_SHIFT = 0x10;
     public const int VK_INSERT = 0x2D;
+    public const int VK_DELETE = 0x2E;
     public const int VK_V = 0x56;
+    public const int VK_X = 0x58;
 
     public static bool IsKeyDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 

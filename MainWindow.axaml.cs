@@ -55,6 +55,8 @@ public partial class MainWindow : Window
     private DispatcherTimer? _cleanupTimer;
     private Screen? _panelScreen;
     private bool _noActivate;
+    private bool _wasVisible;
+    private bool _edgeSuppressed;
 
     public event Action? RecordingStateChanged;
     public bool IsRecording => _recorder?.IsRecording ?? false;
@@ -411,7 +413,9 @@ public partial class MainWindow : Window
     {
         EventKind.Click => "クリック",
         EventKind.Copy => "コピー",
+        EventKind.Cut => "切り取り",
         EventKind.Paste => "貼り付け",
+        EventKind.DragDrop => "ドラッグ&ドロップ",
         _ => kind.ToString()
     };
 
@@ -456,7 +460,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            foreach (var kind in new[] { EventKind.Click, EventKind.Copy, EventKind.Paste })
+            foreach (var kind in new[] { EventKind.Click, EventKind.Copy, EventKind.Cut, EventKind.Paste, EventKind.DragDrop })
             {
                 var cb = new CheckBox { Content = OpLabel(kind), IsChecked = _filterOps.Contains(kind) };
                 cb.IsCheckedChanged += (_, _) =>
@@ -608,11 +612,24 @@ public partial class MainWindow : Window
     {
         // マウスのある画面で判定し、その画面に出す（画面が2枚の時）
         var screen = Screens.ScreenFromPoint(new PixelPoint(_cursor.X, _cursor.Y)) ?? Screens.Primary;
+        if (IsVisible) _wasVisible = true;
+        else if (_wasVisible)
+        {
+            // 閉じた直後は、マウスが端にある間は出し直さない
+            // （Esc で閉めても、端に置いたままだとすぐ出てしまうため）
+            _wasVisible = false;
+            _edgeSuppressed = true;
+        }
         if (!IsVisible)
         {
-            var atEdge = screen != null && _cursor.X >= screen.WorkingArea.Right - 2;
-            if (!AppSettings.EdgeShow || !atEdge || Native.IsMouseButtonDown()
-                || Native.IsForegroundFullscreen())
+            // パネルの高さの範囲にいる時だけ出す（タスクバーの角などでは出さない）
+            var atEdge = screen != null
+                && _cursor.X >= screen.WorkingArea.Right - 2
+                && _cursor.Y >= screen.WorkingArea.Y
+                && _cursor.Y < screen.WorkingArea.Y + screen.WorkingArea.Height;
+            if (!atEdge) _edgeSuppressed = false;
+            if (!AppSettings.EdgeShow || !atEdge || _edgeSuppressed
+                || Native.IsMouseButtonDown() || Native.IsForegroundFullscreen())
             {
                 _edgeSince = null;
                 return;

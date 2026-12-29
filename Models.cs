@@ -10,7 +10,9 @@ public enum EventKind
     Paste,       // 貼り付け（Ctrl+V / Shift+Insert を検知）
     Click,       // マウスの左クリック
     FileCreated, // ファイルの作成（将来用）
-    FileSaved    // ファイルの保存（将来用）
+    FileSaved,   // ファイルの保存（将来用）
+    Cut,         // 切り取り（番号6。Mac版と共通）
+    DragDrop     // ドラッグ&ドロップ（番号7。Mac版と共通）
 }
 
 public sealed class HistoryEvent
@@ -37,6 +39,8 @@ public sealed class HistoryEvent
         EventKind.Click => "クリック",
         EventKind.FileCreated => "ファイル作成",
         EventKind.FileSaved => "ファイル保存",
+        EventKind.Cut => "切り取り",
+        EventKind.DragDrop => "ドラッグ&ドロップ",
         _ => Kind.ToString()
     };
 

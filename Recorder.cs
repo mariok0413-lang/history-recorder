@@ -26,6 +26,9 @@ public sealed class Recorder : IDisposable
     private DispatcherTimer? _appTimer;
     private uint _lastClipSeq;
     private ForegroundInfo? _lastFg;
+    private DateTime _cutPendingUntil = DateTime.MinValue;
+    private Point? _dragStart;
+    private static readonly HashSet<string> DraggableTypes = new() { "ListItem", "DataItem", "TreeItem" };
     private string _lastAppKey = "";
     private string _lastCopiedSummary = "";
     private DateTime _lastClickShot = DateTime.MinValue;
@@ -155,6 +158,11 @@ public sealed class Recorder : IDisposable
             return;
         }
 
+        // 直前に切り取りのキー（Ctrl+X / Shift+Delete）が押されていたら、
+        // このクリップボードの変化は「切り取り」として記録する（扱いはコピーと同じ）
+        var clipKind = DateTime.Now <= _cutPendingUntil ? EventKind.Cut : EventKind.Copy;
+        if (clipKind == EventKind.Cut) _cutPendingUntil = DateTime.MinValue;
+
         try
         {
             // 「記録しないで」という印の付いたコピーは中身を読まない
@@ -187,7 +195,7 @@ public sealed class Recorder : IDisposable
                 Emit(new HistoryEvent
                 {
                     Time = DateTime.Now,
-                    Kind = EventKind.Copy,
+                    Kind = clipKind,
                     AppName = fg.ProcessName,
                     WindowTitle = fg.WindowTitle,
                     Summary = summary,
@@ -205,7 +213,7 @@ public sealed class Recorder : IDisposable
                     Emit(new HistoryEvent
                     {
                         Time = DateTime.Now,
-                        Kind = EventKind.Copy,
+                        Kind = clipKind,
                         AppName = fg.ProcessName,
                         WindowTitle = fg.WindowTitle,
                         Summary = paths.Count == 1
@@ -219,7 +227,7 @@ public sealed class Recorder : IDisposable
         catch { /* クリップボードが他アプリに掴まれている時などは読み飛ばす */ }
     }
 
-    // ---------- クリック ----------
+    // ---------- クリック／ドラッグ&ドロップ ----------
     private IntPtr MouseHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
         if (nCode >= 0 && wParam == (IntPtr)Native.WM_LBUTTONDOWN)
@@ -228,6 +236,7 @@ public sealed class Recorder : IDisposable
             {
                 var data = Marshal.PtrToStructure<Native.MsLlHookStruct>(lParam);
                 var pt = data.Pt;
+                _dragStart = pt;
                 var fg = Native.GetForeground();
                 if (AppSettings.RecordClick && !IsExcluded(fg))
                 {
@@ -237,13 +246,16 @@ public sealed class Recorder : IDisposable
                     Task.Run(() =>
                     {
                         var element = Native.ElementAtPoint(pt);
-                        // 押した場所の部品を持っているアプリも調べる。
-                        // 除く相手の画面を押した時は、記録も画像も残さない
-                        // （前面のアプリだけで判断すると、取りこぼすため）。
-                        if (element != null && !string.IsNullOrEmpty(element.ProcessName)
-                            && (IsPasswordManager(element.ProcessName)
-                                || AppSettings.IsUserExcluded(element.ProcessName)
-                                || element.ProcessName == OwnProcess))
+                        // 押した場所の持ち主を調べる。部品から取れなければ、
+                        // その場所の窓から取る。除く相手なら記録も画像も残さない。
+                        // 持ち主が最後まで分からない時は、画像を残さない
+                        // （誰の画面か分からない物を写さないため）。
+                        var owner = element?.ProcessName ?? "";
+                        if (string.IsNullOrEmpty(owner)) owner = Native.WindowOwnerProcessName(pt);
+                        if (!string.IsNullOrEmpty(owner)
+                            && (IsPasswordManager(owner)
+                                || AppSettings.IsUserExcluded(owner)
+                                || owner == OwnProcess))
                         {
                             return;
                         }
@@ -253,7 +265,7 @@ public sealed class Recorder : IDisposable
                         // 文字を入力する所は、名前を読まない
                         var name = type is "Edit" or "Document" ? "" : element?.Name ?? "";
                         string? image = null;
-                        if (doShot) image = Native.CaptureWithTarget(pt, element);
+                        if (doShot && !string.IsNullOrEmpty(owner)) image = Native.CaptureWithTarget(pt, element);
                         var ev = new HistoryEvent
                         {
                             Time = now,
@@ -273,7 +285,68 @@ public sealed class Recorder : IDisposable
             }
             catch { /* フック内で例外を出さない */ }
         }
+        if (nCode >= 0 && wParam == (IntPtr)Native.WM_LBUTTONUP && _dragStart is Point startPt)
+        {
+            _dragStart = null;
+            try
+            {
+                var data = Marshal.PtrToStructure<Native.MsLlHookStruct>(lParam);
+                var endPt = data.Pt;
+                var dx = endPt.X - startPt.X;
+                var dy = endPt.Y - startPt.Y;
+                // 一定より動かして離した時だけ、ドラッグ&ドロップとして見る
+                if (dx * dx + dy * dy >= 100 && AppSettings.RecordClick)
+                {
+                    var fg = Native.GetForeground();
+                    Task.Run(() => HandleDragDrop(startPt, endPt, fg));
+                }
+            }
+            catch { }
+        }
         return Native.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
+    }
+
+    /// <summary>
+    /// ドラッグ&ドロップ：掴んだ項目（ファイルなどの一覧の項目）の名前を、
+    /// 離した先のアプリの記録として1件だけ残す。ほかのアプリの中に
+    /// 差し込んで読む方法は使わない（安全ソフトに止められるやり方のため）。
+    /// ファイルでも文字でもリンクでもない物（ブラウザのタブなど）は残さない。
+    /// </summary>
+    private void HandleDragDrop(Point start, Point end, ForegroundInfo fgAtUp)
+    {
+        var startEl = Native.ElementAtPoint(start);
+        if (startEl == null || string.IsNullOrWhiteSpace(startEl.Name)) return;
+        if (!DraggableTypes.Contains(startEl.ControlType)) return;
+        var startOwner = startEl.ProcessName;
+        if (!string.IsNullOrEmpty(startOwner)
+            && (IsPasswordManager(startOwner)
+                || AppSettings.IsUserExcluded(startOwner)
+                || startOwner == OwnProcess))
+        {
+            return;
+        }
+        var dropEl = Native.ElementAtPoint(end);
+        var dropOwner = dropEl?.ProcessName ?? "";
+        if (string.IsNullOrEmpty(dropOwner)) dropOwner = Native.WindowOwnerProcessName(end);
+        if (string.IsNullOrEmpty(dropOwner)) dropOwner = fgAtUp.ProcessName;
+        if (string.IsNullOrEmpty(dropOwner)) return;
+        if (IsPasswordManager(dropOwner)
+            || AppSettings.IsUserExcluded(dropOwner)
+            || dropOwner == OwnProcess)
+        {
+            return;
+        }
+        var ev = new HistoryEvent
+        {
+            Time = DateTime.Now,
+            Kind = EventKind.DragDrop,
+            AppName = dropOwner,
+            WindowTitle = dropOwner == fgAtUp.ProcessName ? fgAtUp.WindowTitle : "",
+            Summary = startEl.Name,
+            Detail = startEl.Name,
+            ElementName = startEl.Name
+        };
+        Dispatcher.UIThread.Post(() => Emit(ev));
     }
 
     // ---------- 貼り付け（キーの組み合わせだけを見る） ----------
@@ -284,6 +357,11 @@ public sealed class Recorder : IDisposable
             try
             {
                 var data = Marshal.PtrToStructure<Native.KbLlHookStruct>(lParam);
+                // 切り取りのキーを見たら印を付ける（次のクリップボードの変化が切り取り）
+                var isCut =
+                    (data.VkCode == Native.VK_X && Native.IsKeyDown(Native.VK_CONTROL)) ||
+                    (data.VkCode == Native.VK_DELETE && Native.IsKeyDown(Native.VK_SHIFT));
+                if (isCut) _cutPendingUntil = DateTime.Now.AddSeconds(2);
                 var isPaste =
                     (data.VkCode == Native.VK_V && Native.IsKeyDown(Native.VK_CONTROL)) ||
                     (data.VkCode == Native.VK_INSERT && Native.IsKeyDown(Native.VK_SHIFT));
