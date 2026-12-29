@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StowBoard | フォルダ・メモ・リンクをすぐ開く、MacとWindowsの無料ランチャー</title>
+<meta name="description" content="StowBoard（ストウボード）は、フォルダ・メモ・リンクを画面の端のパネルからすぐ開ける、無料の常駐ランチャーです。Macはメニューバー、Windowsはタスクトレイから使えます。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="StowBoard">
+<meta property="og:title" content="StowBoard | フォルダ・メモ・リンクをすぐ開く、MacとWindowsの無料ランチャー">
+<meta property="og:description" content="StowBoard（ストウボード）は、フォルダ・メモ・リンクを画面の端のパネルからすぐ開ける、無料の常駐ランチャーです。Macはメニューバー、Windowsはタスクトレイから使えます。">
+<meta property="og:url" content="https://mariok0413-lang.github.io/tray-launcher/stowboard.html">
+<meta property="og:image" content="https://mariok0413-lang.github.io/tray-launcher/intro-poster.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{color-scheme:light;--ink:#1d1d1f;--sub:#55555b;--blue:#0a84ff;--deep:#0066cc;--line:#d2d2d7;--soft:#f5f5f7;--red:#e0342b;--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.75 -apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Noto Sans JP",sans-serif;overflow-x:clip}
+p,li,h3{word-break:auto-phrase;text-wrap:pretty}
+h1,h2,h3,p,ul,ol,figure{margin:0;padding:0}ul,ol{list-style:none}
+a{color:var(--deep)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:8px}
+.top,.sec,.hero,footer{padding-inline:max(20px,calc((100vw - 1120px)/2))}
+.top{position:absolute;inset:0 0 auto;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:14px}
+.top a{text-decoration:none;padding:9px 0}.top a:hover{text-decoration:underline}
+.langbar{display:flex;padding:3px;border-radius:99px;background:#e3eefb}
+.langbar button{border:0;background:none;padding:7px 15px;border-radius:99px;font-size:14px;transition:background .3s}
+.langbar button.active{background:#fff;font-weight:600;box-shadow:0 1px 4px #0002}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:clamp(28px,5vw,72px);align-items:center;padding-top:104px;padding-bottom:72px;background:linear-gradient(#eaf4ff,#f7fbff)}
+.name{display:flex;align-items:center;gap:12px;font-weight:700;font-size:20px}
+h1{font-size:clamp(31px,4vw,48px);line-height:1.28;letter-spacing:-.01em;margin:18px 0 16px;word-break:auto-phrase}
+h2{font-size:clamp(25px,2.8vw,34px);line-height:1.3;margin-bottom:26px;word-break:auto-phrase}h3{font-size:18px;line-height:1.5}
+.lead{font-size:18px;color:var(--sub)}
+.small{font-size:14px;color:var(--sub);line-height:1.8}
+.dl{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:11px 24px;border:0;border-radius:99px;background:#0071e3;color:#fff;font-weight:600;text-decoration:none;text-align:center;transition:transform .45s var(--ease),background .3s,box-shadow .45s var(--ease)}
+.btn:hover{background:#0064c8;transform:translateY(-2px);box-shadow:0 10px 24px #0071e340}.btn:active{transform:scale(.97)}
+.btn.quiet{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.quiet:hover{box-shadow:inset 0 0 0 1px #8e8e93}
+.btn.btn-small{min-height:38px;padding:7px 16px;font-size:14px}
+.dl.has-stable{flex-direction:column;align-items:flex-start}
+.dl.has-stable [data-stable-link]{order:1}
+.dl.has-stable [data-mac-link]{order:1}
+.dl.has-stable [data-beta-open]{order:2}
+.win{background:#fff;border-radius:16px;box-shadow:0 0 0 1px #0a2a4a14,0 26px 60px #0a3a7026;overflow:hidden}
+.bar{display:flex;align-items:center;gap:7px;padding:12px 16px;background:var(--soft);font-size:13px;color:var(--sub)}
+.bar i{width:11px;height:11px;border-radius:50%;background:#c9c9ce}.bar span{margin-left:8px}
+.nodes{padding:14px 18px 18px;min-height:438px}
+.node-head{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:4px 6px;border:0;border-radius:8px;background:none;font-weight:700;font-size:17px;text-align:left}
+.node-head:hover{background:var(--soft)}
+.node-head::before{content:"";width:8px;height:8px;margin:0 4px;border:solid var(--sub);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .45s var(--ease)}
+.node.open .node-head::before{transform:rotate(45deg)}
+.fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s var(--ease)}.open>.fold{grid-template-rows:1fr}
+.fold>div{overflow:hidden;visibility:hidden;transition:visibility .55s}.open>.fold>div{visibility:visible}
+.fold p{position:relative;margin-left:calc(13px + var(--d)*24px);padding:4px 0 4px 24px;line-height:1.6}
+.fold p::before{content:"";position:absolute;left:0;top:-4px;width:16px;height:22px;border:solid #b9c3cf;border-width:0 0 1.5px 1.5px;border-bottom-left-radius:8px}
+.app{--d:0;font-weight:600}.act{--d:1}.det{--d:2;padding-bottom:12px!important}
+.act span{font-weight:600;margin-right:.6em}.a-click span{color:#b54a00}.a-copy span{color:#0066cc}.a-paste span{color:#1d7a35}
+q{quotes:none;color:var(--sub)}
+.mail{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;border-radius:10px;background:#e9e9ee;font-size:14px}
+.mail i{font-style:normal;color:var(--sub)}
+.mail b{position:relative;padding:5px 18px;border-radius:7px;background:#0071e3;color:#fff}
+.mail b::after{content:"";position:absolute;inset:-7px;border:3px solid var(--red);border-radius:5px}
+figcaption{margin-top:14px;text-align:center}
+.sec{padding-block:clamp(52px,7vw,92px)}
+.what{display:grid;grid-template-columns:repeat(4,1fr);gap:32px;margin-bottom:28px}
+.what h3{margin:12px 0 4px}.what p,.priv p{color:var(--sub);font-size:15px}
+.blue{background:#0b4f9e;color:#fff}.blue p{color:#dcebff}
+.priv{display:grid;grid-template-columns:repeat(3,1fr);gap:32px}.priv p{overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(36px,6vw,88px)}
+.steps{counter-reset:s;margin-bottom:26px}
+.steps li{counter-increment:s;display:flex;gap:14px;padding:9px 0}
+.steps li::before{content:counter(s);flex:none;width:30px;height:30px;border-radius:50%;background:#e3f0ff;color:#0058b0;font-weight:700;text-align:center;line-height:30px}
+.two .small{margin-top:18px}
+.subacc{margin-top:16px;border-radius:14px;background:var(--soft)}
+.subacc-head{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:54px;align-items:center;padding:10px 20px;border:0;background:none;font-weight:700;text-align:left}
+.chev{transition:transform .45s var(--ease)}.subacc.open .chev{transform:rotate(180deg)}
+.acc-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s var(--ease)}.subacc.open>.acc-panel{grid-template-rows:1fr}
+.acc-inner{overflow:hidden;visibility:hidden;transition:visibility .55s}.subacc.open .acc-inner{visibility:visible}
+.acc-inner ul{padding:0 20px 20px 40px;list-style:disc}.acc-inner li{padding:3px 0}
+footer{padding-block:28px;border-top:1px solid #e5e5ea;font-size:14px;color:var(--sub);text-align:center}
+.beta-modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;visibility:hidden;opacity:0;transition:opacity .3s,visibility .3s}
+.beta-modal.open{visibility:visible;opacity:1;transition:opacity .3s}
+.beta-backdrop{position:absolute;inset:0;background:#0a1c3073}
+.beta-box{position:relative;width:min(480px,100%);max-height:100%;overflow:auto;padding:30px;border-radius:22px;background:#fff;box-shadow:0 30px 80px #0005;transform:translateY(24px) scale(.96);transition:transform .5s var(--ease)}
+.open .beta-box{transform:none}
+.beta-box h2{font-size:22px;margin-bottom:12px}.beta-box p{color:var(--sub);margin-bottom:22px}.beta-box .beta-error{color:#b3261e}
+.beta-actions{display:flex;flex-direction:row-reverse;gap:12px}
+.beta-actions button{flex:1;min-height:48px;border:0;border-radius:99px;font-weight:600}
+.beta-agree{background:#0071e3;color:#fff!important}.beta-decline{background:#e8e8ed}
+@media(max-width:900px){.hero,.two{grid-template-columns:minmax(0,1fr)}.what{grid-template-columns:1fr 1fr}.hero{padding-bottom:52px}.nodes{min-height:0}}
+@media(max-width:600px){.priv{grid-template-columns:1fr;gap:22px}.dl .btn,.two .btn{width:100%;padding-inline:12px;font-size:15px;letter-spacing:-.01em}#content-en h1 br{display:none}.lead{font-size:17px}.nodes{padding-inline:10px}.what{gap:26px 18px}}
+@media(prefers-reduced-motion:no-preference){
+.intro>*{animation:up .9s var(--ease) both}.intro>:nth-child(2){animation-delay:.07s}.intro>:nth-child(3){animation-delay:.14s}.intro>:nth-child(n+4){animation-delay:.21s}
+.demo{animation:up 1.1s .2s var(--ease) both}
+.later{opacity:0;transform:translateY(22px)}.later.in{opacity:1;transform:none;transition:opacity .8s,transform .9s var(--ease)}
+.open .mail b::after{animation:aim .8s 1s var(--ease) both}}
+@keyframes up{from{opacity:0;transform:translateY(20px)}}
+@keyframes aim{from{opacity:0;transform:scale(1.7)}}
+:root{--glide:cubic-bezier(.32,.72,0,1);--spring:cubic-bezier(.22,1,.36,1)}
+@supports(transition-timing-function:linear(0,1)){:root{--spring:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017,1.049 22%,1.057,1.050 27.4%,1.007 36.3%,.996 44.1%,1)}}
+.acc-panel,.fold{transition:grid-template-rows var(--t,.45s) var(--glide)!important}
+.acc-inner,.fold>div{opacity:0;transform:translateY(-10px);transition:opacity calc(var(--t,.45s)*.5),transform var(--t,.45s) var(--glide),visibility var(--t,.45s)!important}
+.subacc.open>.acc-panel>.acc-inner,.open>.fold>div{opacity:1;transform:none;transition:opacity calc(var(--t,.45s)*.7) calc(var(--t,.45s)*.18),transform var(--t,.45s) var(--glide),visibility 0s!important}
+.acc-panel>.acc-inner{visibility:hidden}.subacc:not(.open)>.acc-panel>.acc-inner{visibility:hidden}.subacc.open>.acc-panel>.acc-inner{visibility:visible}
+.subacc{transition:background .3s,box-shadow .3s}.subacc-head{border-radius:14px;transition:background .3s}.subacc-head:hover{background:#0a2a4a0a}
+.subacc>.subacc-head .chev{transform:none;transition:transform .45s var(--spring)}.subacc.open>.subacc-head .chev{transform:rotate(180deg)}
+.btn span{white-space:pre}
+.name img{width:44px;height:44px;border-radius:11px}
+.dl [data-beta-open]{flex-basis:auto}
+.dl.under{flex-direction:column;align-items:flex-start}
+.desk{position:relative;height:440px;border-radius:16px;overflow:hidden;background:linear-gradient(150deg,#bcd9f7,#dcebfb 55%,#c9dcf3);box-shadow:0 0 0 1px #0a2a4a14,0 26px 60px #0a3a7026}
+.mbar{position:absolute;inset:0 0 auto;z-index:2;height:44px;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 10px;background:#ffffffb8;font-size:13px;color:var(--sub)}
+.is-win .mbar{inset:auto 0 0}
+.tray{display:grid;place-items:center;width:44px;height:36px;padding:0;border:0;border-radius:8px;background:none;transition:background .3s}
+.tray[aria-expanded=true]{background:#0a2a4a1f}.tray:hover{background:#0a2a4a17}
+.panel{position:absolute;top:56px;bottom:12px;right:12px;width:min(var(--w,440px),calc(100% - 24px));display:flex;background:#fff;border-radius:14px;box-shadow:0 14px 40px #0a3a7033;overflow:hidden;transform-origin:100% 0;transition:transform .62s var(--spring),opacity .22s,width .5s var(--glide),visibility .62s}
+.is-win .panel{top:12px;bottom:56px}
+.is-win .panel{transform-origin:100% 100%}
+.panel.shut{transform:translateX(calc(100% + 30px)) scale(.94);opacity:.3;visibility:hidden;transition:transform .36s cubic-bezier(.5,0,.8,.4),opacity .36s,width .36s,visibility .36s}
+.tray svg rect{transform-box:fill-box;transform-origin:50% 100%;transition:transform .45s var(--spring)}.tray[aria-expanded=false] rect{transform:scaleY(.72)}.tray:active svg{transform:scale(.88)}
+.view{flex:1;padding:12px;display:flex;flex-direction:column}
+.rail{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px 6px;background:var(--soft)}
+.rail::before{content:"";position:absolute;left:6px;top:10px;width:58px;height:var(--h,52px);border-radius:10px;background:#d9eaff;transform:translateY(var(--y,0px));transition:transform .45s var(--spring)}
+.rail button{position:relative;display:grid;justify-items:center;gap:1px;width:58px;padding:7px 0;border:0;border-radius:10px;background:none;font-size:12px;color:var(--sub);transition:background .3s}
+.rail button:not([aria-pressed=true]):hover{background:#e6e6eb}.rail button[aria-pressed=true]{color:#0058b0;font-weight:600}
+.cols{flex:1;display:flex}
+.col{flex:1 1 0;padding:4px;border-radius:10px;background:#f7f9fc;overflow:hidden;margin-left:6px;transition:flex .5s var(--glide),padding .5s var(--glide),margin .5s var(--glide),opacity .3s}.col:first-child{margin-left:0}
+.col.gone{flex:0 0 0px;padding-inline:0;margin-left:0;opacity:0;pointer-events:none}.col .row{min-width:36px}
+.col.thin{flex:0 0 40px}.col.thin .row span{opacity:0}
+.row{display:flex;align-items:center;gap:7px;width:100%;min-height:38px;padding:5px 7px;border:0;border-radius:8px;background:none;font-size:14px;text-align:left;white-space:nowrap}
+.row span{transition:opacity .3s;overflow:hidden;text-overflow:ellipsis}
+.row svg,.rail svg,.tray svg{flex:none}
+button.row:hover{background:#e8eef6}.row[aria-expanded=true],.row[aria-pressed=true]{background:#d9eaff;font-weight:600}
+.pop{animation:pop .42s var(--glide) both;animation-delay:calc(60ms + var(--i)*40ms)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tags button{min-height:36px;padding:5px 13px;border:0;border-radius:99px;background:#eceff4;font-size:13px;transition:background .3s}
+.tags button[aria-pressed=true]{background:#0071e3;color:#fff;font-weight:600}
+.memo{margin-bottom:6px;border-radius:10px;background:#f2f5fa}
+.memo .row{min-height:42px;padding-inline:12px}
+.memo .fold p{margin:0;padding:0 14px 12px;font-size:13px;color:var(--sub)}.memo .fold p::before{display:none}
+.link{display:block}.link small{display:block;color:var(--sub);font-size:12px;font-weight:400}
+.what.five{grid-template-columns:repeat(5,1fr);gap:28px;margin-bottom:0}
+.only{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:#e3f0ff;color:#0058b0;font-size:12px;font-weight:600;white-space:nowrap}
+.blue .two h3{font-size:22px;margin-bottom:8px}
+.blue li{position:relative;padding:5px 0 5px 24px;color:#dcebff}
+.blue li::before{content:"";position:absolute;left:3px;top:13px;width:10px;height:5px;border:solid #8cc4ff;border-width:0 0 2px 2px;transform:rotate(-45deg)}
+.film{padding-bottom:0}.film video{display:block;width:100%;max-width:880px;aspect-ratio:16/9;margin-inline:auto;border-radius:16px;background:#131a30;box-shadow:0 26px 60px #0a3a7026}
+.film h2{text-align:center}.film .small{text-align:center;margin-top:14px}
+.seg{display:inline-flex;padding:4px;margin-bottom:28px;border-radius:99px;background:#e3eefb}
+.seg button{min-height:44px;padding:8px 26px;border:0;border-radius:99px;background:none;font-weight:600;color:var(--sub);transition:background .3s,color .3s}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px #0002}
+.os h3{font-size:20px;margin-bottom:10px}
+.os .use{list-style:disc;padding-left:22px}.os .use li{padding:5px 0}
+.os:not([hidden]){animation:pop .5s var(--ease) both}
+.os .subacc-head,.log .subacc-head{min-height:54px}
+.acc-inner>p{padding:0 20px 18px}
+.acc-inner>.subacc{margin:0 12px 8px;background:#fff}
+.acc-inner>.subacc:last-child{margin-bottom:14px}
+.logs{align-items:start}.logs h3{font-size:20px}
+.soft{background:#f7fbff}
+.voice .subacc{max-width:760px;background:#fff;box-shadow:0 0 0 1px var(--line)}
+.voice iframe{display:block;width:100%;height:840px;border:0}
+.draft{position:relative;z-index:3;padding:8px 20px;background:#fff4d6;color:#5c4300;font-size:14px;text-align:center}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}}
+@media(max-width:900px){.what.five{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){#content-ja h1{font-size:min(31px,7.8vw)}.desk{height:400px}.what.five{gap:26px 18px}.seg{display:flex}.seg button{flex:1;padding-inline:10px}.rail button,.rail::before{width:50px}.row{font-size:13px;padding-inline:5px}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<main style="position:relative">
+  <div class="top"><a href="index.html">← アプリ一覧 / Apps</a>
+  <nav class="langbar" aria-label="Language">
+    <button type="button" id="lang-ja">日本語</button>
+    <button type="button" id="lang-en">English</button>
+  </nav></div>
+  <div id="content-ja">
+  <header class="hero">
+    <div class="intro">
+      <p class="name"><img src="icon.png" alt="" width="44" height="44">StowBoard</p>
+      <h1>散らばったフォルダも<br>メモもリンクも、<br>画面の端からすぐ開く。</h1>
+      <p class="lead">よく使うものをまとめておける、常駐型のランチャーです。アイコンを押すとパネルが出て、もう一度押すとしまえます。</p>
+      <div class="dl"><a class="btn" data-win-link href="https://github.com/mariok0413-lang/tray-launcher/releases">Windows版をダウンロード<span data-win-ver></span></a><a class="btn" data-mac-link href="https://github.com/mariok0413-lang/tray-launcher/releases">Mac版をダウンロード<span data-mac-ver></span></a><button type="button" class="btn quiet btn-small" data-beta-open hidden>β版<span data-beta-ver></span>（Windows）を試す</button></div>
+      <p class="small">無料・登録不要。MacとWindowsで使えます。</p><p class="small" data-fail hidden>最新版の情報を取得できませんでした。ボタンを押すと、GitHubのリリース一覧を開きます。</p>
+    </div>
+    <figure class="demo">
+      <div class="desk" data-lang="ja">
+        <div class="mbar"><time>10:24</time><button type="button" class="tray" aria-expanded="false" aria-label="パネルを出す・しまう"><svg width="24" height="22" viewBox="0 0 24 22" aria-hidden="true"><rect x="2" y="2" width="4" height="18" rx="1.500" fill="#8a97a6"/><rect x="8" y="2" width="5" height="18" rx="1.500" fill="#55606c"/><rect x="15" y="2" width="8" height="18" rx="1.500" fill="#1d1d1f"/></svg></button></div>
+        <div class="panel shut"><div class="view"></div><div class="rail"><button type="button" data-view="folder" aria-pressed="true"><svg viewBox="0 0 33 33" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a3 3 0 0 1 3-3h6l3 3h10a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/></svg>フォルダ</button><button type="button" data-view="memo" aria-pressed="false"><svg viewBox="0 0 33 33" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h19v15l-7 8H7zM19 28v-8h7M12 11h9M12 16h6"/></svg>メモ</button><button type="button" data-view="link" aria-pressed="false"><svg viewBox="0 0 33 33" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a6 6 0 0 0 8.500.500l4-4a6 6 0 0 0-8.500-8.500l-2 2M19 14a6 6 0 0 0-8.500-.500l-4 4a6 6 0 0 0 8.500 8.500l2-2"/></svg>リンク</button></div></div>
+      </div>
+      <figcaption class="small">動きの見本です。フォルダやタブ、端のアイコンを押してみてください。</figcaption>
+    </figure>
+  </header>
+  <section class="sec"><h2>パネルに置けるもの</h2><ul class="what five"><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a3 3 0 0 1 3-3h6l3 3h10a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/></svg><h3>フォルダ</h3><p>中身を横に並べて、奥の階層までたどれます。</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h19v15l-7 8H7zM19 28v-8h7M12 11h9M12 16h6"/></svg><h3>メモ</h3><p>思いついた時に書けて、フォルダで整理できます。</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a6 6 0 0 0 8.500.500l4-4a6 6 0 0 0-8.500-8.500l-2 2M19 14a6 6 0 0 0-8.500-.500l-4 4a6 6 0 0 0 8.500 8.500l2-2"/></svg><h3>リンク</h3><p>よく使うWebページを、名前とタグで登録できます。</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16.500 4 3.900 8 8.600 1.200-6.200 6.100 1.500 8.700-7.800-4.100L8.700 28l1.500-8.700L4 13.200 12.600 12z"/></svg><h3>お気に入り<span class=only>Mac版</span></h3><p>よく使うファイルやアプリを置いておけます。</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.500" cy="14.500" r="9.500"/><path d="m21.500 21.500 7 7"/></svg><h3>検索<span class=only>Mac版</span></h3><p>メモ・お気に入り・フォルダの中を、まとめて探せます。</p></li></ul></section>
+  <section class="sec blue"><h2>MacでもWindowsでも</h2><div class="two"><div><h3>Mac版</h3><ul><li>メニューバーのアイコンから開く</li><li>Finderと同じ操作。クリックで選択、ダブルクリックで開く</li><li>ファイルを別のフォルダへドラッグして移動できる</li><li>AppleシリコンとIntelの両方に対応</li></ul></div><div><h3>Windows版</h3><ul><li>タスクトレイのアイコンから開く</li><li>フォルダもファイルも、クリックだけで開く</li><li>パネルを固定して、出したままにできる</li><li>Windowsの起動時に自動で開く設定がある</li></ul></div></div><p style="margin-top:26px">どちらも、新しい版が出るとアプリの中で更新できます。色はOSのダークモードに合わせて変わります。</p></section>
+  <section class="sec film"><h2>46秒でわかるStowBoard</h2><video controls playsinline preload="none" poster="intro-poster.jpg" src="intro.mp4"></video><p class="small">Mac版の紹介動画です。音は出ません。</p></section>
+  <section class="sec"><h2>ダウンロードと使い方</h2><div class="seg"><button type="button" data-os="mac">Mac</button><button type="button" data-os="win">Windows</button></div>
+    <div><div class="os two" data-os-panel="mac"><div><h3>始め方</h3><ol class="steps"><li><p>「Mac版をダウンロード」を押し、<strong>StowBoard.dmg</strong> を開きます。</p></li><li><p>StowBoardを「アプリケーション」フォルダへドラッグします。</p></li><li><p>アプリケーションフォルダから開きます。「開発元を確認できないため開けません」と出たら、StowBoardを<strong>右クリック →「開く」</strong>で開けます。</p></li><li><p>メニューバーの右上にアイコンが出ます。</p></li></ol><div class="dl"><a class="btn" data-mac-link href="https://github.com/mariok0413-lang/tray-launcher/releases">Mac版をダウンロード<span data-mac-ver></span></a></div><p class="small" data-fail hidden>最新版の情報を取得できませんでした。ボタンを押すと、GitHubのリリース一覧を開きます。</p></div>
+      <div><h3>使い方</h3><ul class="use"><li>メニューバーのアイコンをクリックするとパネルが開きます。もう一度クリックするか、パネルの外をクリックすると閉じます</li><li>フォルダをクリックすると、その中身が隣の列に開きます。閉じたいフォルダは、もう一度クリックします</li><li>列にマウスを乗せると、その列にフォーカスが移ります</li><li>ファイルはダブルクリックで開きます</li><li>ファイルを掴んで、移動先のフォルダの列や帯に落とすと、そのフォルダへ移動します</li><li>パネル下部の「フォルダを追加」ボタンから、表示したいフォルダを登録できます</li><li>項目を右クリックすると、メニュー（場所を開くなど）が出ます</li></ul><section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">その他<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner">
+            <ul>
+              <li>現在のバージョン：StowBoard <span data-mac-ver></span>（正式リリース）。開発中の名前は「トレイランチャーβ」でした</li>
+              <li>既知の制限：パネルを開いたままFinder側でファイルを移動すると、パネルの表示が古いままになることがあります。パネルを閉じて開き直すと最新の状態になります（ファイル自体に影響はありません）</li>
+              <li>対応環境：AppleシリコンとIntelの両方に対応</li>
+            </ul>
+          </div></div></section>
+</div></div><div class="os two" data-os-panel="win"><div><h3>始め方</h3><ol class="steps"><li><p>「Windows版をダウンロード」を押します。</p></li><li><p>ダウンロードした <strong>TrayLauncher-Setup.exe</strong> を開き、画面の案内に沿って進めます。</p></li><li><p>青い画面「WindowsによってPCが保護されました」が出たら、<strong>「詳細情報」→「実行」</strong>で進めます。</p></li><li><p>完了画面から起動すると、右下のタスクトレイにアイコンが出ます。</p></li></ol><div class="dl"><a class="btn" data-win-link href="https://github.com/mariok0413-lang/tray-launcher/releases">Windows版をダウンロード<span data-win-ver></span></a><button type="button" class="btn quiet btn-small" data-beta-open hidden>β版<span data-beta-ver></span>（Windows）を試す</button></div><p class="small" data-fail hidden>最新版の情報を取得できませんでした。ボタンを押すと、GitHubのリリース一覧を開きます。</p></div>
+      <div><h3>使い方</h3><ul class="use"><li>タスクトレイのアイコンをクリックするとパネルが開きます</li><li>フォルダをクリックすると、その中身が隣の列に開きます。閉じたいフォルダは、もう一度クリックします</li><li>列にマウスを乗せると、その列が広がります</li><li>ファイルはクリックで開きます</li><li>フォルダをパネルへドラッグ＆ドロップすると、表示するフォルダとして追加されます</li><li>項目を右クリックすると、メニュー（場所を開くなど）が出ます</li></ul><section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">その他<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner">
+            <ul>
+              <li>現在のバージョン：StowBoard <span data-win-ver> </span>（正式版）</li>
+              <li>Mac版について：Macでは後継の <strong>StowBoard</strong>（上の項目）がおすすめです。旧Mac版（トレイランチャー v0.6.10、Appleシリコン用）も引き続きダウンロードできます：
+                <a href="https://github.com/mariok0413-lang/tray-launcher/releases/download/v0.6.10/tray-launcher-mac-arm64.zip">旧Mac版をダウンロード</a>
+              </li>
+            </ul>
+          </div></div></section>
+</div></div></div>
+    <p class="small" style="margin-top:22px">ダウンロード総数：<strong data-total="ja-JP">集計中…</strong> 回<br><a href="https://github.com/mariok0413-lang/tray-launcher/releases">他のバージョン（GitHubのリリース一覧）</a></p></section>
+  <section class="sec soft"><h2>お知らせ・変更履歴</h2><div class="two logs"><div class="log"><h3>Mac版</h3><section class="subacc open"><button type="button" class="subacc-head" aria-expanded="true">v1.11.1（2026年12月8日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>メモの本文に書いたURLがリンクになるようにしました（青色＋下線で表示され、⌘+クリックでブラウザで開きます。通常のクリックは今まで通り文字の編集に使えます）</li>
+              <li>入力欄の移動をキーボードでできるようにしました（メモのタイトル欄でTabまたはEnterを押すと本文へ移動。リンクの編集欄ではTab／Enterで次の欄へ、Shift+Tab／Shift+Enterで前の欄へ移動します）</li>
+              <li>リンクの編集欄を開いたときに、フォーカスの枠が点滅し続ける不具合を直しました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">以前のバージョン（12件）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.11.0（2026年12月7日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>新しいパネル「リンク」を追加しました（よく使うWebページをブックマークのように登録できます）</li>
+              <li>リンクはクリック＝選択、ダブルクリック＝ブラウザで開く操作にしました。「https://」がないURLは自動で補って開きます</li>
+              <li>タグをカプセル型のラベルで表示するようにしました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.10.0（2026年12月7日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>メモに専用のタイトル入力欄を追加しました（メモを展開すると、上にタイトル欄、下に本文欄が分かれて表示されます）</li>
+              <li>タイトル欄でEnterを押すと、本文欄にカーソルが移るようにしました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.9.0（2026年12月6日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>新しいパネル「検索」を追加しました（メモ・お気に入り・フォルダの中のファイルを、まとめて横断検索できます）</li>
+              <li>検索は入力するたびに絞り込まれ、スペースで区切るとAND検索になるようにしました</li>
+              <li>結果を選ぶと、その項目がある場所へ移動して約1.3秒光って知らせるようにしました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.8.0（2026年12月6日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>メモフォルダの削除方法を変更しました（フォルダを削除すると、中のメモも一緒に削除されるようにしました）</li>
+              <li>削除の前に確認ダイアログを出し、削除されるメモの件数を表示するようにしました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.7.0（2026年12月5日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>パネル下のタブを廃止し、切り替えを右端のPanel Switcherに一本化しました</li>
+              <li>タブバーの分だけ、パネルが縦に広くなりました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.6.0（2026年12月5日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>メモのタイトル行をドラッグして、同じフォルダの中で並べ替えできるようにしました</li>
+              <li>メモをフォルダのチップへドラッグすると、そのフォルダへ移動できるようにしました</li>
+              <li>フォルダを1階層だけにしました（サブフォルダは廃止）。入れ子で作っていたフォルダは自動で1階層に並び替わります</li>
+              <li>ご意見・ご要望フォームに「欲しい機能はどれ？」の投票を追加しました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.5.0（2026年12月5日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>メモをフォルダで整理できるようにしました（フォルダは入れ子にもできます）</li>
+              <li>フォルダの切り替えはメモパネル上部のチップ列から行い、今いる場所は「未整理 ＞ フォルダ名」のパス表示で分かるようにしました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.4.0（2026年12月5日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>⭐️のパネルの名前を「カスタム」から「お気に入り」に変更しました（アイコンに合わせた名前です）</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.3.0（2026年12月4日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>メモを複数持てるようにしました（タイトル一覧から選んで、その場で本文を開いて編集できます）</li>
+              <li>「＋」ボタンで新しいメモを追加できるようにしました。内容は自動で保存されます</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.2.0（2026年12月4日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>メモパネルを追加しました（その場で文字を入力でき、内容は自動で保存されます）</li>
+              <li>パネル下部にタブ（フォルダ／メモ）を追加しました</li>
+              <li>パネル右端のセレクターが、タブごとに切り替わるようにしました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.1.1（2026年12月3日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>パネルの左端に「カスタム」列を追加しました（よく使うアプリやファイルを置いておける専用の置き場です。ドロップで登録でき、ファイル自体は移動しません）</li>
+              <li>ドロップで追加した項目をFinderへドラッグできない問題を修正しました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.0.0（2026年12月3日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Swift版の正式リリースです。名前を「トレイランチャーβ」から「StowBoard」に変更し、アプリアイコンを追加しました</li>
+              <li>フォルダをクリックすると列が開く、Finder風のカラム表示にしました（クリック＝選択、ダブルクリック＝開く）</li>
+              <li>パネル内とFinderの間でのドラッグ＆ドロップに対応しました</li>
+              <li>アプリ内アップデーターと、パネル下部のバージョン表示を追加しました</li>
+            </ul></div></div></section>
+</div></div></section>
+</div><div class="log"><h3>Windows版</h3><section class="subacc open"><button type="button" class="subacc-head" aria-expanded="true">v0.6.35（2026年12月27日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>正式版です。v0.6.34 β と同じ内容で、確認が取れたため正式版にしました</li>
+              <li>新機能「パネルの固定（ピン留め）」：パネル下部のバーの「固定する」ボタンを押すと「固定中」になり、他の場所をクリックしてもパネルが閉じなくなります。固定中は、ファイルやリンクを開いてもパネルは開いたままになります</li>
+              <li>閉じたいときは、もう一度ボタンを押して固定を外すか、タスクトレイのアイコンを押すか、Escキーを押してください。固定の状態はアプリを終了すると解除されます</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">以前のバージョン（34件）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.34 β（2026年12月27日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。新機能「パネルの固定（ピン留め）」を入れた版です</li>
+              <li>パネル下部のバーに「固定する」ボタンを追加しました。押すと「固定中」になり、他の場所をクリックしてもパネルが閉じなくなります。固定中は、ファイルやリンクを開いてもパネルは開いたままになります</li>
+              <li>閉じたいときは、もう一度ボタンを押して固定を外すか、タスクトレイのアイコンを押すか、Escキーを押してください。固定の状態はアプリを終了すると解除されます</li>
+              <li>v0.6.33 正式版の内容はそのまま入っています</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.33（2026年12月27日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>正式版です。v0.6.32 β と同じ内容で、確認が取れたため正式版にしました</li>
+              <li>ツリー表示の並びを入れ替えました。Desktop やドライブが並ぶ根の一覧が左側、ツリーの一覧が右側です（v0.6.31 β は左がツリー・右が根の一覧でした）</li>
+              <li>ツリー表示のガイド線（階層をつなぐ線）も入っています</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.32 β（2026年12月27日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。v0.6.31 β の確認でいただいた要望を入れた版です</li>
+              <li>ツリー表示の並びを入れ替えました。Desktop やドライブが並ぶ根の一覧が左側、ツリーの一覧が右側です（v0.6.31 β は左がツリー・右が根の一覧でした）</li>
+              <li>v0.6.31 β の内容（ツリー表示のガイド線、インストーラーの表示の直し）はそのまま入っています</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.31 β（2026年12月21日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。v0.6.30 β の確認でいただいた要望2件を入れた版です</li>
+              <li>ツリー表示に「アウトライン」（階層をつなぐガイド線）を追加しました。親フォルダのアイコンの真ん中から縦の線が伸び、子どもの行へ横の線でつながります</li>
+              <li>ツリー表示の並びを変えました。ツリーの一覧が左側、Desktop やドライブが並ぶ根の一覧が右側です（カラム表示の並びとそろえました）</li>
+              <li>v0.6.30 β の内容（ツリー表示、メモフォルダ削除の確認画面の修正、全体点検の直し）はそのまま入っています</li>
+              <li>（2026年12月27日）インストーラーの起動時に中身が表示されない場合がある問題を直し、インストーラーだけを差し替えました。アプリ本体は変わりません</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.30 β（2026年12月21日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。v0.6.29 β の代わりに、こちらを確認してください（v0.6.29 β は確認しなくて大丈夫です）</li>
+              <li>内容は v0.6.29 β と同じ（ツリー表示＋新しいインストーラー＋パネルとダイアログの修正2件）に、全体点検で見つけた裏側の直しを加えたものです。見た目や操作は変わりません</li>
+              <li>データの保存を、書き込み中に電源が切れても壊れない方式に変更（メモ・リンク・設定）</li>
+              <li>アプリを二重に起動してしまった場合に、2つ目が自動で終了するようにしました（データの競合防止）</li>
+              <li>一覧から全てのフォルダを外しても、次回起動で初期のフォルダが勝手に戻らないようにしました</li>
+              <li>その他、貼り付けの途中終了や表示の更新漏れなど、小さな直し数件</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.29 β（2026年12月21日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。v0.6.28 β の代わりに、こちらを確認してください（v0.6.28 β は確認しなくて大丈夫です）</li>
+              <li>内容は v0.6.28 β（ツリー表示＋新しいインストーラー＋メモフォルダ削除の修正）に、次の修正を加えたものです</li>
+              <li>確認の画面が出ている最中にタスクトレイのアイコンを押すと、画面ごとパネルが消えてしまう場合があったので、消えないようにしました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.28 β（2026年12月21日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。v0.6.27 β の代わりに、こちらを確認してください（v0.6.27 β は確認しなくて大丈夫です）</li>
+              <li>内容は v0.6.27 β（ツリー表示＋新しいインストーラー）に、次の修正を加えたものです</li>
+              <li>メモパネルでフォルダを消そうとすると、確認の画面が出る前にパネルが閉じてしまう不具合を直しました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.27 β（2026年12月21日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。v0.6.25 β の代わりに、こちらを確認してください（v0.6.25 β は確認しなくて大丈夫です）</li>
+              <li>内容は v0.6.25 β と同じ「ツリー表示」に、v0.6.26 の新しいインストーラーを組み合わせたものです。正式版 v0.6.26 より番号が上なので、入れた後に「更新」の案内が出ることもありません</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.26（2026年12月21日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>インストーラーは、白基調のシンプルなデザインです。画面の切り替えや進み具合のバーには、滑らかなアニメーションが付いています</li>
+              <li>エラーが起きた時は、進み具合のバーや見出しが赤く表示されます</li>
+              <li>アプリ本体の機能に変更はありません（v0.6.24と同じ内容です）</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.25 β（2026年12月21日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。v0.6.24 の内容に、次の変更をしたものです</li>
+              <li>フォルダパネルに「ツリー表示」を追加しました（お試し機能）。パネル下の「ツリー表示」ボタンで切り替えると、選んだフォルダの下の階層が全部、段差付きの1つの一覧に表示され、全部の階層を一画面で見渡せます</li>
+              <li>ファイルはクリックで開きます。フォルダはダブルクリックで場所を開きます。右クリックのメニューは今まで通り使えます。項目が多いフォルダでは表示は最大1,000件までです</li>
+              <li>元の「カラム表示」にもボタン1つで戻せます</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.24（2026年12月19日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>v0.6.23 β の正式版です（β版で確認済みの内容を、そのまま正式版にしました）</li>
+              <li>ドライブ（C:やD:など）が、DesktopやDocumentsと同じように、はじめから一覧に表示されます</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.23 β（2026年12月19日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。v0.6.22 の内容に、次の変更をしたものです</li>
+              <li>ドライブ（C:やD:など）が、DesktopやDocumentsと同じように、はじめから一覧に表示されるようになりました（要望の本来の形です）。今までの「追加する」方式はやめました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.22（2026年12月19日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>v0.6.21 β の正式版です</li>
+              <li>パネルの外で起きたファイルの変化（エクスプローラーでの貼り付け・移動・削除など）が、パネルにもすぐ反映されるようになりました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.21 β（2026年12月19日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。v0.6.22 の内容に、次の修正をしたものです</li>
+              <li>パネルの外で起きたファイルの変化（エクスプローラーで貼り付け・移動・削除など）が、パネルにもすぐ反映されるようになりました。今までは切り取ったファイルがパネルにしばらく残って見えました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.22（2026年12月19日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>v0.6.19 β の正式版です。もばおさんからの要望3件とサムネイル表示が入りました</li>
+              <li>ドライブ（C:など）を一覧の列に直接追加できるようになりました</li>
+              <li>ファイルの右クリックに、エクスプローラー並みの操作を足しました：プログラムから開く／管理者として実行／切り取り・コピー・貼り付け／名前の変更／削除（ごみ箱）／パスをコピー／プロパティ</li>
+              <li>画像と動画はサムネイル、アプリは本物のアイコンが表示されます</li>
+              <li>名前の変更はEnterキーでも確定できます</li>
+              <li>StowBoardでコピー・切り取りしたファイルをエクスプローラーへ貼れるようになりました</li>
+              <li>貼り付けのあとパネルが重くなる問題を軽くしました（サムネイルの読み込みを間引き、貼り付け処理を裏側で実行）</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.19 β（2026年12月19日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。v0.6.18 β の内容に、次の修正と追加をしたものです</li>
+              <li>ファイルのアイコンが、エクスプローラーと同じように表示されるようになりました。画像と動画はサムネイル（中身の縮小画像）、アプリは本物のアイコンが出ます（使ってくれている方からの要望です）</li>
+              <li>名前の変更で、Enterキーを押しても確定できるようになりました（Escapeで取り消し）</li>
+              <li>StowBoardでコピー・切り取りしたファイルが、エクスプローラーに貼り付けできない問題を直しました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.18 β（2026年12月19日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。v0.6.17 β の内容に、次の項目を追加したものです</li>
+              <li>ファイルとフォルダの右クリックメニューに、エクスプローラーでよく使う操作を足しました：開く／プログラムから開く／管理者として実行／切り取り／コピー／貼り付け／名前の変更／削除（ごみ箱に入ります）／パスをコピー／プロパティ（使ってくれている方からの要望です）</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.17 β（2026年12月19日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。v0.6.16 β の内容に、次の項目を追加したものです</li>
+              <li>ファイルを右クリックした時のメニューに「プログラムから開く」を追加しました。Windowsの標準の画面で、開くアプリ（バージョン違いなど）を選べます（使ってくれている方からの要望です）</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.16 β（2026年12月19日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。動作確認中のバージョンのため、思いがけない不具合が出ることがあります</li>
+              <li>フォルダパネルで、ドライブ（C:やD:など）をそのまま一覧に追加できるようになりました。「＋ フォルダを追加」を押すとメニューが出て、「フォルダを選ぶ」と、追加できるドライブの一覧から選べます（使ってくれている方からの要望です）</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.22（2026年12月18日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>正式版です。v0.6.14 β の内容をそのまま正式版にしました（βからの変更はバージョン番号とインストーラーの改善のみです）</li>
+              <li>メモパネルを追加しました（StowBoardの機能移植・第2段階）。メモをフォルダで分けて管理でき、行をドラッグして並べ替えやフォルダへの移動ができます。本文中のURLは Ctrl+クリックで開けます</li>
+              <li>パネルの右下に現在のバージョンを表示するようにしました</li>
+              <li>アプリ内アップデートで再起動した直後、パネルが1回自動で開くようになりました</li>
+              <li>インストーラー（Setup）を改善しました。ファイルのコピーが一時的に妨げられても自動で試し直し、インストールに失敗した時は画面の色が赤とオレンジに切り替わります</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.14 β（2026年12月18日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。動作確認中のバージョンのため、思いがけない不具合が出ることがあります</li>
+              <li>メモパネルを追加しました（StowBoardの機能移植・第2段階）。メモをフォルダで分けて管理でき、行をドラッグして並べ替えやフォルダへの移動ができます。本文中のURLは Ctrl+クリックで開けます</li>
+              <li>パネルの右下に現在のバージョンを表示するようにしました</li>
+              <li>アプリ内アップデートで再起動した直後、パネルが1回自動で開くようになりました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.13（2026年12月18日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>正式版です。v0.6.12 β の内容をそのまま正式版にしました（βからの変更はバージョン番号のみです）</li>
+              <li>リンクパネルを追加しました（StowBoardの機能移植・第1段階）。よく使うWebページを名前・URL・タグで登録して、トレイからすぐ開けます。入力欄はTabキーで順に移動できます</li>
+              <li>Windows版の表示名をMac版と同じ「StowBoard」に統一しました（「プログラムと機能」やスタートメニューの表示名、パネル内の表記など。内部の仕組みは変わりません）</li>
+              <li>アプリ内アップデートで、インストール先のアプリ本体が正しく新しい版に差し替わるよう修正しました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.12 β（2026年12月18日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。動作確認中のバージョンのため、思いがけない不具合が出ることがあります</li>
+              <li>リンクパネルを追加しました（StowBoardの機能移植・第1段階）。よく使うWebページを名前・URL・タグで登録して、トレイからすぐ開けます。入力欄はTabキーで順に移動できます</li>
+              <li>Windows版の表示名をMac版と同じ「StowBoard」に統一しました（「プログラムと機能」やスタートメニューの表示名、パネル内の表記など。内部の仕組みは変わりません）</li>
+              <li>アプリ内アップデートで、インストール先のアプリ本体が正しく新しい版に差し替わるよう修正しました</li>
+              <li>配布と確認の手順をMac版と同じ流れに統一しました（β版は紹介ページからダウンロードして確認し、正式版ではアプリ内アップデートで正しく更新できるかを検証します）</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.11 β（2026年12月18日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>β版（試験版）です。動作確認中のバージョンのため、思いがけない不具合が出ることがあります</li>
+              <li>Windows版がインストーラー形式になりました（セットアップ画面でインストール、アンインストールは「プログラムと機能」から）</li>
+              <li>v0.6.10 は必要なファイルが不足していて起動できませんでした。ダウンロードした方はこのバージョンへ入れ替えてください</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.10（2026年11月30日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>バージョン番号のみの更新です（書き込めない場所での案内表示が正しく動作することを確認するためのリリースです）</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.9（2026年11月30日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>書き込めない場所（ダウンロードフォルダなど）にアプリがある場合、初回起動時に置き場所の案内を表示するようにしました</li>
+              <li>アプリ内アップデートの前に、アプリの置かれたフォルダへ書き込めるかを確認するようにしました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.8（2026年11月30日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>バージョン番号のみの更新です（アプリ内アップデートが正しく動作することを確認するためのリリースです）</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.7（2026年11月30日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>アプリ内アップデートで、ダウンロード後にアプリの入れ替えが実行されない問題を修正しました</li>
+              <li>ダウンロードの時間制限を緩和しました（遅い回線でも途中で切れにくくなりました）</li>
+              <li>更新に失敗したときに、記録（ログ）が残るようにしました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.6（2026年11月30日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>OSの表示言語に合わせて、アプリのメニューやボタンの言語が日本語／英語に自動で切り替わるようにしました</li>
+              <li>アプリ内アップデートの仕組みを改善しました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.5（2026年11月30日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>【Mac】メニューバーのアイコンをクリックして直接パネルを開く方式を取りやめ、メニュー方式に戻しました</li>
+              <li>【Mac】アイコンのメニューに「更新を確認」を追加しました</li>
+              <li>【Mac】アプリ名が「トレイランチャー」と正しく表示されるようにしました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.4（2026年11月29日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>アプリ内でアップデートを確認できるようにしました（起動時に自動で確認し、新しいバージョンがあるとリリースノートと一緒に画面が出ます）</li>
+              <li>Mac版（Intel）の配布を終了しました（今後はWindows版とMac版（Appleシリコン）のみです）</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.3（2026年11月29日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>タスクトレイ／メニューバーのアイコンをクリックするだけで、パネルを出したり引っ込めたりできるようにしました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.2（2026年11月29日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>ダークモードに対応しました（OSの外観設定に合わせて、パネルの配色が自動で切り替わります）</li>
+              <li>フォルダをパネルにドラッグ＆ドロップすると、一覧に追加できるようにしました</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.1（2026年11月29日）<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>初公開です。タスクトレイ／メニューバー常駐のフォルダ／ファイルランチャーで、横アコーディオンでフォルダを素早くたどれます</li>
+            </ul></div></div></section>
+</div></div></section>
+</div></div></section>
+  <section class="sec voice"><h2>感想・要望</h2><p>アカウントなしで、このページから送れます。返信はしていませんが、今後の改善の参考にします。</p><section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">フォームを開く<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><iframe src="https://docs.google.com/forms/d/e/1FAIpQLSdO30ZSlOnP3uACFJAu2nFLrerVbeKMPJvq6UD7ZQxXKNicZQ/viewform?embedded=true" loading="lazy" title="感想・要望"></iframe></div></div></section>
+<p class="small" style="margin-top:16px">フォームが表示されない時は<a href="https://docs.google.com/forms/d/e/1FAIpQLSdO30ZSlOnP3uACFJAu2nFLrerVbeKMPJvq6UD7ZQxXKNicZQ/viewform">こちら</a>から送れます。開発の様子とソースコードは<a href="https://github.com/mariok0413-lang/tray-launcher">GitHub</a>で公開しています。</p></section>
+  <footer>StowBoard<span data-mac-ver></span>（Mac）／ StowBoard<span data-win-ver></span>（Windows）</footer>
+  </div>
+
+  <div id="content-en" hidden>
+  <header class="hero">
+    <div class="intro">
+      <p class="name"><img src="icon.png" alt="" width="44" height="44">StowBoard</p>
+      <h1>Folders, notes, links.<br>All one click away.</h1>
+      <p class="lead">A small launcher that keeps the things you use most in one panel. Click the icon to bring it out, and click again to put it away.</p>
+      <div class="dl"><a class="btn" data-win-link href="https://github.com/mariok0413-lang/tray-launcher/releases">Download for Windows<span data-win-ver></span></a><a class="btn" data-mac-link href="https://github.com/mariok0413-lang/tray-launcher/releases">Download for Mac<span data-mac-ver></span></a><button type="button" class="btn quiet btn-small" data-beta-open hidden>Try the beta<span data-beta-ver></span> (Windows)</button></div>
+      <p class="small">Free, no sign-up. For Mac and Windows.</p><p class="small" data-fail hidden>Could not get the latest release. The buttons will open the GitHub releases page instead.</p>
+    </div>
+    <figure class="demo">
+      <div class="desk" data-lang="en">
+        <div class="mbar"><time>10:24</time><button type="button" class="tray" aria-expanded="false" aria-label="Show or hide the panel"><svg width="24" height="22" viewBox="0 0 24 22" aria-hidden="true"><rect x="2" y="2" width="4" height="18" rx="1.500" fill="#8a97a6"/><rect x="8" y="2" width="5" height="18" rx="1.500" fill="#55606c"/><rect x="15" y="2" width="8" height="18" rx="1.500" fill="#1d1d1f"/></svg></button></div>
+        <div class="panel shut"><div class="view"></div><div class="rail"><button type="button" data-view="folder" aria-pressed="true"><svg viewBox="0 0 33 33" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a3 3 0 0 1 3-3h6l3 3h10a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/></svg>Folders</button><button type="button" data-view="memo" aria-pressed="false"><svg viewBox="0 0 33 33" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h19v15l-7 8H7zM19 28v-8h7M12 11h9M12 16h6"/></svg>Notes</button><button type="button" data-view="link" aria-pressed="false"><svg viewBox="0 0 33 33" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a6 6 0 0 0 8.500.500l4-4a6 6 0 0 0-8.500-8.500l-2 2M19 14a6 6 0 0 0-8.500-.500l-4 4a6 6 0 0 0 8.500 8.500l2-2"/></svg>Links</button></div></div>
+      </div>
+      <figcaption class="small">A sample you can try. Click a folder, a tab, or the icon at the edge.</figcaption>
+    </figure>
+  </header>
+  <section class="sec"><h2>What the panel holds</h2><ul class="what five"><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a3 3 0 0 1 3-3h6l3 3h10a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"/></svg><h3>Folders</h3><p>Browse side by side, down to the deepest level.</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h19v15l-7 8H7zM19 28v-8h7M12 11h9M12 16h6"/></svg><h3>Notes</h3><p>Write things down as they come, sorted into folders.</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19a6 6 0 0 0 8.500.500l4-4a6 6 0 0 0-8.500-8.500l-2 2M19 14a6 6 0 0 0-8.500-.500l-4 4a6 6 0 0 0 8.500 8.500l2-2"/></svg><h3>Links</h3><p>Save the web pages you use, with names and tags.</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16.500 4 3.900 8 8.600 1.200-6.200 6.100 1.500 8.700-7.800-4.100L8.700 28l1.500-8.700L4 13.200 12.600 12z"/></svg><h3>Favorites<span class=only>Mac</span></h3><p>Keep the files and apps you open most.</p></li><li><svg viewBox="0 0 33 33" width="40" height="40" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.500" cy="14.500" r="9.500"/><path d="m21.500 21.500 7 7"/></svg><h3>Search<span class=only>Mac</span></h3><p>Look through notes, favorites and folders at once.</p></li></ul></section>
+  <section class="sec blue"><h2>On Mac and on Windows</h2><div class="two"><div><h3>Mac</h3><ul><li>Opens from the menu bar</li><li>Works like Finder: click to select, double-click to open</li><li>Drag files into another folder to move them</li><li>Runs on both Apple silicon and Intel</li></ul></div><div><h3>Windows</h3><ul><li>Opens from the system tray</li><li>One click opens folders and files</li><li>Pin the panel to keep it open</li><li>Can start together with Windows</li></ul></div></div><p style="margin-top:26px">Both versions update from inside the app and follow your system’s dark mode.</p></section>
+  <section class="sec film"><h2>StowBoard in 46 seconds</h2><video controls playsinline preload="none" poster="intro-poster.jpg" src="intro.mp4"></video><p class="small">An intro to the Mac version. No sound.</p></section>
+  <section class="sec"><h2>Download and use</h2><div class="seg"><button type="button" data-os="mac">Mac</button><button type="button" data-os="win">Windows</button></div>
+    <div><div class="os two" data-os-panel="mac"><div><h3>Getting started</h3><ol class="steps"><li><p>Click “Download for Mac” and open <strong>StowBoard.dmg</strong>.</p></li><li><p>Drag StowBoard into the Applications folder.</p></li><li><p>Open it from Applications. If macOS says the developer cannot be verified, <strong>right-click StowBoard and choose Open</strong>.</p></li><li><p>The icon appears at the top right of the menu bar.</p></li></ol><div class="dl"><a class="btn" data-mac-link href="https://github.com/mariok0413-lang/tray-launcher/releases">Download for Mac<span data-mac-ver></span></a></div><p class="small" data-fail hidden>Could not get the latest release. The buttons will open the GitHub releases page instead.</p></div>
+      <div><h3>How to use</h3><ul class="use"><li>Click the menu bar icon to open the panel. Click it again, or click outside the panel, to close it</li><li>Click a folder to see its contents in the next column. Click it again to close it</li><li>Hovering over a column moves the focus to that column</li><li>Double-click a file to open it</li><li>Drag a file onto a folder's column or strip to move it into that folder</li><li>Use the "Add folder" button at the bottom of the panel to register folders you want to see</li><li>Right-click an item for a menu (such as "Open location")</li></ul><section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">Notes<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner">
+            <ul>
+              <li>Current version: StowBoard <span data-mac-ver></span> (first stable release). During development it was called "Tray Launcher β"</li>
+              <li>Known limitation: if you move files in Finder while the panel is open, the panel's display may become out of date. Closing and reopening the panel refreshes it (your files are not affected)</li>
+              <li>Works on both Apple silicon and Intel Macs</li>
+            </ul>
+          </div></div></section>
+</div></div><div class="os two" data-os-panel="win"><div><h3>Getting started</h3><ol class="steps"><li><p>Click “Download for Windows”.</p></li><li><p>Open <strong>TrayLauncher-Setup.exe</strong> and follow the setup screens.</p></li><li><p>If a blue “Windows protected your PC” screen appears, choose <strong>More info → Run anyway</strong>.</p></li><li><p>Launch it from the last screen. The icon appears in the system tray at the bottom right.</p></li></ol><div class="dl"><a class="btn" data-win-link href="https://github.com/mariok0413-lang/tray-launcher/releases">Download for Windows<span data-win-ver></span></a><button type="button" class="btn quiet btn-small" data-beta-open hidden>Try the beta<span data-beta-ver></span> (Windows)</button></div><p class="small" data-fail hidden>Could not get the latest release. The buttons will open the GitHub releases page instead.</p></div>
+      <div><h3>How to use</h3><ul class="use"><li>Click the tray icon to open the panel</li><li>Click a folder to see its contents in the next column. Click it again to close it</li><li>Hovering over a column expands it</li><li>Click a file to open it</li><li>Drag &amp; drop a folder onto the panel to add it</li><li>Right-click an item for a menu (such as "Open location")</li></ul><section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">Notes<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner">
+            <ul>
+              <li>Current version: StowBoard <span data-win-ver> </span> (stable)</li>
+              <li>On Mac, the successor <strong>StowBoard</strong> (above) is recommended. The older Mac build (Tray Launcher v0.6.10, for Apple silicon) is still available:
+                <a href="https://github.com/mariok0413-lang/tray-launcher/releases/download/v0.6.10/tray-launcher-mac-arm64.zip">Download the older Mac build</a>
+              </li>
+            </ul>
+          </div></div></section>
+</div></div></div>
+    <p class="small" style="margin-top:22px">Total downloads: <strong data-total="en-US">Counting…</strong><br><a href="https://github.com/mariok0413-lang/tray-launcher/releases">Other versions (GitHub releases)</a></p></section>
+  <section class="sec soft"><h2>News and changelog</h2><div class="two logs"><div class="log"><h3>Mac</h3><section class="subacc open"><button type="button" class="subacc-head" aria-expanded="true">v1.11.1 (Dec 8, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>URLs written in a memo's body now become links (blue with an underline; Command+click opens them in your browser, while a plain click keeps working as text editing)</li>
+              <li>Input fields can now be navigated by keyboard (Tab or Enter moves from a memo's title field to its body; in the Link editor, Tab / Enter moves to the next field and Shift+Tab / Shift+Enter moves back)</li>
+              <li>Fixed the focus ring blinking endlessly when opening the Link editor</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">Earlier versions (12)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.11.0 (Dec 7, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Added a new "Links" panel (save frequently used web pages like bookmarks)</li>
+              <li>Links work as click = select, double-click = open in your browser, and URLs without "https://" are completed automatically</li>
+              <li>Tags are now shown as capsule labels</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.10.0 (Dec 7, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Memos now have a dedicated title field (expanding a memo shows a title field on top and the body below)</li>
+              <li>Pressing Enter in the title field moves the cursor to the body</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.9.0 (Dec 6, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Added a new "Search" panel (search across memos, favorites, and files inside folders at once)</li>
+              <li>Results narrow as you type, and separating words with spaces performs an AND search</li>
+              <li>Choosing a result jumps to where the item lives and highlights it for about 1.3 seconds</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.8.0 (Dec 6, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Changed how memo folders are deleted (deleting a folder now deletes the memos inside it too)</li>
+              <li>A confirmation dialog now appears first, showing how many memos will be deleted</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.7.0 (Dec 5, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Removed the tabs at the bottom of the panel and unified switching into the Panel Switcher on the right edge</li>
+              <li>The panel is now taller by the height of the tab bar</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.6.0 (Dec 5, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Memos can now be reordered by dragging their title rows within a folder</li>
+              <li>Dragging a memo onto a folder chip moves it into that folder</li>
+              <li>Folders are now a single level (subfolders removed); nested folders are automatically flattened</li>
+              <li>Added a "which feature do you want?" vote to the feedback form</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.5.0 (Dec 5, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Memos can now be organized into folders (folders can be nested)</li>
+              <li>Folders are switched from the chip row at the top of the Memo panel, and your current place is shown as a path such as "Unsorted ＞ Folder name"</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.4.0 (Dec 5, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Renamed the ⭐️ panel from "Custom" to "Favorites" (to match its icon)</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.3.0 (Dec 4, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>You can now keep multiple memos (pick one from the title list and edit its body in place)</li>
+              <li>New memos can be added with the "+" button; contents are saved automatically</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.2.0 (Dec 4, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Added the Memo panel (type right in the panel; contents are saved automatically)</li>
+              <li>Added tabs (Folder / Memo) at the bottom of the panel</li>
+              <li>The selector on the right edge of the panel now switches with the active tab</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.1.1 (Dec 3, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Added a fixed "Custom" column at the left edge of the panel (a dedicated place for your favorite apps and files; register by dropping, without moving the files themselves)</li>
+              <li>Fixed items added by dropping not being draggable into Finder</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v1.0.0 (Dec 3, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>The first stable release of the Swift version; renamed from "Tray Launcher β" to "StowBoard", with a new app icon</li>
+              <li>Finder-style columns that open when you click a folder (click = select, double-click = open)</li>
+              <li>Drag &amp; drop works both inside the panel and between the panel and Finder</li>
+              <li>Added a built-in updater and a version label at the bottom of the panel</li>
+            </ul></div></div></section>
+</div></div></section>
+</div><div class="log"><h3>Windows</h3><section class="subacc open"><button type="button" class="subacc-head" aria-expanded="true">v0.6.35 (Dec 27, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Stable release, the same code as the verified v0.6.34 beta</li>
+              <li>New feature: panel pinning. The Pin button in the footer keeps the panel open when you click elsewhere, and opening a file or link leaves it open too</li>
+              <li>To close it, unpin, click the tray icon, or press Escape. The pin state resets when the app exits</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">Earlier versions (34)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.34 Beta (Dec 27, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This beta adds panel pinning</li>
+              <li>A new Pin button in the footer keeps the panel open: while pinned, clicking elsewhere does not close it, and opening a file or link leaves it open</li>
+              <li>To close it, unpin, click the tray icon, or press Escape. The pin state resets when the app exits</li>
+              <li>Everything from the v0.6.33 stable release is included unchanged</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.33 (Dec 27, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Stable release, the same code as the verified v0.6.32 beta</li>
+              <li>The tree view sides are swapped: the root list (Desktop, drives) is on the left and the tree list on the right (in the v0.6.31 beta the tree was on the left)</li>
+              <li>Tree guide lines connecting the hierarchy are included</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.32 Beta (Dec 27, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This beta adds the change requested during the v0.6.31 beta check</li>
+              <li>The tree view sides are swapped: the root list (Desktop, drives) is now on the left and the tree list on the right (in the v0.6.31 beta the tree was on the left)</li>
+              <li>Everything from the v0.6.31 beta (tree guide lines, the installer display fix) is included unchanged</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.31 Beta (Dec 21, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This beta adds the two tree-view improvements requested during the v0.6.30 beta check</li>
+              <li>Tree View now draws guide lines (an outline of the hierarchy): a vertical line drops from the centre of each parent folder's icon and connects into its children</li>
+              <li>The tree list is now on the left and the root list (Desktop, drives) on the right, matching the column layout</li>
+              <li>Everything from the v0.6.30 beta (Tree View, the memo-folder delete dialog fix, and the full-review fixes) is included unchanged</li>
+              <li>(Dec 27, 2026) The installer could start with an empty window on some PCs; the installer was rebuilt with that fixed and replaced in place. The app itself is unchanged</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.30 Beta (Dec 21, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This beta replaces the v0.6.29 beta — please verify this one instead (the v0.6.29 beta no longer needs checking)</li>
+              <li>Same features as the v0.6.29 beta (Tree View, new installer, two panel/dialog fixes), plus under-the-hood fixes from a full review. No visual or behavior changes</li>
+              <li>Data files (memos, links, settings) are now written so a crash mid-save cannot corrupt them</li>
+              <li>Launching the app twice no longer runs two copies (the second one exits, protecting the data files)</li>
+              <li>Removing every folder from the root list no longer brings the default folders back on the next launch</li>
+              <li>Several small fixes: paste no longer stops at the first bad file, deferred refresh after menus close, and more</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.29 Beta (Dec 21, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This beta replaces the v0.6.28 beta — please verify this one instead (the v0.6.28 beta no longer needs checking)</li>
+              <li>It is the v0.6.28 beta (Tree View, new installer, memo-folder delete fix) with one more fix:</li>
+              <li>Clicking the tray icon while a confirmation dialog was open could hide the panel together with the dialog; it no longer does</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.28 Beta (Dec 21, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This beta replaces the v0.6.27 beta — please verify this one instead (the v0.6.27 beta no longer needs checking)</li>
+              <li>It is the v0.6.27 beta (Tree View plus the new installer) with one fix:</li>
+              <li>Fixed the panel closing before the confirmation appeared when deleting a folder in the memo panel</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.27 Beta (Dec 21, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This beta replaces the v0.6.25 beta — please verify this one instead (the v0.6.25 beta no longer needs checking)</li>
+              <li>It combines the Tree View from the v0.6.25 beta with the new installer from v0.6.26. Its version number is higher than the v0.6.26 stable, so no update prompt will appear after installing it</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.26 (Dec 21, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>The installer uses a simple, light design, with smooth animations for page transitions and the progress bar</li>
+              <li>If an error occurs, the progress bar and headings turn red</li>
+              <li>No changes to the app itself (same build as v0.6.24)</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.25 Beta (Dec 21, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This is a beta (prerelease) build: the v0.6.24 release plus the change below</li>
+              <li>Added a Tree View to the folder panel (trial feature). Switch with the "Tree View" button at the bottom of the panel: everything under the selected folder appears in one indented list, so all levels are visible at once</li>
+              <li>Click a file to open it. Double-click a folder to open its location. The right-click menu works as before. Folders with many items show up to 1,000 entries</li>
+              <li>You can switch back to the column view anytime with the same button</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.24 (Dec 19, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>The stable release of the v0.6.23 beta (the same build, verified as a beta first)</li>
+              <li>Drives (such as C: and D:) now appear in the root list from the start, like Desktop and Documents</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.23 Beta (Dec 19, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This is a beta (prerelease) build: the v0.6.22 release plus the change below</li>
+              <li>Drives (such as C: and D:) now appear in the root list from the start, like Desktop and Documents — the way the original request intended. The manual "add a drive" step is gone</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.22 (Dec 19, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>The stable release of the v0.6.21 beta</li>
+              <li>File changes made outside the panel (pasting, moving, or deleting in Explorer) now show up in the panel right away</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.21 Beta (Dec 19, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This is a beta (prerelease) build: the v0.6.22 release plus the fix below</li>
+              <li>File changes made outside the panel (pasting, moving, or deleting in Explorer) now show up in the panel right away; a cut file used to linger in the panel for a while</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.22 (Dec 19, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>The stable release of the v0.6.19 beta: all three requests from Mobao plus thumbnails</li>
+              <li>Drives (such as C:) can now be added directly to the root list</li>
+              <li>The file right-click menu gained Explorer-style actions: Open With, Run as administrator, Cut / Copy / Paste, Rename, Delete (to the Recycle Bin), Copy Path, and Properties</li>
+              <li>Images and videos show thumbnails, and apps show their real icons</li>
+              <li>The rename dialog accepts Enter to confirm</li>
+              <li>Files copied or cut in StowBoard can now be pasted into Explorer</li>
+              <li>Reduced the lag after pasting (thumbnail loads are throttled and pasting runs in the background)</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.19 Beta (Dec 19, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This is a beta (prerelease) build: the v0.6.18 beta plus the fixes and addition below</li>
+              <li>File icons now look like Explorer's: images and videos show thumbnails, and apps show their real icons (requested by a user)</li>
+              <li>The rename dialog now accepts Enter to confirm (Escape cancels)</li>
+              <li>Fixed files copied or cut in StowBoard not pasting into Explorer</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.18 Beta (Dec 19, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This is a beta (prerelease) build: the v0.6.17 beta plus the item below</li>
+              <li>The right-click menu for files and folders now has the common Explorer actions: Open, Open With, Run as Administrator, Cut, Copy, Paste, Rename, Delete (to the Recycle Bin), Copy Path, and Properties (requested by a user)</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.17 Beta (Dec 19, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This is a beta (prerelease) build: the v0.6.16 beta plus the item below</li>
+              <li>Files now have "Open With" in their right-click menu, which opens the standard Windows picker so you can choose which app (for example, which version) opens the file (requested by a user)</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.16 Beta (Dec 19, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This is a beta (prerelease) build, still under testing; unexpected issues may occur</li>
+              <li>The folder panel can now add a whole drive (such as C: or D:) to the list. The "+ Add Folder" button now opens a menu with "Choose a folder" and the drives that can be added (requested by a user)</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.22 (Dec 18, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Stable release: the v0.6.14 beta promoted to stable, with no changes other than the version number and the installer improvements below</li>
+              <li>Added the Memo panel (stage 2 of porting the StowBoard features to Windows). Organize memos into folders, drag rows to reorder them or move them between folders, and Ctrl+click a URL in the body to open it</li>
+              <li>The panel footer now shows the current version</li>
+              <li>After an in-app update restarts the app, the panel now opens once automatically</li>
+              <li>Improved the installer (Setup): file copies that are briefly blocked are retried automatically, and if an installation fails, the setup screen switches to red and orange colors</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.14 Beta (Dec 18, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This is a beta (prerelease) build, still under testing; unexpected issues may occur</li>
+              <li>Added the Memo panel (stage 2 of porting the StowBoard features to Windows). Organize memos into folders, drag rows to reorder them or move them between folders, and Ctrl+click a URL in the body to open it</li>
+              <li>The panel footer now shows the current version</li>
+              <li>After an in-app update restarts the app, the panel now opens once automatically</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.13 (Dec 18, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Stable release: the v0.6.12 beta promoted to stable, with no changes other than the version number</li>
+              <li>Added the Link panel (stage 1 of porting the StowBoard features to Windows). Save favorite web pages with a name, URL and tag, and open them right from the tray. Press Tab to move between the input fields</li>
+              <li>The Windows version now uses the same display name as the Mac version, "StowBoard" (the name shown in Programs and Features, the Start menu, and in the panel; the internals are unchanged)</li>
+              <li>Fixed the in-app updater so it replaces the installed app in place with the new version</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.12 Beta (Dec 18, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This is a beta (prerelease) build, still under testing; unexpected issues may occur</li>
+              <li>Added the Link panel (stage 1 of porting the StowBoard features to Windows). Save favorite web pages with a name, URL and tag, and open them right from the tray. Press Tab to move between the input fields</li>
+              <li>The Windows version now uses the same display name as the Mac version, "StowBoard" (the name shown in Programs and Features, the Start menu, and in the panel; the internals are unchanged)</li>
+              <li>Fixed the in-app updater so it replaces the installed app in place with the new version</li>
+              <li>Distribution and verification now follow the same flow as the Mac version: betas are downloaded from this page for checking, and the in-app update path is verified when a release is promoted to stable</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.11 Beta (Dec 18, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>This is a beta (prerelease) build, still under testing; unexpected issues may occur</li>
+              <li>The Windows version now comes with an installer (install via the setup screens; uninstall from Programs and Features)</li>
+              <li>v0.6.10 was missing required files and could not start; please replace it with this version</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.10 (Nov 30, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Version number only (a release to verify the install-location guidance shown in non-writable locations)</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.9 (Nov 30, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>If the app is in a non-writable location (such as the Downloads folder), a one-time notice about the app's location is now shown on first launch</li>
+              <li>Before an in-app update, the app now checks that its own folder is writable</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.8 (Nov 30, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Version number only (a release to verify that in-app updates work end to end)</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.7 (Nov 30, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Fixed in-app updates downloading the new version but never replacing the app</li>
+              <li>Relaxed the download time limit, so slow connections are less likely to cut out mid-download</li>
+              <li>A failed update now leaves a log to help diagnose the cause</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.6 (Nov 30, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>The app's menus and buttons now automatically follow your OS language (Japanese / English)</li>
+              <li>Improved the in-app update mechanism</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.5 (Nov 30, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>[Mac] Reverted to the menu style for the menu bar icon instead of opening the panel directly on click</li>
+              <li>[Mac] Added "Check for updates" to the icon menu</li>
+              <li>[Mac] The app name now displays correctly as "Tray Launcher"</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.4 (Nov 29, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>The app can now check for updates itself (it checks automatically at launch and shows the release notes when a new version is available)</li>
+              <li>The Intel Mac build is discontinued (from now on only Windows and Mac (Apple silicon) builds are provided)</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.3 (Nov 29, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Clicking the task tray / menu bar icon now shows or hides the panel</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.2 (Nov 29, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>Dark mode support (the panel colors follow your OS appearance setting)</li>
+              <li>Drag and drop a folder onto the panel to add it to the list</li>
+            </ul></div></div></section>
+<section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">v0.6.1 (Nov 29, 2026)<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><ul>
+              <li>First release: a folder/file launcher that lives in the task tray / menu bar, with a horizontal accordion for browsing folders quickly</li>
+            </ul></div></div></section>
+</div></div></section>
+</div></div></section>
+  <section class="sec voice"><h2>Feedback and requests</h2><p>You can write to us right here, without an account. We don’t reply, but it helps improve the app.</p><section class="subacc"><button type="button" class="subacc-head" aria-expanded="false">Open the form<span class="chev" aria-hidden="true">▾</span></button><div class="acc-panel"><div class="acc-inner"><iframe src="https://docs.google.com/forms/d/e/1FAIpQLSdO30ZSlOnP3uACFJAu2nFLrerVbeKMPJvq6UD7ZQxXKNicZQ/viewform?embedded=true" loading="lazy" title="Feedback and requests"></iframe></div></div></section>
+<p class="small" style="margin-top:16px">If the form doesn’t appear, <a href="https://docs.google.com/forms/d/e/1FAIpQLSdO30ZSlOnP3uACFJAu2nFLrerVbeKMPJvq6UD7ZQxXKNicZQ/viewform">open it here</a>. Development and source code are on <a href="https://github.com/mariok0413-lang/tray-launcher">GitHub</a>.</p></section>
+  <footer>StowBoard<span data-mac-ver></span> (Mac) / StowBoard<span data-win-ver></span> (Windows)</footer>
+  </div>
+</main>
+<div class="beta-modal" id="beta-modal" role="dialog" aria-modal="true" aria-label="β版のダウンロード / Beta download">
+  <div class="beta-backdrop" data-beta-close></div>
+  <div class="beta-box">
+    <div id="beta-modal-ja">
+      <h2>β版（試験版）のダウンロード</h2>
+      <p>これはβ版（試験版）です。開発途中のバージョンのため、動作が不安定だったり、思いがけない不具合が出ることがあります。ご利用は自己責任でお願いします。</p>
+      <div class="beta-actions">
+        <button type="button" class="beta-agree" data-beta-agree>同意</button>
+        <button type="button" class="beta-decline" data-beta-close>拒否</button>
+      </div>
+    </div>
+    <div id="beta-modal-en" hidden>
+      <h2>Beta (prerelease) download</h2>
+      <p>This is a beta (prerelease) build. It is still under development, so it may be unstable or contain unexpected issues. Please use it at your own risk.</p>
+      <div class="beta-actions">
+        <button type="button" class="beta-agree" data-beta-agree>Agree</button>
+        <button type="button" class="beta-decline" data-beta-close>Decline</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  // 言語切り替え：ほかのアプリのページと選択を共有する（同じ保存キー）
+  (() => {
+    const TITLES = {
+      ja: 'StowBoard | フォルダ・メモ・リンクをすぐ開く、MacとWindowsの無料ランチャー',
+      en: 'StowBoard | A free launcher for folders, notes and links (Mac / Windows)'
+    };
+    const apply = (lang) => {
+      document.getElementById('content-ja').hidden = lang !== 'ja';
+      document.getElementById('content-en').hidden = lang !== 'en';
+      document.getElementById('lang-ja').classList.toggle('active', lang === 'ja');
+      document.getElementById('lang-en').classList.toggle('active', lang === 'en');
+      document.documentElement.lang = lang;
+      document.title = TITLES[lang];
+      try { localStorage.setItem('tray-launcher-lang', lang); } catch (e) {}
+    };
+    let initial = null;
+    try { initial = localStorage.getItem('tray-launcher-lang'); } catch (e) {}
+    if (initial !== 'ja' && initial !== 'en') {
+      initial = (navigator.language || 'ja').toLowerCase().startsWith('ja') ? 'ja' : 'en';
+    }
+    document.getElementById('lang-ja').addEventListener('click', () => apply('ja'));
+    document.getElementById('lang-en').addEventListener('click', () => apply('en'));
+    apply(initial);
+  })();
+
+  // 階層ツリーのアコーディオン開閉（その場で展開し、画面は移動しない）
+  document.querySelectorAll('.subacc-head').forEach((head) => {
+    head.addEventListener('click', () => {
+      const box = head.parentElement;
+      const open = box.classList.toggle('open');
+      head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  });
+
+  // ダウンロード：GitHubの最新リリースを1回だけ取得して、ボタン・版数・総数に使う。
+  // 取得できない間のリンク先は、いつもリリース一覧ページ（古い版へ黙って戻らない）。
+  (function () {
+    var API = 'https://api.github.com/repos/mariok0413-lang/tray-launcher/releases?per_page=100&page=';
+    var isMac = /Macintosh/i.test(navigator.userAgent || '');
+    var betaUrl = null;
+    var $ = function (q) { return Array.prototype.slice.call(document.querySelectorAll(q)); };
+    document.body.classList.toggle('is-win', !isMac);
+
+    // 使っているPCに合わせて、最初に出すボタンと手順を決める
+    $('.hero .dl').forEach(function (box) {
+      var mac = box.querySelector('[data-mac-link]'), win = box.querySelector('[data-win-link]');
+      mac.classList.toggle('quiet', !isMac); win.classList.toggle('quiet', isMac);
+      box.prepend(isMac ? mac : win);
+    });
+    function pickOS(os) {
+      $('[data-os]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.os === os); });
+      $('[data-os-panel]').forEach(function (p) { p.hidden = p.dataset.osPanel !== os; });
+    }
+    $('[data-os]').forEach(function (b) { b.addEventListener('click', function () { pickOS(b.dataset.os); }); });
+    pickOS(isMac ? 'mac' : 'win');
+
+    function nums(tag) { return tag.replace(/^\D*/, '').split('.').map(function (n) { return parseInt(n, 10) || 0; }); }
+    function newer(a, b) {
+      var x = nums(a), y = nums(b);
+      for (var i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+      return false;
+    }
+    // 条件に合うリリースのうち、いちばん新しい版を返す
+    function latest(list, prefix, file, beta) {
+      var best = null;
+      list.forEach(function (rel) {
+        if (rel.draft || !!rel.prerelease !== beta || !prefix.test(rel.tag_name || '')) return;
+        var a = (rel.assets || []).find(function (x) { return x.name === file; });
+        if (a && (!best || newer(rel.tag_name, best.tag))) best = { tag: rel.tag_name, url: a.browser_download_url, ver: 'v' + nums(rel.tag_name).join('.') };
+      });
+      return best;
+    }
+    function use(kind, rel) {
+      if (!rel) return;
+      $('[data-' + kind + '-link]').forEach(function (a) { a.href = rel.url; });
+      $('[data-' + kind + '-ver]').forEach(function (s) { s.textContent = ' ' + rel.ver; });
+    }
+    function load(page, all) {
+      return fetch(API + page).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (list) {
+        all = all.concat(list);
+        return list.length === 100 ? load(page + 1, all) : all;
+      });
+    }
+    load(1, []).then(function (all) {
+      var mac = latest(all, /^swift-v\d/, 'StowBoard.dmg', false);
+      var win = latest(all, /^v\d/, 'TrayLauncher-Setup.exe', false);
+      var beta = latest(all, /^v\d/, 'TrayLauncher-Setup.exe', true);
+      use('mac', mac); use('win', win);
+      // β版は、正式版より新しい時だけ、正式版の下に小さく出す
+      if (beta && (!win || newer(beta.tag, win.tag))) {
+        betaUrl = beta.url;
+        $('[data-beta-ver]').forEach(function (s) { s.textContent = ' ' + beta.ver; });
+        $('[data-beta-open]').forEach(function (b) {
+          if (isMac && b.closest('.hero')) return;
+          b.hidden = false; b.parentElement.classList.add('under');
+        });
+      }
+      var total = all.reduce(function (n, rel) { return n + (rel.assets || []).reduce(function (m, a) { return m + (a.download_count || 0); }, 0); }, 0);
+      $('[data-total]').forEach(function (s) { s.textContent = total.toLocaleString(s.dataset.total); });
+    }).catch(function () {
+      $('[data-total]').forEach(function (s) { s.textContent = '―'; });
+      $('[data-fail]').forEach(function (p) { p.hidden = false; });
+    });
+
+    // β版は「同意」を押した時だけダウンロードする
+    var modal = document.getElementById('beta-modal'), opener = null;
+    function close() { if (!modal.classList.contains('open')) return; modal.classList.remove('open'); if (opener) opener.focus(); }
+    $('[data-beta-open]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var en = document.documentElement.lang === 'en', box = document.getElementById(en ? 'beta-modal-en' : 'beta-modal-ja');
+        document.getElementById('beta-modal-ja').hidden = en; document.getElementById('beta-modal-en').hidden = !en;
+        opener = b; modal.classList.add('open'); box.querySelector('.beta-decline').focus();
+      });
+    });
+    modal.querySelectorAll('[data-beta-close]').forEach(function (b) { b.addEventListener('click', close); });
+    modal.querySelectorAll('[data-beta-agree]').forEach(function (b) { b.addEventListener('click', function () { close(); if (betaUrl) window.location.href = betaUrl; }); });
+    document.addEventListener('keydown', function (e) {
+      if (!modal.classList.contains('open')) return;
+      if (e.key === 'Escape') close();
+      if (e.key === 'Tab') {
+        var bs = Array.prototype.filter.call(modal.querySelectorAll('button'), function (x) { return x.offsetParent; });
+        e.preventDefault(); bs[(bs.indexOf(document.activeElement) + 1) % bs.length].focus();
+      }
+    });
+  })();
+
+  // スクロールでふわっと表示する
+  (function () {
+    if (!('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { threshold: 0, rootMargin: '0px 0px -8% 0px' });
+    document.querySelectorAll('.sec>*').forEach(function (e) { e.classList.add('later'); io.observe(e); });
+  })();
+
+  // 開閉する欄：中身が長いほど少しゆっくり動かす（押した瞬間に時間を決める）
+  document.addEventListener('click', function (e) {
+    var head = e.target.closest('.subacc-head, .memo > .row'); if (!head) return;
+    var inner = head.nextElementSibling.firstElementChild;
+    head.parentElement.style.setProperty('--t', Math.min(700, Math.max(340, 300 + inner.scrollHeight * .3)) + 'ms');
+  }, true);
+
+  // 触れる見本（フォルダ・メモ・リンクのパネル）
+  (function () {
+    var ic = {
+      folder: '<svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true"><path d="M1 3a2 2 0 0 1 2-2h3.500l2 2H15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="#f2b632"/></svg>',
+      file: '<svg width="14" height="17" viewBox="0 0 14 17" fill="none" stroke="#8a97a6" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M1.500 1h7L12.500 5v11h-11z"/><path d="M8.500 1v4h4"/></svg>',
+      link: '<svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="#0a84ff" stroke-width="1.500" aria-hidden="true"><circle cx="8.500" cy="8.500" r="7"/><path d="M1.500 8.500h14M8.500 1.500c-4.500 4-4.500 10 0 14 4.500-4 4.500-10 0-14z"/></svg>'
+    };
+    var DATA = {
+      ja: {
+        tree: { '書類': { '仕事': ['議事録.docx', '見積書.pdf', '手順メモ.txt'], '家計': ['12月.xlsx', '領収書.pdf'], '旅行': ['行き先.txt', '予約.pdf'] }, '写真': { '2026年': ['海.jpg', '公園.jpg'], '家族': ['誕生日.jpg'] }, '音楽': { '作業用': ['ピアノ.mp3', '雨の音.mp3'] } },
+        memos: { '仕事': [['会議メモ 12/5', '次回は金曜。資料は前日までに共有する。'], ['手順の控え', '確認 → 保存 → 送信の順。']], 'アイデア': [['読みたい本', '図書館で予約する。'], ['新しい企画', 'まず1ページにまとめる。']] },
+        links: [['天気予報', 'weather.example'], ['乗換案内', 'transit.example'], ['図書館の予約', 'library.example']]
+      },
+      en: {
+        tree: { 'Documents': { 'Work': ['Minutes.docx', 'Quote.pdf', 'Steps.txt'], 'Budget': ['December.xlsx', 'Receipt.pdf'], 'Travel': ['Places.txt', 'Booking.pdf'] }, 'Photos': { '2026': ['Sea.jpg', 'Park.jpg'], 'Family': ['Birthday.jpg'] }, 'Music': { 'Focus': ['Piano.mp3', 'Rain.mp3'] } },
+        memos: { 'Work': [['Meeting notes 12/5', 'Next one is Friday. Share the files the day before.'], ['Checklist', 'Check, save, then send.']], 'Ideas': [['Books to read', 'Reserve them at the library.'], ['New project', 'Fit it on one page first.']] },
+        links: [['Weather', 'weather.example'], ['Train times', 'transit.example'], ['Library', 'library.example']]
+      }
+    };
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+    function row(tag, icon, text, i) {
+      var r = el(tag, 'row pop'); r.style.setProperty('--i', i); r.innerHTML = icon; r.append(el('span', '', text)); r.title = text;
+      if (tag === 'button') r.type = 'button';
+      return r;
+    }
+    document.querySelectorAll('.desk').forEach(function (desk) {
+      var d = DATA[desk.dataset.lang], view = desk.querySelector('.view'), panel = desk.querySelector('.panel'), tray = desk.querySelector('.tray');
+      function folders() {
+        var last = 0, cols = el('div', 'cols'), top = Object.keys(d.tree);
+        var c = [0, 1, 2].map(function () { var x = el('div', 'col gone'); cols.append(x); return x; });
+        // 開いた列の数に合わせて、パネルの幅も伸び縮みさせる
+        function show(n) {
+          c.forEach(function (x, i) {
+            clearTimeout(x.timer); x.classList.toggle('gone', i > n); x.inert = i > n;
+            if (i > n) x.timer = setTimeout(function () { x.replaceChildren(); }, 500);
+            x.classList.toggle('thin', n === 2 && i === 0);
+          });
+          last = n; panel.style.setProperty('--w', [232, 344, 440][n] + 'px');
+        }
+        function mark(col, b) { col.querySelectorAll('button').forEach(function (r) { r.setAttribute('aria-expanded', r === b); }); }
+        function fill(level, node, names) {
+          c[level].replaceChildren();
+          names.forEach(function (n, i) {
+            if (Array.isArray(node)) { c[level].append(row('div', ic.file, n, i)); return; }
+            var b = row('button', ic.folder, n, i); b.setAttribute('aria-expanded', 'false');
+            b.addEventListener('click', function () {
+              if (b.getAttribute('aria-expanded') === 'true') { mark(c[level], null); show(level); return; }
+              mark(c[level], b); var kid = node[n]; fill(level + 1, kid, Array.isArray(kid) ? kid : Object.keys(kid)); show(level + 1);
+            });
+            c[level].append(b);
+          });
+        }
+        fill(0, d.tree, top); show(0); view.replaceChildren(cols);
+        c[0].firstChild.click(); c[1].firstChild.click();
+        c.forEach(function (x) { x.addEventListener('mouseenter', function () { if (last === 2) c.forEach(function (y) { y.classList.toggle('thin', x === c[0] ? y === c[2] : y === c[0]); }); }); });
+      }
+      function memos() {
+        var tags = el('div', 'tags'), list = el('div'), names = Object.keys(d.memos);
+        function show(n) {
+          tags.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.textContent === n); });
+          list.replaceChildren();
+          d.memos[n].forEach(function (m, i) {
+            var box = el('div', 'memo' + (i ? '' : ' open')), b = row('button', '', m[0], i), f = el('div', 'fold'), inner = el('div');
+            b.setAttribute('aria-expanded', !i); inner.append(el('p', '', m[1])); f.append(inner); box.append(b, f); list.append(box);
+            b.addEventListener('click', function () { b.setAttribute('aria-expanded', box.classList.toggle('open')); });
+          });
+        }
+        names.forEach(function (n) { var b = el('button', '', n); b.type = 'button'; b.addEventListener('click', function () { show(n); }); tags.append(b); });
+        view.replaceChildren(tags, list); show(names[0]);
+      }
+      function links() {
+        view.replaceChildren();
+        d.links.forEach(function (l, i) { var r = row('div', ic.link, '', i), s = r.querySelector('span'); r.title = ''; s.className = 'link'; s.textContent = l[0]; s.append(el('small', '', l[1])); view.append(r); });
+      }
+      var views = { folder: folders, memo: memos, link: links };
+      desk.querySelectorAll('.rail button').forEach(function (b) {
+        b.addEventListener('click', function () {
+          desk.querySelectorAll('.rail button').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+          if (rail.dataset.now === b.dataset.view) return;
+          rail.dataset.now = b.dataset.view; slide(b);
+          if (b.dataset.view !== 'folder') panel.style.setProperty('--w', '360px');
+          views[b.dataset.view]();
+        });
+      });
+      var rail = desk.querySelector('.rail'); rail.dataset.now = 'folder';
+      function slide(b) { rail.style.setProperty('--y', (b.offsetTop - 10) + 'px'); rail.style.setProperty('--h', b.offsetHeight + 'px'); }
+      function toggle(open) { panel.classList.toggle('shut', !open); tray.setAttribute('aria-expanded', open); }
+      tray.addEventListener('click', function () { toggle(panel.classList.contains('shut')); });
+      folders();
+      setTimeout(function () { toggle(true); }, 650);
+    });
+  })();
+</script>
+</body>
+</html>
