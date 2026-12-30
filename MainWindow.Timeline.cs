@@ -7,6 +7,8 @@ public partial class MainWindow
     private DayTally? _tally;
     private bool _tallying;
     private int _recorded, _tallyTurn;
+    /// <summary>タイムラインの詳細から来た時に、ツリーをその10分間だけにしている日と時刻（0時からの分）</summary>
+    private (DateTime Day, int Start)? _focus;
 
     private void InitTimeline()
     {
@@ -20,9 +22,47 @@ public partial class MainWindow
         };
         TimelineEl.TreeAsked += ev =>
         {
+            // 詳細に出ていた記録だけを、全部開いて見せる
+            _focus = (ev.Time.Date, (ev.Time.Hour * 60 + ev.Time.Minute) / Timeline.Step * Timeline.Step);
+            ApplyFilter();
             TreeLookButtonEl.IsChecked = true;
-            HistoryTreeEl.Reveal(TreeBuilder.Heading(ev.Time, AppSettings.GroupMinutes).Key);
         };
+        this.FindControl<Button>("FocusAllButton")!.Click += (_, _) => ShowAll();
+    }
+
+    /// <summary>10分間だけの表示の条件。絞り込みもそのまま効かせる。</summary>
+    private TreeBuildOptions FocusOptions()
+    {
+        var options = CurrentBuildOptions();
+        var start = _focus?.Start ?? 0;
+        options.GroupMinutes = Timeline.Step;
+        options.FromMinutes = Math.Max(start, options.FromMinutes ?? 0);
+        options.UntilMinutes = Math.Min(start + Timeline.Step - 1, options.UntilMinutes ?? 1439);
+        options.EverySwitch = true;
+        return options;
+    }
+
+    private void ShowFocusBar()
+    {
+        var bar = this.FindControl<Fold>("FocusBar")!;
+        if (_focus is { } focus)
+        {
+            var options = FocusOptions();
+            this.FindControl<TextBlock>("FocusText")!.Text =
+                $"{new TimeSlot { Start = focus.Start }.Label} の{_dayEvents.Count(options.Accepts)}件を表示中";
+        }
+        bar.IsOpen = _focus != null && AppSettings.ShowTimeline == false;
+    }
+
+    /// <summary>10分間だけの表示をやめて、その日の全部に戻る。見ていた時刻が見える所まで送る。</summary>
+    private void ShowAll()
+    {
+        if (_focus == null) return;
+        var options = FocusOptions();
+        var newest = _dayEvents.Where(options.Accepts).Select(e => (DateTime?)e.Time).Max();
+        _focus = null;
+        ApplyFilter();
+        if (newest is { } time) HistoryTreeEl.Reveal(TreeBuilder.Heading(time, AppSettings.GroupMinutes).Key);
     }
 
     private void SetLook(bool timeline)
@@ -30,6 +70,12 @@ public partial class MainWindow
         if (AppSettings.ShowTimeline == timeline) return;
         AppSettings.SetShowTimeline(timeline);
         TimelineEl.Unpin();
+        if (timeline && _focus != null)
+        {
+            _focus = null;
+            ApplyFilter();
+        }
+        ShowFocusBar();
         ShowTimeline();
         _look.To(timeline ? 1 : 0, Spring.Standard);
         AdjustWidth();

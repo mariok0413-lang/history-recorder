@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Platform;
 
@@ -59,6 +60,7 @@ public partial class MainWindow
             TreeLookEl.IsHitTestVisible = _look.Target == 0;
             TimelineEl.IsHitTestVisible = _look.Target == 1;
         });
+        InitWidthHandle();
         // 出している間に、画面の大きさや数が変わった時は、今ある画面の端へ合わせ直す
         Screens.Changed += (_, _) =>
         {
@@ -99,6 +101,7 @@ public partial class MainWindow
     private double FittedWidth()
     {
         var most = (_panelScreen ?? Screens.Primary) is { } screen ? MostWidth(screen) : MinFrameWidth;
+        if (AppSettings.PanelWidth > 0) return Math.Clamp(AppSettings.PanelWidth, MinFrameWidth, most); // 自分で決めた幅
         return Math.Clamp(AppSettings.ShowTimeline ? 0 : Math.Ceiling(HistoryTreeEl.NeededWidth), MinFrameWidth, most);
     }
 
@@ -112,9 +115,61 @@ public partial class MainWindow
             if (!IsVisible) _frameWidth.Jump(needed);
             return;
         }
-        if (needed <= _frameWidth.Target + 0.5) return;
+        if (_grab != null || needed <= _frameWidth.Target + 0.5) return;
         PlaceWindow(needed); // 押せる範囲を先に広げておき、見えている部分だけを滑らかに動かす
         _frameWidth.To(needed, Spring.Standard);
+    }
+
+    /// <summary>縁をつかんでいる間の、マウスと縁のずれ</summary>
+    private double? _grab;
+
+    /// <summary>パネルの左の縁。ドラッグで幅を変え、ダブルクリックで自動の幅に戻す（Mac版と共通）。</summary>
+    private void InitWidthHandle()
+    {
+        var handle = this.FindControl<WidthHandle>("WidthEdge")!;
+        // Frame は右端に固定してあるので、右端からの距離がそのまま幅になる
+        double Wide(PointerEventArgs e) => Bounds.Width - FrameMargin - e.GetPosition(this).X;
+        handle.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed) return;
+            if (e.ClickCount == 2)
+            {
+                _grab = null;
+                SetPanelWidth(0);
+                return;
+            }
+            _grab = Wide(e) - _frameWidth.Target;
+            e.Pointer.Capture(handle);
+            PlaceWindow(MostWidth(_panelScreen ?? Screens.Primary!)); // 動かしている間は、窓の全部を使う
+        };
+        handle.PointerMoved += (_, e) =>
+        {
+            if (_grab is not { } grab) return;
+            _frameWidth.Jump(Math.Clamp(Wide(e) - grab, MinFrameWidth, MostWidth(_panelScreen ?? Screens.Primary!)));
+            _dragged = true;
+        };
+        void End()
+        {
+            if (_grab == null) return;
+            _grab = null;
+            if (_dragged) AppSettings.SetPanelWidth(_frameWidth.Target);
+            _dragged = false;
+            PlaceWindow(_frameWidth.Target);
+        }
+        handle.PointerReleased += (_, _) => End();
+        handle.PointerCaptureLost += (_, _) => End();
+        handle.Stepped += step => SetPanelWidth(Math.Clamp(_frameWidth.Target + step, MinFrameWidth, MostWidth(_panelScreen ?? Screens.Primary!)));
+    }
+
+    private bool _dragged;
+
+    /// <summary>0 は、中身に合わせて自動で変える最初の形に戻す時</summary>
+    private void SetPanelWidth(double width)
+    {
+        AppSettings.SetPanelWidth(width);
+        var next = FittedWidth();
+        PlaceWindow(Math.Max(next, _frameWidth.Target));
+        _frameWidth.To(next, Spring.Standard, () => { if (_grab == null) PlaceWindow(_frameWidth.Target); });
     }
 
     /// <summary>

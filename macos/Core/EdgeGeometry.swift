@@ -47,6 +47,12 @@ enum EdgeGeometry {
         max(minWidth, min(content.rounded(.up), maxWidth, (visible.width * 0.92).rounded(.down)))
     }
 
+    /// 縁をつかんで動かした時の幅。grab は、つかんだ時のマウスと縁のずれ
+    static func draggedWidth(mouse: CGFloat, grab: CGFloat, screen: CGRect, visible: CGRect, side: EdgeSide) -> CGFloat {
+        let edge = mouse - grab
+        return fittedWidth(content: (side == .left ? edge - screen.minX : screen.maxX - edge) - margin, visible: visible)
+    }
+
     static func panelFrame(visible: CGRect, screen: CGRect, side: EdgeSide, width: CGFloat = minWidth) -> CGRect {
         let w = min(width + margin * 2, screen.width)
         return CGRect(x: side == .left ? screen.minX : screen.maxX - w, y: visible.minY, width: w, height: visible.height)

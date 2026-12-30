@@ -21,6 +21,7 @@ public static class Look {
   public static int Owner(int x, int y) { uint pid; GetWindowThreadProcessId(WindowFromPoint(new P { X = x, Y = y }), out pid); return (int)pid; }
   public static void Told() { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 500, out r); }
   public static void Click(int x, int y) { Move(x, y); Thread.Sleep(60); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
+  public static void Drag(int x, int y, int to) { Move(x, y); Thread.Sleep(80); mouse_event(2, 0, 0, 0, IntPtr.Zero); for (var i = 1; i <= 12; i++) { Move(x + (to - x) * i / 12, y); Thread.Sleep(15); } mouse_event(4, 0, 0, 0, IntPtr.Zero); }
   public static void Wheel(int d) { mouse_event(0x800, 0, 0, d, IntPtr.Zero); }
   public static void Keys(params byte[] ks) { foreach (var k in ks) keybd_event(k, 0, 0, IntPtr.Zero); Array.Reverse(ks); foreach (var k in ks) keybd_event(k, 0, 2, IntPtr.Zero); }
   static Bitmap Grab() { var s = Screen; var w = Math.Min(s.Width, 760); var b = new Bitmap(w, s.Height, PixelFormat.Format24bppRgb); using (var g = Graphics.FromImage(b)) g.CopyFromScreen(s.Right - w, 0, 0, 0, b.Size); return b; }
@@ -172,11 +173,26 @@ foreach ($at in 0.13, 0.137, 0.144, 0.15, 0.157, 0.164) { [Look]::Click([int]($g
 [Look]::Keys(0x1B); Start-Sleep 1; [Look]::Shot("$Out\56-esc.png")
 [Look]::Click([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep 1
 Press 'ツリーで表示'; Start-Sleep 1; [Look]::Shot("$Out\57-tree.png")
+Press 'すべて表示'; Start-Sleep 1; [Look]::Shot("$Out\57b-all.png")
 Press 'タイムライン'; Start-Sleep 1
 Press '*操作：すべて*'; Start-Sleep 1; Press 'コピー'; Start-Sleep 1; [Look]::Shot("$Out\58-filtered.png"); Press '解除'; Start-Sleep 1; Press '*操作：すべて*'; Start-Sleep 1
 Set-Dark $true; Start-Sleep 1; [Look]::Move([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep 1; [Look]::Shot("$Out\59-dark.png")
 [Look]::Keys(0x1B); Start-Sleep 1; Panel-Open; Start-Sleep 2; [Look]::Shot("$Out\60-reopen.png")
 [Look]::Move($right - 420, 600); 1..12 | % { [Look]::Wheel(-600); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\61-days-scrolled.png")
+# 縁をドラッグして幅を変え、開き直しても同じ幅か、ダブルクリックで戻るか
+function Wide { $r = Find-Part 'パネルの幅'; [int]($right - 12 - $r.X - 4) }
+"最初の幅 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
+$r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 812); Start-Sleep 1; [Look]::Shot("$Out\62-wide.png")
+"800にした幅 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
+Press 'ツリー'; Start-Sleep 1; [Look]::Shot("$Out\63-wide-tree.png")
+[Look]::Keys(0x1B); Start-Sleep 1; Panel-Open; Start-Sleep 2
+"開き直した幅 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
+$r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 100); Start-Sleep 1
+"狭くし過ぎた時 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
+$r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 712); Start-Sleep 1
+"700にした幅 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
+$r = Find-Part 'パネルの幅'; [Look]::Click([int]($r.X + 6), 400); [Look]::Click([int]($r.X + 6), 400); Start-Sleep 1
+"ダブルクリックの後 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
 }
 "生きている：$(-not $app.HasExited)　メモリ：$([int]((Get-Process -Id $app.Id).WorkingSet64 / 1MB))MB" | Tee-Object "$Out\log.txt" -Append
 if ($app.HasExited) { throw '途中で落ちた' }

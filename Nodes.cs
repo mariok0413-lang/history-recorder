@@ -183,6 +183,8 @@ public sealed class TreeBuildOptions
     /// <summary>日時の絞り込み（その日の中の分。0〜1439）。null は絞らない。</summary>
     public int? FromMinutes;
     public int? UntilMinutes;
+    /// <summary>省かずに全部の「アクティブ」を並べる（タイムラインの詳細と中身を揃える時）。</summary>
+    public bool EverySwitch;
 
     public bool Accepts(HistoryEvent ev) => !TreeBuilder.IsBackgroundSwitch(ev.AppName, ev.Kind)
         && Accepts(ev.AppName, ev.Kind, ev.Time.Hour * 60 + ev.Time.Minute);
@@ -242,14 +244,14 @@ public static class TreeBuilder
             // 「アクティブ」の枝：切り替えただけのアプリの切り替えを、
             // 同じアプリ・題名が続く所は1件にまとめて並べる
             var switches = items
-                .Where(e => e.Kind == EventKind.AppSwitch && !operated.Contains(e.AppName))
+                .Where(e => e.Kind == EventKind.AppSwitch && (opt.EverySwitch || !operated.Contains(e.AppName)))
                 .ToList();
             if (switches.Count > 0)
             {
                 var nodes = new List<TreeNode>();
                 foreach (var ev in switches)
                 {
-                    if (nodes.Count > 0 && nodes[^1] is SwitchedNode last
+                    if (!opt.EverySwitch && nodes.Count > 0 && nodes[^1] is SwitchedNode last
                         && last.AppName == ev.AppName && last.WindowTitle == ev.WindowTitle)
                     {
                         // 続いている所は、古い方の時刻で1件にする（Mac版と同じ）
@@ -321,7 +323,7 @@ public static class TreeBuilder
         var appLabel = string.IsNullOrWhiteSpace(sharedTitle) ? app : $"{app}　{sharedTitle}";
         var displayTitle = string.IsNullOrWhiteSpace(sharedTitle)
             ? ""
-            : TextMeasure.TruncateToWidth(sharedTitle, TextMeasure.TitleMaxWidth, 14, FontWeight.Normal);
+            : sharedTitle.Length > 300 ? sharedTitle[..300] : sharedTitle; // 幅に入らない分は、行の方で省く
         return new AppNode
         {
             Label = appLabel,

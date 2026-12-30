@@ -11,6 +11,7 @@
         <ResourceDictionary x:Key="Light">
           <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
           <SolidColorBrush x:Key="PanelEdgeBrush" Color="#24000000" />
+          <SolidColorBrush x:Key="FocusBrush" Color="#E3EDF9" />
           <SolidColorBrush x:Key="CardBrush" Color="#F6F6F7" />
           <SolidColorBrush x:Key="ChipBrush" Color="#EDEDEF" />
           <SolidColorBrush x:Key="SegmentBrush" Color="#FFFFFF" />
@@ -28,6 +29,7 @@
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="PanelBrush" Color="#1E1E1F" />
           <SolidColorBrush x:Key="PanelEdgeBrush" Color="#2EFFFFFF" />
+          <SolidColorBrush x:Key="FocusBrush" Color="#25364A" />
           <SolidColorBrush x:Key="CardBrush" Color="#29292B" />
           <SolidColorBrush x:Key="ChipBrush" Color="#323235" />
           <SolidColorBrush x:Key="SegmentBrush" Color="#5A5A5F" />

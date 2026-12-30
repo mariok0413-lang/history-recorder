@@ -39,8 +39,8 @@ public partial class MainWindow : Window
     // ツリーと絞り込み
     private List<HistoryEvent> _dayEvents = new();
     private List<TreeNode> _displayRoots = new();
-    /// <summary>一覧に出している日。別の日に移った時だけ、枝の開き方を最初に戻す</summary>
-    private DateTime? _listedDay;
+    /// <summary>一覧に出している日と、10分間だけの表示の時刻。変わった時だけ、枝の開き方を最初に戻す</summary>
+    private (DateTime Day, int? Start)? _listed;
     private int _loadTurn;
     private readonly HashSet<string> _filterApps = new();
     private readonly HashSet<EventKind> _filterOps = new();
@@ -418,10 +418,14 @@ public partial class MainWindow : Window
 
     private void ApplyFilter()
     {
-        _displayRoots = TreeBuilder.Build(_dayEvents, CurrentBuildOptions());
-        var fresh = _listedDay != _shownDay.Date;
-        _listedDay = _shownDay.Date;
-        HistoryTreeEl.Show(_displayRoots, fresh);
+        if (_focus is { } focus && focus.Day != _shownDay.Date) _focus = null; // 日付を変えたら、その日の全部に戻る
+        _displayRoots = TreeBuilder.Build(_dayEvents, _focus == null ? CurrentBuildOptions() : FocusOptions());
+        var shown = (_shownDay.Date, _focus?.Start);
+        var fresh = _listed != shown;
+        _listed = shown;
+        if (_focus == null) HistoryTreeEl.Show(_displayRoots, fresh);
+        else HistoryTreeEl.ShowOpened(_displayRoots, fresh);
+        ShowFocusBar();
         FilterEmptyLabelEl.IsVisible = _displayRoots.Count == 0;
         FilterEmptyLabelEl.Text = FilterIsActive ? "該当する記録はありません" : "この日の記録はありません";
         UpdateFilterButtons();
@@ -448,6 +452,7 @@ public partial class MainWindow : Window
         if (from is int ff && until is int uu && uu < ff) { ShowTimeFilterError(); return; }
         _filterFromMinutes = from;
         _filterUntilMinutes = until;
+        _focus = null;
         FilterTimeHintEl.Text = "時間帯を入力してください（例：9:00 〜 12:00）";
         FilterTimeHintEl.Foreground = Palette.Secondary;
         ApplyFilter();
@@ -678,7 +683,7 @@ public partial class MainWindow : Window
         // 端から出した時だけ、マウスが離れたらしまう（固定中・設定中は除く）。
         // 画面の右端まではパネルの中として扱い、外に0.28秒続けて
         // いた時にしまう（端の行き来でちらつかせないため）。
-        if (_openMode != OpenMode.Edge || _pinned || _settingsOpen) return;
+        if (_openMode != OpenMode.Edge || _pinned || _settingsOpen || _grab != null) return;
         var panelScreen = _panelScreen ?? Screens.Primary;
         if (panelScreen == null) return;
         var area = panelScreen.WorkingArea;

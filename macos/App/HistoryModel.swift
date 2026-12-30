@@ -24,6 +24,7 @@ final class HistoryModel {
         didSet {
             guard !times.isReversed, times != appliedTimes else { return }
             appliedTimes = times
+            focus = nil
             if isLoaded { rebuild(followNewest: false) }
         }
     }
@@ -49,7 +50,10 @@ final class HistoryModel {
             guard look != oldValue else { return }
             UserDefaults.standard.set(look.rawValue, forKey: Self.lookKey)
             pinnedSlot = nil
-            if look == .timeline { loadDays() }
+            if look == .timeline {
+                if focus != nil { focus = nil; rebuild(followNewest: false) }
+                loadDays()
+            }
         }
     }
     /// タイムラインの日付の一覧と、表示中の日の棒
@@ -59,6 +63,10 @@ final class HistoryModel {
     var pinnedSlot: Int?
     /// ツリーで見せたい見出し
     var revealed: String?
+    /// タイムラインの詳細から来た時に、ツリーをその10分間だけにしている時間（0時からの分）
+    private(set) var focus: Int?
+    private(set) var focusCount = 0
+    var focusLabel: String { focus.map { TimeSlot(start: $0).label } ?? "" }
 
     @ObservationIgnored private var dayTally: Tally?
     @ObservationIgnored private var dayTurn = 0
@@ -237,6 +245,7 @@ final class HistoryModel {
     private func show(day next: Date, forward: Bool) {
         movingForward = forward
         pinnedSlot = nil
+        focus = nil
         withAnimation(Self.spring) {
             isLoaded = false
             rows = []
@@ -268,8 +277,18 @@ final class HistoryModel {
 
     private func rebuild(followNewest: Bool) {
         let previous = roots.first
-        roots = TreeBuilder.build(events, filter: filter, in: appliedTimes.span(on: day), every: interval)
         dayApps = Set(events.filter { !$0.isBackgroundSwitch }.map(\.appName).filter { !$0.isEmpty })
+        if let focus {
+            // 詳細に出ていた物と同じ中身を、全部開いて見せる
+            let known = followNewest ? TreeBuilder.branches(roots) : []
+            let shown = focusSpan(focus)
+            roots = TreeBuilder.build(events, filter: filter, in: shown, every: .ten, everySwitch: true)
+            focusCount = events.count { !$0.isBackgroundSwitch && filter.accepts($0) && shown.contains($0.time) }
+            expanded.formUnion(TreeBuilder.branches(roots).subtracting(known))
+            withAnimation(Self.spring) { rows = TreeBuilder.rows(roots, expanded: expanded) }
+            return rebuildTimeline()
+        }
+        roots = TreeBuilder.build(events, filter: filter, in: appliedTimes.span(on: day), every: interval)
         // 一番新しい時刻は開いておく。前の時刻を閉じていた人には、勝手に開いて見せない。
         if let newest = roots.first {
             let follow = !followNewest || previous.map { expanded.contains($0.id) } ?? true
@@ -353,14 +372,33 @@ final class HistoryModel {
         if let pinnedSlot, slots.first(where: { $0.start == pinnedSlot })?.events.isEmpty != false { self.pinnedSlot = nil }
     }
 
-    /// タイムラインの棒の時間を、ツリーで開いて見せる
+    /// タイムラインの詳細に出ている記録だけを、ツリーで全部開いて見せる
     func reveal(_ slot: TimeSlot) {
-        guard let newest = slot.events.first else { return }
-        let id = "m\(interval.heading(newest.time).start)"
-        look = .tree
+        guard !slot.events.isEmpty else { return }
+        // 先に中身を入れ替える。切り替えと同時に変えると、前のツリーが残って見えることがあるため
+        focus = slot.start
+        expanded = []
+        rebuild(followNewest: false)
+        withAnimation(Self.spring) { look = .tree }
+    }
+
+    /// 10分間だけの表示をやめて、その日の全部に戻る。見ていた時刻が見える所まで送る
+    func showAll() {
+        guard let start = focus else { return }
+        focus = nil
+        expanded = []
+        let time = events.filter { !$0.isBackgroundSwitch && filter.accepts($0) && focusSpan(start).contains($0.time) }.map(\.time).max()
+        rebuild(followNewest: false)
+        guard let time else { return }
+        let id = "m\(interval.heading(time).start)"
         expanded.formUnion(TreeBuilder.opening(id, in: roots))
         withAnimation(Self.spring) { rows = TreeBuilder.rows(roots, expanded: expanded) }
         revealed = id
+    }
+
+    /// その10分間と、日時の絞り込みの両方に入る時間
+    private func focusSpan(_ start: Int) -> TimeSpan {
+        DayTimes(from: max(start, appliedTimes.from), until: min(start + Timeline.step - 1, appliedTimes.until)).span(on: day)
     }
 
     func imageURL(_ name: String) -> URL? { store.imageURL(name) }

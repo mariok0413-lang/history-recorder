@@ -25,6 +25,20 @@ struct TimelineTests {
         #expect(slots.reduce(0) { $0 + $1.events.count } == 4)
     }
 
+    /// 「ツリーで表示」：詳細に出ている記録が、1件も欠けずにツリーへ並ぶ
+    @Test func focusedTreeShowsEveryEventOfTheSlot() {
+        let events = [event("2026-12-30 21:20:01", .appSwitch), event("2026-12-30 21:20:05", .copy), event("2026-12-30 21:21:00", .appSwitch, "Safari"),
+                      event("2026-12-30 21:22:00", .appSwitch, "Safari"), event("2026-12-30 21:23:00"), event("2026-12-30 21:24:00"), event("2026-12-30 21:30:00")]
+        let slot = Timeline.slots(events, hours: 21...21).first { $0.start == 21 * 60 + 20 }!
+        let span = DayTimes(from: slot.start, until: slot.start + 9).span(on: events[0].time)
+        let roots = TreeBuilder.build(events, in: span, every: .ten, everySwitch: true)
+        let shown = TreeBuilder.rows(roots, expanded: TreeBuilder.branches(roots)).filter {
+            switch $0.content { case .event, .member, .switched: true; default: false }
+        }
+        #expect(slot.events.count == 6 && shown.count == 6)
+        #expect(Set(shown.map(\.id)).count == 6)
+    }
+
     @Test func followsFiltersLikeTheTree() {
         let events = [event("2026-12-30 09:00:00"), event("2026-12-30 09:05:00", .appSwitch, "loginwindow"), event("2026-12-30 12:30:00", .copy, "Safari")]
         func count(_ filter: TreeFilter = TreeFilter(), _ times: DayTimes = DayTimes()) -> Int {

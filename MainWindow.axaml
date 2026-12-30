@@ -119,6 +119,16 @@
                 </Border>
               </local:Fold>
               <Border Height="1" Background="{DynamicResource LineBrush}" />
+              <!-- タイムラインの詳細から来た時に、10分間だけの表示だと分かるようにする帯 -->
+              <local:Fold x:Name="FocusBar">
+                <Border Background="{DynamicResource FocusBrush}" Padding="16,6,12,6">
+                  <DockPanel>
+                    <Button x:Name="FocusAllButton" DockPanel.Dock="Right" Content="すべて表示" CornerRadius="6"
+                            ToolTip.Tip="この日のすべての記録を表示" />
+                    <TextBlock x:Name="FocusText" VerticalAlignment="Center" />
+                  </DockPanel>
+                </Border>
+              </local:Fold>
             </StackPanel>
             <Panel>
               <Panel x:Name="TreeLook">
@@ -365,6 +375,7 @@
         </Panel>
       </Border>
       <Border CornerRadius="20" BorderThickness="1" BorderBrush="{DynamicResource PanelEdgeBrush}" IsHitTestVisible="False" />
+      <local:WidthHandle x:Name="WidthEdge" HorizontalAlignment="Left" Width="12" Margin="-4,20" />
     </Panel>
   </Border>
 </Window>

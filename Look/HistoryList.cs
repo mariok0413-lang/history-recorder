@@ -79,6 +79,23 @@ public sealed class HistoryList : UserControl
             () => _scroll.Offset = new Vector(0, _panel.TopOf(key)), Avalonia.Threading.DispatcherPriority.Background);
     }
 
+    /// <summary>全部の枝を開いて見せる。known にある枝は、閉じてあってもそのままにする。</summary>
+    public void ShowOpened(IReadOnlyList<TreeNode> roots, bool fresh)
+    {
+        static IEnumerable<string> Branches(IEnumerable<TreeNode> nodes) =>
+            nodes.Where(n => n.Children.Count > 0).SelectMany(n => Branches(n.Children).Prepend(n.Key));
+        var known = fresh ? new HashSet<string>() : Branches(_roots).ToHashSet();
+        if (fresh)
+        {
+            _expanded.Clear();
+            _widths.Forget();
+        }
+        _expanded.UnionWith(Branches(roots).Where(k => k.Length > 0 && !known.Contains(k)));
+        _roots = roots;
+        Lay(animated: !fresh);
+        if (fresh) _scroll.Offset = default;
+    }
+
     private void Toggle(TreeRow row)
     {
         if (!row.Expandable) return;
