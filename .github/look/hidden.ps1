@@ -23,7 +23,7 @@ $source = @'
 using System; using System.Drawing; using System.Windows.Forms;
 class Win : Form {
   bool glass; public Win(string[] a) { glass = a[5] == "glass"; Text = "sample"; StartPosition = FormStartPosition.Manual; Bounds = new Rectangle(int.Parse(a[1]), int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4])); BackColor = ColorTranslator.FromHtml(a[0]);
-    TopMost = a[5] != "back"; if (glass) { FormBorderStyle = FormBorderStyle.None; Opacity = 0.5; } if (a[5] == "main") Controls.Add(new Button { Text = "OK", Left = 20, Top = 100, Width = 120, Height = 40, BackColor = Color.White }); }
+    TopMost = a[5] != "back"; if (glass) { FormBorderStyle = FormBorderStyle.None; Opacity = 0.5; } if (a[5] == "main") Controls.Add(new Button { Text = "", Left = 20, Top = 100, Width = 120, Height = 40, BackColor = Color.White }); }
   protected override CreateParams CreateParams { get { var p = base.CreateParams; if (glass) p.ExStyle |= 0x20; return p; } }
   [STAThread] static void Main(string[] a) { Application.Run(new Win(a)); }
 }
@@ -43,7 +43,9 @@ function Start-App($excluded) {
 # windows：手前にする物を後に書く。OpenApp の OK を押して、残った画像の色を数える
 function Try-Case($name, $windows, $check, [switch]$Panel) {
   $running = foreach ($w in $windows) { Start-Process "$dir\$($w[0]).exe" -ArgumentList $w[1] -PassThru; Start-Sleep -m 900 }
-  if ($Panel) { [T]::Keys(0x11, 0x12, 0x48); Start-Sleep 1 }
+  if ($Panel) { [T]::Keys(0x11, 0x12, 0x48); Start-Sleep 2; Pin-Panel; Start-Sleep 1 }
+  # 除外したアプリが前面にある時のクリックは元々残らないので、先に1回押して OpenApp を前面にする
+  [T]::Click(380, 350); Start-Sleep 2
   $before = @(Get-ChildItem "$root\img" -Filter click-*.png).Count
   [T]::Click(380, 350); Start-Sleep 2
   $shot = Get-ChildItem "$root\img" -Filter click-*.png | Sort-Object LastWriteTime | Select-Object -Last 1
@@ -56,6 +58,13 @@ function Try-Case($name, $windows, $check, [switch]$Panel) {
   if ($Panel) { [T]::Keys(0x1B); Start-Sleep 1 }
   $running | Stop-Process -Force; Start-Sleep -m 500
 }
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+function Pin-Panel {
+  $c = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $app.Id
+  foreach ($w in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $c)) { foreach ($e in $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
+    if ($e.Current.Name -eq 'ピン留め' -and -not $e.Current.IsOffscreen) { $r = $e.Current.BoundingRectangle; [T]::Click([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); return } } }
+  Say 'ピン留めが見つからない'
+}
 $main = 'OpenApp', '#FFFFFF 300 200 300 300 main'
 Start-App ''
 Try-Case '1-除外なし' @(@('SecretApp', '#FF00FF 560 200 300 300 top'), $main) { param($s, $g, $w) $s -gt 5000 -and $g -eq 0 }
@@ -66,7 +75,7 @@ Try-Case '3-隣' @(@('SecretApp', '#FF00FF 560 200 300 300 top'), $main) { param
 Try-Case '4-手前に重なる' @($main, @('SecretApp', '#FF00FF 480 220 300 300 top')) { param($s, $g, $w) $s -eq 0 -and $g -gt 5000 -and $w -gt 5000 }
 Try-Case '5-完全に後ろ' @(@('SecretApp', '#FF00FF 340 230 200 200 top'), $main) { param($s, $g, $w) $s -eq 0 -and $g -lt 20 -and $w -gt 20000 }
 Try-Case '6-透けた物の後ろ' @($main, @('SecretApp', '#FF00FF 480 220 300 300 top'), @('GlassApp', '#FFFFFF 470 210 320 320 glass')) { param($s, $g, $w) $s -eq 0 -and $g -gt 5000 }
-Try-Case '7-パネルの近く' @(,$main) { param($s, $g, $w) $s -eq 0 -and $w -gt 20000 } -Panel
+Try-Case '7-パネルの近く' @(,$main) { param($s, $g, $w) $s -eq 0 -and $g -gt 5000 -and $w -gt 20000 } -Panel
 Say "生きている：$(-not $app.HasExited)　失敗：$failed"
 if ($app.HasExited) { $failed++ } else { Stop-Process -Id $app.Id }
 Set-Content "$Out\ready.txt" 'ok'

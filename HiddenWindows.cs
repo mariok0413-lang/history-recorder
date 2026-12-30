@@ -37,10 +37,10 @@ internal static class HiddenWindows
                 }
                 else if (IsSolid(window) && Frame(window) is { } frame)
                 {
-                    // 角は丸いことがあり、そこから後ろが見えるので、隠れているとは数えない
-                    const int corner = 9;
-                    covered.Union(Rectangle.Intersect(area, Rectangle.Inflate(frame, -corner, 0)));
-                    covered.Union(Rectangle.Intersect(area, Rectangle.Inflate(frame, 0, -corner)));
+                    // 縁は薄く透け、角は丸いことがあり、そこから後ろが見えるので、隠れているとは数えない
+                    const int edge = 3, corner = 12;
+                    covered.Union(Rectangle.Intersect(area, Rectangle.Inflate(frame, -corner, -edge)));
+                    covered.Union(Rectangle.Intersect(area, Rectangle.Inflate(frame, -edge, -corner)));
                 }
             }
         }
