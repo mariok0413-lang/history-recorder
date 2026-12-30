@@ -58,6 +58,7 @@ function Add-Event($time, $kind, $app, $title, $summary, $detail, $image) {
 foreach ($i in 0..199) { Add-Event $day.AddMinutes(1).AddSeconds($i * 2) 3 'chrome' "ページ $($i % 5)" "「ボタン $i」をクリック" "ボタン $i" "s$(1 + $i % 3).png" }
 Add-Event $day.AddMinutes(9) 1 'notepad' '' 'とても長い名前のファイルを写した時に、パネルが横へ滑らかに広がるかどうかを見るための、わざと長くした見本の文章です。' "1行目`n2行目`n3行目`n4行目`n5行目`n6行目`n7行目`n8行目`n9行目`n10行目" $null
 Add-Event $day.AddMinutes(9).AddSeconds(5) 1 'notepad' '' '長い文' (((1..14) | % { "見本の $_ 行目です" }) -join "`n") $null
+Add-Event $day.AddMinutes(8) 1 'word' '' 'パネルが横へ滑らかに広がるかどうかを見るための、わざと長くした見本の文章です。ここまで全部見えれば成功です。' '見本' $null
 $t = $day.AddMinutes(30)
 Add-Event $t.AddSeconds(61) 0 'Notion' '' '' '' $null
 Add-Event $t.AddSeconds(80) 0 'Calendar' '12月' '' '' $null
@@ -122,7 +123,7 @@ Panel-Open; Start-Sleep 1
 1..5 | % { Panel-Open; Start-Sleep -m 120 }; Start-Sleep 1; [Look]::Shot("$Out\19-after-flips.png"); Panel-Open; Start-Sleep 1; [Look]::Shot("$Out\20-after-flips2.png")
 } else {
 Press "$($day.ToString('yyyy/MM/dd')) 00:00*" ; [Look]::Film("$Out\30-open-many.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\31-many.png")
-Press 'notepad' -1; Start-Sleep 1; Press '*コピー 2件*'; [Look]::Film("$Out\43-widen.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\44-widened.png"); Press '*コピー 2件*'; Start-Sleep 1
+Press 'word' -1; [Look]::Film("$Out\45-wider.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\46-wider.png"); Press 'word' -1; Start-Sleep 1; Press 'notepad' -1; Start-Sleep 1; Press '*コピー 2件*'; [Look]::Film("$Out\43-widen.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\44-widened.png"); Press '*コピー 2件*'; Start-Sleep 1
 Press 'chrome' -1; Start-Sleep 1; Press '*クリック 200件*'; Start-Sleep 1; [Look]::Shot("$Out\32-200.png")
 [Look]::Move($right - 250, 500); [Look]::Film("$Out\33-scroll.png", 1, 1); 1..40 | % { [Look]::Wheel(-360); Start-Sleep -m 30 }; Start-Sleep 1; [Look]::Shot("$Out\34-scrolled.png")
 1..60 | % { [Look]::Wheel(720); Start-Sleep -m 15 }; Start-Sleep 1; [Look]::Shot("$Out\35-top.png")
