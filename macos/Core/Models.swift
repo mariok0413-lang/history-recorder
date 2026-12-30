@@ -114,7 +114,8 @@ extension HistoryEvent {
         name.map { "「\($0.truncated(to: 60, suffix: "…"))」をクリック" } ?? "クリック"
     }
 
-    var isBackgroundSwitch: Bool { kind == .appSwitch && Self.backgroundTools.contains(appName) }
+    var isBackgroundSwitch: Bool { Self.isBackgroundSwitch(app: appName, kind: kind) }
+    static func isBackgroundSwitch(app: String, kind: EventKind) -> Bool { kind == .appSwitch && backgroundTools.contains(app) }
 
     /// 種類の名前はすぐ左に出ているので、要約の頭で同じ言葉を繰り返さない（保存データはそのまま）。
     var rowText: String {

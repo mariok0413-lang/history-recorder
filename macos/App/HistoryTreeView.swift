@@ -6,15 +6,23 @@ struct HistoryTreeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(model.rows) { row in
-                    TreeRowView(row: row, imageURL: model.imageURL) { model.toggle(row) }
-                        .transition(transition(for: row))
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    ForEach(model.rows) { row in
+                        TreeRowView(row: row, imageURL: model.imageURL) { model.toggle(row) }
+                            .transition(transition(for: row))
+                    }
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .task(id: model.revealed) { // タイムラインの「ツリーで表示」から来た時
+                guard let id = model.revealed else { return }
+                try? await Task.sleep(for: .milliseconds(60)) // 行が並ぶのを待つ
+                scroll.scrollTo(id, anchor: .top)
+                model.revealed = nil
+            }
         }
     }
 
@@ -448,7 +456,7 @@ private struct PlaceLine: View {
     }
 }
 
-private extension EventKind {
+extension EventKind {
     var symbol: String {
         switch self {
         case .appSwitch: "macwindow"

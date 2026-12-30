@@ -77,6 +77,7 @@ final class EdgePanelController {
             let isEscape = event.keyCode == 53
             let closed = MainActor.assumeIsolated {
                 guard isEscape, let self, self.isOpen, self.panel?.isKeyWindow == true else { return false }
+                if self.model.pinnedSlot != nil, !self.showsSettings { self.model.pinnedSlot = nil; return true }
                 self.hide()
                 return true
             }
@@ -212,7 +213,7 @@ final class EdgePanelController {
     }
 
     private func fittedWidth(on screen: NSScreen) -> CGFloat {
-        EdgeGeometry.fittedWidth(content: rowWidths.widest(model.rows, day: model.dayID), visible: screen.visibleFrame)
+        EdgeGeometry.fittedWidth(content: model.look == .timeline ? 0 : rowWidths.widest(model.rows, day: model.dayID), visible: screen.visibleFrame)
     }
 
     /// 枝を開いて中身が横に長くなったら、その分だけ広げる。
@@ -294,17 +295,25 @@ private struct EdgePanelView: View {
         .offset(x: controller.isOpen || reduceMotion ? 0 : hiddenOffset)
         .opacity(controller.isOpen || !reduceMotion ? 1 : 0)
         .onChange(of: model.rows) { controller.widenIfNeeded() }
+        .onChange(of: model.look) { controller.widenIfNeeded() }
     }
 
     private var history: some View {
         VStack(spacing: 0) {
             header
+            Picker("表示", selection: $model.look.animation(HistoryModel.spring)) {
+                ForEach(HistoryLook.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden()
+            .padding(.horizontal, 16).padding(.top, 8)
             FilterBar(filter: $model.filter, apps: model.appNames, history: model)
                 .padding(.horizontal, 16).padding(.vertical, 8)
             UpdateNotice(updater: model.updater)
             Divider().opacity(0.5)
             ZStack {
-                if !model.rows.isEmpty {
+                if model.look == .timeline {
+                    HistoryTimelineView(model: model).transition(.opacity)
+                } else if !model.rows.isEmpty {
                     HistoryTreeView(model: model).id(model.dayID).transition(.opacity)
                 } else if model.isLoaded {
                     if model.filter.isActive || model.appliedTimes.isActive, !model.dayApps.isEmpty {
