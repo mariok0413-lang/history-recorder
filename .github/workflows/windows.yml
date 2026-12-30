@@ -60,14 +60,24 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: built
+      # 毎回ダウンロードすると、公開しているダウンロード件数が増えてしまうので、取った物を使い回す
+      - name: 前の版の置き場所
+        if: matrix.part == 'upgrade'
+        uses: actions/cache@v4
+        with:
+          path: old
+          key: setup-v1.0.1
       - name: 前の版から更新、削除、入れ直し
         if: matrix.part == 'upgrade'
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v1.0.1 --pattern HistoryRecorder-Setup.exe --dir old
-          if ($LASTEXITCODE) { throw 'download failed' }
+          if (-not (Test-Path old\HistoryRecorder-Setup.exe)) {
+            gh release download v1.0.1 --pattern HistoryRecorder-Setup.exe --dir old
+            if ($LASTEXITCODE) { throw 'download failed' }
+          }
+          if ((Get-FileHash old\HistoryRecorder-Setup.exe).Hash -ne '8c616002bca8d7921834f2f46caabd33ae1a2824acb87b54d84f6cb760ea4f27') { throw 'wrong file' }
           $v = ([xml](Get-Content HistoryRecorder.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
           .\.github\look\upgrade.ps1 -Old "$PWD\old\HistoryRecorder-Setup.exe" -New "$PWD\built\setup\HistoryRecorder-Setup.exe" -Version "$v" -Out "$PWD\shots"
       - name: 除外したアプリが写らないか確かめる
