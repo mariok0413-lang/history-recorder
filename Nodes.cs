@@ -183,6 +183,18 @@ public sealed class TreeBuildOptions
     /// <summary>日時の絞り込み（その日の中の分。0〜1439）。null は絞らない。</summary>
     public int? FromMinutes;
     public int? UntilMinutes;
+    /// <summary>省かずに全部の「アクティブ」を並べる（タイムラインの詳細と中身を揃える時）。</summary>
+    public bool EverySwitch;
+
+    public bool Accepts(HistoryEvent ev) => !TreeBuilder.IsBackgroundSwitch(ev.AppName, ev.Kind)
+        && Accepts(ev.AppName, ev.Kind, ev.Time.Hour * 60 + ev.Time.Minute);
+
+    /// <summary>条件に合うかどうか。minutes は0時からの分</summary>
+    public bool Accepts(string app, EventKind kind, int minutes) =>
+        (FilterApps.Count == 0 || FilterApps.Contains(app))
+        && (FilterKinds.Count == 0 || FilterKinds.Contains(kind))
+        && (FromMinutes is not int f || minutes >= f)
+        && (UntilMinutes is not int u || minutes <= u);
 
     public bool FilterActive => FilterApps.Count > 0 || FilterKinds.Count > 0
         || FromMinutes != null || UntilMinutes != null;
@@ -197,25 +209,16 @@ public static class TreeBuilder
         "consent", "LockApp", "TextInputHost", "ShellExperienceHost", "SearchHost"
     };
 
+    public static bool IsBackgroundSwitch(string app, EventKind kind) =>
+        kind == EventKind.AppSwitch && BackgroundProcesses.Contains(app);
+
     /// <summary>イベントの並びを「見出し → アプリ → 操作」のツリーに
     /// 組み立てる（新しい順）。同じアプリの操作が続く所を1つの枝にまとめ、
     /// 切り替えただけのアプリは「アクティブ」の枝にまとめる。
     /// 同じ操作が2回以上続いたら「〇件」の枝にまとめる（Mac版と共通）。</summary>
     public static List<TreeNode> Build(IEnumerable<HistoryEvent> events, TreeBuildOptions opt)
     {
-        bool Accepts(HistoryEvent ev)
-        {
-            if (ev.Kind == EventKind.AppSwitch && BackgroundProcesses.Contains(ev.AppName))
-                return false;
-            if (opt.FilterApps.Count > 0 && !opt.FilterApps.Contains(ev.AppName)) return false;
-            if (opt.FilterKinds.Count > 0 && !opt.FilterKinds.Contains(ev.Kind)) return false;
-            var minutes = ev.Time.Hour * 60 + ev.Time.Minute;
-            if (opt.FromMinutes is int f && minutes < f) return false;
-            if (opt.UntilMinutes is int u && minutes > u) return false;
-            return true;
-        }
-
-        var sorted = events.Where(Accepts).OrderByDescending(e => e.Time).ToList();
+        var sorted = events.Where(opt.Accepts).OrderByDescending(e => e.Time).ToList();
         var roots = new List<TreeNode>();
 
         // 見出しごとに分ける（並びは新しい順のまま）
@@ -241,14 +244,14 @@ public static class TreeBuilder
             // 「アクティブ」の枝：切り替えただけのアプリの切り替えを、
             // 同じアプリ・題名が続く所は1件にまとめて並べる
             var switches = items
-                .Where(e => e.Kind == EventKind.AppSwitch && !operated.Contains(e.AppName))
+                .Where(e => e.Kind == EventKind.AppSwitch && (opt.EverySwitch || !operated.Contains(e.AppName)))
                 .ToList();
             if (switches.Count > 0)
             {
                 var nodes = new List<TreeNode>();
                 foreach (var ev in switches)
                 {
-                    if (nodes.Count > 0 && nodes[^1] is SwitchedNode last
+                    if (!opt.EverySwitch && nodes.Count > 0 && nodes[^1] is SwitchedNode last
                         && last.AppName == ev.AppName && last.WindowTitle == ev.WindowTitle)
                     {
                         // 続いている所は、古い方の時刻で1件にする（Mac版と同じ）
@@ -320,7 +323,7 @@ public static class TreeBuilder
         var appLabel = string.IsNullOrWhiteSpace(sharedTitle) ? app : $"{app}　{sharedTitle}";
         var displayTitle = string.IsNullOrWhiteSpace(sharedTitle)
             ? ""
-            : TextMeasure.TruncateToWidth(sharedTitle, TextMeasure.TitleMaxWidth, 14, FontWeight.Normal);
+            : sharedTitle.Length > 300 ? sharedTitle[..300] : sharedTitle; // 幅に入らない分は、行の方で省く
         return new AppNode
         {
             Label = appLabel,
@@ -336,7 +339,7 @@ public static class TreeBuilder
     }
 
     /// <summary>見出しのキーと表示。10分なら「2026/12/30 02:20 〜 02:29」。</summary>
-    private static (string Key, string Label) Heading(DateTime time, int interval)
+    internal static (string Key, string Label) Heading(DateTime time, int interval)
     {
         var startMinute = time.Minute / interval * interval;
         var start = new DateTime(time.Year, time.Month, time.Day, time.Hour, startMinute, 0);

@@ -63,6 +63,7 @@ struct DayTimes: Equatable, Sendable {
 
     var isActive: Bool { self != DayTimes() }
     var isReversed: Bool { until < from }
+    func contains(minutes: Int) -> Bool { !isReversed && from <= minutes && minutes <= until }
 
     /// 画面に出るのは分までなので、終わりの1分は丸ごと入れる
     func span(on day: Date) -> TimeSpan {
@@ -101,7 +102,8 @@ enum TreeBuilder {
 
     /// 「時刻 → アプリ → 操作」に新しい順で組み立てる。
     /// id は古い側の記録を基準に決めるので、新しい記録が増えても変わらない（開閉の状態が保たれる）。
-    static func build(_ events: [HistoryEvent], filter: TreeFilter = TreeFilter(), in span: TimeSpan = TimeSpan(), every interval: GroupInterval = .one) -> [TreeNode] {
+    /// everySwitch は、省かずに全部の「アクティブ」を並べる時（タイムラインの詳細と中身を揃えるため）。
+    static func build(_ events: [HistoryEvent], filter: TreeFilter = TreeFilter(), in span: TimeSpan = TimeSpan(), every interval: GroupInterval = .one, everySwitch: Bool = false) -> [TreeNode] {
         // 番号を付けてから絞るので、絞り込みを変えても id は変わらない
         let sorted = events.enumerated().filter { !$0.element.isBackgroundSwitch && filter.accepts($0.element) && span.contains($0.element.time) }.sorted {
             $0.element.time != $1.element.time ? $0.element.time > $1.element.time : $0.offset < $1.offset
@@ -122,9 +124,11 @@ enum TreeBuilder {
             let operations = minute.items.filter { $0.element.kind != .appSwitch }
             var nodes = chunks(operations, by: \.element.appName).map { (time: $0.items[0].element.time, node: app($0.key, $0.items)) }
             let operated = Set(operations.map(\.element.appName))
-            let switches = minute.items.filter { !operated.contains($0.element.appName) }
+            let switches = minute.items.filter {
+                $0.element.kind == .appSwitch && (everySwitch || !operated.contains($0.element.appName))
+            }
             if let newest = switches.first {
-                nodes.append((newest.element.time, TreeNode(id: "s\(heading.text)", content: .active, children: switched(switches))))
+                nodes.append((newest.element.time, TreeNode(id: "s\(heading.text)", content: .active, children: switched(switches, merging: !everySwitch))))
             }
             nodes.sort { $0.time > $1.time }
             roots.append(TreeNode(id: "m\(minute.key)", content: .minute(heading.text), children: nodes.map(\.node)))
@@ -156,8 +160,8 @@ enum TreeBuilder {
     }
 
     /// 「アクティブ」の中身。同じウインドウが続く所は1件にする
-    private static func switched(_ items: [Item]) -> [TreeNode] {
-        chunks(items, by: { [$0.element.appName, $0.element.windowTitle] }).map { group in
+    private static func switched(_ items: [Item], merging: Bool) -> [TreeNode] {
+        chunks(items, by: { [$0.element.appName, $0.element.windowTitle] + (merging ? [] : [String($0.offset)]) }).map { group in
             TreeNode(id: "a\(group.items.last!.offset)",
                      content: .switched(time: group.items.last!.element.time, name: group.key[0], title: group.key[1]))
         }
@@ -166,6 +170,15 @@ enum TreeBuilder {
     /// 押した時に一緒に開く枝。時刻の見出しを開いたら、アプリの中まで見えるようにする。
     static func opening(_ id: String, in roots: [TreeNode]) -> Set<String> {
         Set(roots.first { $0.id == id }?.children.map(\.id) ?? []).union([id])
+    }
+
+    /// 開ける枝の全部
+    static func branches(_ roots: [TreeNode]) -> Set<String> {
+        roots.reduce(into: []) { found, node in
+            guard !node.children.isEmpty else { return }
+            found.insert(node.id)
+            found.formUnion(branches(node.children))
+        }
     }
 
     static func rows(_ roots: [TreeNode], expanded: Set<String>) -> [TreeRow] {

@@ -33,9 +33,16 @@ final class EdgePanelController {
     /// パネルの幅。中身が横にはみ出さないよう、開いている枝に合わせて広げる
     private(set) var width = EdgeGeometry.minWidth
 
+    /// 縁をドラッグして決めた幅。決めていない間は、中身に合わせて自動で変える
+    private(set) var chosenWidth: CGFloat? = {
+        let saved = UserDefaults.standard.double(forKey: widthKey)
+        return saved > 0 ? saved : nil
+    }()
+
     static let slide = Animation.spring(duration: 0.5, bounce: 0.16)
     private static let key = "edgePanelSide"
     private static let delayKey = "edgePanelDelay"
+    private static let widthKey = "panelWidth"
     private static let hotKeyKey = "panelHotKey"
 
     #if DEBUG
@@ -45,6 +52,8 @@ final class EdgePanelController {
     @ObservationIgnored private let model: HistoryModel
     @ObservationIgnored private var panel: NSPanel?
     @ObservationIgnored private var screen: NSScreen?
+    /// 縁をつかんでいる間の、マウスと縁のずれ
+    @ObservationIgnored private var grab: CGFloat?
     @ObservationIgnored private var rowWidths = RowWidths()
     /// 端から出した時だけ、マウスが離れたら引っ込める
     @ObservationIgnored private var openedByEdge = false
@@ -77,6 +86,7 @@ final class EdgePanelController {
             let isEscape = event.keyCode == 53
             let closed = MainActor.assumeIsolated {
                 guard isEscape, let self, self.isOpen, self.panel?.isKeyWindow == true else { return false }
+                if self.model.pinnedSlot != nil, !self.showsSettings { self.model.pinnedSlot = nil; return true }
                 self.hide()
                 return true
             }
@@ -212,13 +222,54 @@ final class EdgePanelController {
     }
 
     private func fittedWidth(on screen: NSScreen) -> CGFloat {
-        EdgeGeometry.fittedWidth(content: rowWidths.widest(model.rows, day: model.dayID), visible: screen.visibleFrame)
+        if let chosenWidth { return EdgeGeometry.fittedWidth(content: chosenWidth, visible: screen.visibleFrame) }
+        return EdgeGeometry.fittedWidth(content: model.look == .timeline ? 0 : rowWidths.widest(model.rows, day: model.dayID), visible: screen.visibleFrame)
+    }
+
+    /// 縁をドラッグしている間の幅。土台のウィンドウを先にいちばん広くしておき、見えている部分だけを動かす
+    /// moved は、つかんでから動いた分。動き始めに気付くまでの間のずれを除くのに使う
+    func dragWidth(moved: CGFloat) {
+        guard isOpen, let screen, let panel else { return }
+        let mouse = NSEvent.mouseLocation.x
+        if grab == nil {
+            let edge = openSide == .left ? screen.frame.minX + EdgeGeometry.margin + width : screen.frame.maxX - EdgeGeometry.margin - width
+            grab = mouse - moved - edge
+            let most = EdgeGeometry.fittedWidth(content: EdgeGeometry.maxWidth, visible: screen.visibleFrame)
+            panel.setFrame(EdgeGeometry.panelFrame(visible: screen.visibleFrame, screen: screen.frame, side: openSide, width: most), display: true)
+        }
+        width = EdgeGeometry.draggedWidth(mouse: mouse, grab: grab ?? 0, screen: screen.frame, visible: screen.visibleFrame, side: openSide)
+    }
+
+    func endDragWidth() {
+        guard grab != nil else { return }
+        grab = nil
+        setChosenWidth(width)
+    }
+
+    /// キー操作や読み上げで、少しずつ変える
+    func stepWidth(by step: CGFloat) {
+        guard let screen else { return }
+        setChosenWidth(EdgeGeometry.fittedWidth(content: width + step, visible: screen.visibleFrame))
+    }
+
+    /// nil は、中身に合わせて自動で変える最初の形に戻す時
+    func setChosenWidth(_ value: CGFloat?) {
+        chosenWidth = value
+        UserDefaults.standard.set(Double(value ?? 0), forKey: Self.widthKey)
+        guard isOpen, let screen, let panel else { return }
+        let next = fittedWidth(on: screen)
+        if next > panel.frame.width - EdgeGeometry.margin * 2 { panel.setFrame(EdgeGeometry.panelFrame(visible: screen.visibleFrame, screen: screen.frame, side: openSide, width: next), display: true) }
+        withAnimation(HistoryModel.spring) { width = next } completion: { [weak self] in
+            // 縮んだ分の透明な所が、下のアプリのクリックを受け止めないよう、土台も合わせる
+            guard let self, isOpen, grab == nil, self.screen == screen else { return }
+            panel.setFrame(frame(on: screen), display: true)
+        }
     }
 
     /// 枝を開いて中身が横に長くなったら、その分だけ広げる。
     /// 縮めるのは次に開く時だけ（見ている間に縮むと、マウスが外に出て引っ込んでしまうため）。
     func widenIfNeeded() {
-        guard isOpen, let screen, let panel else { return }
+        guard isOpen, grab == nil, let screen, let panel else { return }
         let needed = fittedWidth(on: screen)
         guard needed > width else { return }
         // 透明な土台を先に広げておき、見えている部分だけを滑らかに動かす
@@ -287,6 +338,7 @@ private struct EdgePanelView: View {
         .background(.regularMaterial)
         .clipShape(.rect(cornerRadius: 20))
         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.14)) }
+        .overlay(alignment: controller.openSide == .left ? .trailing : .leading) { WidthHandle(controller: controller) }
         .shadow(color: .black.opacity(0.22), radius: 7, y: 2)
         .padding(EdgeGeometry.margin)
         .frame(width: controller.width + EdgeGeometry.margin * 2)
@@ -294,18 +346,27 @@ private struct EdgePanelView: View {
         .offset(x: controller.isOpen || reduceMotion ? 0 : hiddenOffset)
         .opacity(controller.isOpen || !reduceMotion ? 1 : 0)
         .onChange(of: model.rows) { controller.widenIfNeeded() }
+        .onChange(of: model.look) { controller.widenIfNeeded() }
     }
 
     private var history: some View {
         VStack(spacing: 0) {
             header
+            Picker("表示", selection: $model.look.animation(HistoryModel.spring)) {
+                ForEach(HistoryLook.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden()
+            .padding(.horizontal, 16).padding(.top, 8)
             FilterBar(filter: $model.filter, apps: model.appNames, history: model)
                 .padding(.horizontal, 16).padding(.vertical, 8)
             UpdateNotice(updater: model.updater)
             Divider().opacity(0.5)
+            if model.look == .tree, model.focus != nil { focusBar.transition(.opacity) }
             ZStack {
-                if !model.rows.isEmpty {
-                    HistoryTreeView(model: model).id(model.dayID).transition(.opacity)
+                if model.look == .timeline {
+                    HistoryTimelineView(model: model).transition(.opacity)
+                } else if !model.rows.isEmpty {
+                    HistoryTreeView(model: model).id("\(model.dayID)/\(model.focus ?? -1)").transition(.opacity)
                 } else if model.isLoaded {
                     if model.filter.isActive || model.appliedTimes.isActive, !model.dayApps.isEmpty {
                         ContentUnavailableView("該当する記録はありません", systemImage: "line.3.horizontal.decrease.circle")
@@ -316,6 +377,17 @@ private struct EdgePanelView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    /// タイムラインの詳細から来た時に、10分間だけの表示だと分かるようにする帯
+    private var focusBar: some View {
+        HStack(spacing: 8) {
+            Text("\(model.focusLabel) の\(model.focusCount)件を表示中").monospacedDigit()
+            Spacer(minLength: 0)
+            Button("すべて表示") { model.showAll() }.help("この日のすべての記録を表示")
+        }
+        .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 7)
+        .background(.tint.opacity(0.14))
     }
 
     private var hiddenOffset: CGFloat {
@@ -354,5 +426,35 @@ private struct EdgePanelView: View {
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 2)
+    }
+}
+
+/// パネルの内側の縁。ドラッグで幅を変え、ダブルクリックで自動の幅に戻す
+private struct WidthHandle: View {
+    let controller: EdgePanelController
+    @State private var isActive = false
+
+    private var isLeft: Bool { controller.openSide == .left }
+
+    var body: some View {
+        Color.clear
+            .frame(width: 12)
+            .overlay {
+                Capsule().fill(.tint).frame(width: 4, height: 56).opacity(isActive ? 0.9 : 0)
+            }
+            .contentShape(.rect)
+            .padding(.vertical, 20)
+            .offset(x: isLeft ? 4 : -4) // 中身の文字やスクロールバーに重ならないよう、半分は外に出す
+            .onHover { inside in withAnimation(.smooth(duration: 0.18)) { isActive = inside } }
+            .pointerStyle(.frameResize(position: isLeft ? .trailing : .leading))
+            .gesture(TapGesture(count: 2).onEnded { controller.setChosenWidth(nil) })
+            .simultaneousGesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                .onChanged { controller.dragWidth(moved: $0.translation.width) }
+                .onEnded { _ in controller.endDragWidth() })
+            .help("ドラッグで幅を変更、ダブルクリックで自動の幅に戻す")
+            .accessibilityElement()
+            .accessibilityLabel("パネルの幅")
+            .accessibilityValue(controller.chosenWidth == nil ? "自動" : "\(Int(controller.width))")
+            .accessibilityAdjustableAction { controller.stepWidth(by: $0 == .increment ? 40 : -40) }
     }
 }

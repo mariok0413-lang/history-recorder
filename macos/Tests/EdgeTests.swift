@@ -31,6 +31,18 @@ struct EdgeTests {
         #expect(EdgeGeometry.fittedWidth(content: 700.2, visible: main) == 701)
         #expect(EdgeGeometry.fittedWidth(content: 5000, visible: main) == 1200)
         #expect(EdgeGeometry.fittedWidth(content: 5000, visible: second) == 920)
+    }
+
+    @Test func followsTheDraggedEdge() {
+        let screen = CGRect(x: 0, y: 0, width: 1600, height: 900)
+        func width(_ mouse: CGFloat, _ side: EdgeSide, grab: CGFloat = 0) -> CGFloat {
+            EdgeGeometry.draggedWidth(mouse: mouse, grab: grab, screen: screen, visible: screen, side: side)
+        }
+        #expect(width(890, .right) == 700)
+        #expect(width(893, .right, grab: 3) == 700) // つかんだ場所のずれで、幅が飛ばない
+        #expect(width(710, .left) == 700)
+        #expect(width(1500, .right) == EdgeGeometry.minWidth)
+        #expect(width(0, .right) == EdgeGeometry.maxWidth)
         let wide = EdgeGeometry.panelFrame(visible: main, screen: main, side: .right, width: 700)
         #expect(wide.maxX == 1500 && wide.width == 700 + EdgeGeometry.margin * 2)
     }

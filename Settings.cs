@@ -27,6 +27,12 @@ public static class AppSettings
     /// 最初の値は10分（Mac版と共通）。</summary>
     public static int GroupMinutes { get; private set; } = 10;
 
+    /// <summary>記録をタイムラインで見る（最初はツリー）。次に開いた時も同じにする。</summary>
+    public static bool ShowTimeline { get; private set; } = false;
+
+    /// <summary>縁をドラッグして決めたパネルの幅。0 は、中身に合わせて自動で変える（最初の値）。</summary>
+    public static double PanelWidth { get; private set; } = 0;
+
     // アップデート
     /// <summary>新しいバージョンを自動で確認する（最初の値は入）。</summary>
     public static bool AutoUpdateCheck { get; private set; } = true;
@@ -64,6 +70,8 @@ public static class AppSettings
                 && hl[0] is 'H' or 'F' or 'D' or 'Q') HotkeyLetter = hl;
             var gm = Int(root, "GroupMinutes", 10);
             if (gm is 1 or 5 or 10 or 30) GroupMinutes = gm;
+            ShowTimeline = Bool(root, "ShowTimeline", false);
+            PanelWidth = Math.Clamp(Int(root, "PanelWidth", 0), 0, 5000);
             AutoUpdateCheck = Bool(root, "AutoUpdateCheck", true);
             if (root["LastUpdateCheckUtc"]?.GetValue<string>() is string luc
                 && DateTime.TryParse(luc, System.Globalization.CultureInfo.InvariantCulture,
@@ -103,6 +111,8 @@ public static class AppSettings
                 ["UseHotkey"] = UseHotkey,
                 ["HotkeyLetter"] = HotkeyLetter,
                 ["GroupMinutes"] = GroupMinutes,
+                ["ShowTimeline"] = ShowTimeline,
+                ["PanelWidth"] = (int)Math.Round(PanelWidth),
                 ["AutoUpdateCheck"] = AutoUpdateCheck,
                 ["LastUpdateCheckUtc"] = LastUpdateCheckUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
                 ["RecordCopy"] = RecordCopy,
@@ -130,6 +140,8 @@ public static class AppSettings
     public static void SetUseHotkey(bool v) { UseHotkey = v; Save(); }
     public static void SetHotkeyLetter(string v) { HotkeyLetter = v; Save(); }
     public static void SetGroupMinutes(int v) { GroupMinutes = v; Save(); }
+    public static void SetShowTimeline(bool v) { ShowTimeline = v; Save(); }
+    public static void SetPanelWidth(double v) { PanelWidth = v; Save(); }
     public static void SetAutoUpdateCheck(bool v) { AutoUpdateCheck = v; Save(); }
     public static void SetLastUpdateCheckUtc(DateTime v) { LastUpdateCheckUtc = v; Save(); }
     public static void SetRecordCopy(bool v) { RecordCopy = v; Save(); }

@@ -24,6 +24,7 @@ final class HistoryModel {
         didSet {
             guard !times.isReversed, times != appliedTimes else { return }
             appliedTimes = times
+            focus = nil
             if isLoaded { rebuild(followNewest: false) }
         }
     }
@@ -43,6 +44,34 @@ final class HistoryModel {
     private(set) var dayApps: Set<String> = []
     var appNames: [String] { dayApps.union(filter.apps).sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
 
+    /// ツリーとタイムラインのどちらで見せるか。次に開いた時も同じにする
+    var look = HistoryLook(rawValue: UserDefaults.standard.string(forKey: lookKey) ?? "") ?? .tree {
+        didSet {
+            guard look != oldValue else { return }
+            UserDefaults.standard.set(look.rawValue, forKey: Self.lookKey)
+            pinnedSlot = nil
+            if look == .timeline {
+                if focus != nil { focus = nil; rebuild(followNewest: false) }
+                loadDays()
+            }
+        }
+    }
+    /// タイムラインの日付の一覧と、表示中の日の棒
+    private(set) var days: [DayCount] = []
+    private(set) var slots: [TimeSlot] = []
+    /// 棒を押して、開いたままにしている時間
+    var pinnedSlot: Int?
+    /// ツリーで見せたい見出し
+    var revealed: String?
+    /// タイムラインの詳細から来た時に、ツリーをその10分間だけにしている時間（0時からの分）
+    private(set) var focus: Int?
+    private(set) var focusCount = 0
+    var focusLabel: String { focus.map { TimeSlot(start: $0).label } ?? "" }
+
+    @ObservationIgnored private var dayTally: Tally?
+    @ObservationIgnored private var dayTurn = 0
+    /// 今の絞り込みで数えた結果。記録が増えた時は、全部を数え直さずに足す
+    @ObservationIgnored private var counted: (filter: TreeFilter, times: DayTimes, days: [DayCount], hours: ClosedRange<Int>)?
     @ObservationIgnored private let store = Store.standard
     @ObservationIgnored private let recorder: Recorder
     @ObservationIgnored private var events: [HistoryEvent] = []
@@ -62,6 +91,7 @@ final class HistoryModel {
 
     static let spring = Animation.smooth(duration: 0.42, extraBounce: 0.04)
     private static let intervalKey = "groupMinutes"
+    private static let lookKey = "historyLook"
     private static let guideKey = "didShowPermissionGuide"
 
     init() {
@@ -84,6 +114,7 @@ final class HistoryModel {
         started = true
         do { try store.prepare() } catch { report(error) }
         load(day: .now)
+        if look == .timeline { loadDays() }
         if Store.sampleRoot != nil { return }
 
         if needsFirstGuide {
@@ -121,6 +152,7 @@ final class HistoryModel {
             await previous?.value
             await Self.delete(store, before: limit)
             if day < limit { load(day: day) } // 消した日を見ていたら、表示も合わせる
+            reloadDays()
         }
     }
 
@@ -145,6 +177,7 @@ final class HistoryModel {
         for event in held { recorded(event) }
         held = []
         load(day: day)
+        reloadDays()
         return count
     }
 
@@ -165,6 +198,7 @@ final class HistoryModel {
         do {
             try store.append(event)
             written += 1
+            count(event)
             if errorMessage != nil { withAnimation(Self.spring) { errorMessage = nil } }
         } catch {
             report(error)
@@ -174,9 +208,9 @@ final class HistoryModel {
             show(day: event.time, forward: true)
             return
         }
-        guard Calendar.current.isDate(event.time, inSameDayAs: day), isLoaded else { return }
-        events.append(event)
-        guard refresh == nil else { return }
+        let isShown = Calendar.current.isDate(event.time, inSameDayAs: day) && isLoaded
+        if isShown { events.append(event) }
+        guard isShown || look == .timeline, refresh == nil else { return }
         refresh = Task {
             try? await Task.sleep(for: .milliseconds(350)) // 続けて起きた操作はまとめて反映する
             refresh = nil
@@ -210,6 +244,8 @@ final class HistoryModel {
 
     private func show(day next: Date, forward: Bool) {
         movingForward = forward
+        pinnedSlot = nil
+        focus = nil
         withAnimation(Self.spring) {
             isLoaded = false
             rows = []
@@ -241,8 +277,18 @@ final class HistoryModel {
 
     private func rebuild(followNewest: Bool) {
         let previous = roots.first
-        roots = TreeBuilder.build(events, filter: filter, in: appliedTimes.span(on: day), every: interval)
         dayApps = Set(events.filter { !$0.isBackgroundSwitch }.map(\.appName).filter { !$0.isEmpty })
+        if let focus {
+            // 詳細に出ていた物と同じ中身を、全部開いて見せる
+            let known = followNewest ? TreeBuilder.branches(roots) : []
+            let shown = focusSpan(focus)
+            roots = TreeBuilder.build(events, filter: filter, in: shown, every: .ten, everySwitch: true)
+            focusCount = events.count { !$0.isBackgroundSwitch && filter.accepts($0) && shown.contains($0.time) }
+            expanded.formUnion(TreeBuilder.branches(roots).subtracting(known))
+            withAnimation(Self.spring) { rows = TreeBuilder.rows(roots, expanded: expanded) }
+            return rebuildTimeline()
+        }
+        roots = TreeBuilder.build(events, filter: filter, in: appliedTimes.span(on: day), every: interval)
         // 一番新しい時刻は開いておく。前の時刻を閉じていた人には、勝手に開いて見せない。
         if let newest = roots.first {
             let follow = !followNewest || previous.map { expanded.contains($0.id) } ?? true
@@ -255,12 +301,104 @@ final class HistoryModel {
             }
         }
         withAnimation(Self.spring) { rows = TreeBuilder.rows(roots, expanded: expanded) }
+        rebuildTimeline()
     }
 
     func toggle(_ row: TreeRow) {
         guard row.isExpandable else { return }
         if expanded.remove(row.id) == nil { expanded.formUnion(TreeBuilder.opening(row.id, in: roots)) }
         withAnimation(Self.spring) { rows = TreeBuilder.rows(roots, expanded: expanded) }
+    }
+
+    // MARK: - タイムライン
+
+    /// 日付の一覧のための集計。タイムラインを初めて開いた時に読み、後は記録のたびに足す
+    private func loadDays() {
+        guard dayTally == nil else { return rebuildTimeline() }
+        let store = store, turn = dayTurn
+        Task {
+            var loaded: Tally, before: Int
+            repeat {
+                before = written
+                loaded = await Self.tally(store)
+            } while before != written
+            guard turn == dayTurn else { return } // 読んでいる間に記録が消された。新しい方の集計に任せる
+            dayTally = loaded
+            counted = nil
+            rebuildTimeline()
+        }
+    }
+
+    private func reloadDays() {
+        dayTally = nil
+        counted = nil
+        dayTurn += 1
+        if look == .timeline { loadDays() }
+    }
+
+    private func count(_ event: HistoryEvent) {
+        guard dayTally != nil else { return }
+        dayTally?.add(event)
+        guard var now = counted, !event.isBackgroundSwitch else { return }
+        let day = Calendar.current.startOfDay(for: event.time), minutes = DayTimes.minutes(event.time)
+        let accepted = now.filter.accepts(event) && now.times.contains(minutes: minutes)
+        if let i = now.days.firstIndex(where: { $0.day == day }) {
+            now.days[i].count += accepted ? 1 : 0
+        } else {
+            now.days.append(DayCount(day: day, id: Timestamp.dayName(day), count: accepted ? 1 : 0))
+        }
+        // 初めての記録の時は、仮の時間の範囲を使っているので数え直す
+        counted = now.days.count == 1 ? nil : now
+        counted?.hours = min(now.hours.lowerBound, minutes / 60)...max(now.hours.upperBound, minutes / 60)
+    }
+
+    private func rebuildTimeline() {
+        guard look == .timeline, let dayTally else { return }
+        if counted == nil || counted!.filter != filter || counted!.times != appliedTimes {
+            counted = (filter, appliedTimes, dayTally.days(filter, times: appliedTimes), dayTally.hours ?? 9...18)
+        }
+        guard let counted else { return }
+        // 今日と表示中の日は、記録がなくても選べるように並べる
+        var list = counted.days
+        for extra in [Date.now, day].map(Calendar.current.startOfDay) where !list.contains(where: { $0.day == extra }) {
+            list.append(DayCount(day: extra, id: Timestamp.dayName(extra), count: 0))
+        }
+        list.sort { $0.day > $1.day }
+        withAnimation(Self.spring) {
+            days = list
+            // 読んでいる途中は、前の日の棒を残しておく（一度消えてちらつかないようにするため）
+            if isLoaded { slots = Timeline.slots(events, filter: filter, in: appliedTimes.span(on: day), hours: counted.hours) }
+        }
+        if let pinnedSlot, slots.first(where: { $0.start == pinnedSlot })?.events.isEmpty != false { self.pinnedSlot = nil }
+    }
+
+    /// タイムラインの詳細に出ている記録だけを、ツリーで全部開いて見せる
+    func reveal(_ slot: TimeSlot) {
+        guard !slot.events.isEmpty else { return }
+        // 先に中身を入れ替える。切り替えと同時に変えると、前のツリーが残って見えることがあるため
+        focus = slot.start
+        expanded = []
+        rebuild(followNewest: false)
+        withAnimation(Self.spring) { look = .tree }
+    }
+
+    /// 10分間だけの表示をやめて、その日の全部に戻る。見ていた時刻が見える所まで送る
+    func showAll() {
+        guard let start = focus else { return }
+        focus = nil
+        expanded = []
+        let time = events.filter { !$0.isBackgroundSwitch && filter.accepts($0) && focusSpan(start).contains($0.time) }.map(\.time).max()
+        rebuild(followNewest: false)
+        guard let time else { return }
+        let id = "m\(interval.heading(time).start)"
+        expanded.formUnion(TreeBuilder.opening(id, in: roots))
+        withAnimation(Self.spring) { rows = TreeBuilder.rows(roots, expanded: expanded) }
+        revealed = id
+    }
+
+    /// その10分間と、日時の絞り込みの両方に入る時間
+    private func focusSpan(_ start: Int) -> TimeSpan {
+        DayTimes(from: max(start, appliedTimes.from), until: min(start + Timeline.step - 1, appliedTimes.until)).span(on: day)
     }
 
     func imageURL(_ name: String) -> URL? { store.imageURL(name) }

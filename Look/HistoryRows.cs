@@ -85,6 +85,22 @@ public static class EventText
         return (whole, "");
     }
 
+    /// <summary>狭い所に添える「どこから → どこへ」。同じアプリの中で動かした時は、アプリ名の代わりに場所を出す
+    /// （Mac版の route と同じ決まり）。</summary>
+    public static string? Route(HistoryEvent ev)
+    {
+        if (ev.Kind != EventKind.DragDrop || Dragged((ev.Detail ?? "").Trim()) is not { } drag) return null;
+        static (string App, string Spot) Parts(string place)
+        {
+            var at = place.IndexOf('「');
+            return at < 0 ? (place.Trim(), "") : (place[..at].Trim(), place[(at + 1)..].TrimEnd('」', ' '));
+        }
+        var ends = drag.Note.Split('\n')[0].Split(" → ", 2);
+        var (from, to) = (Parts(ends[0]), Parts(ends[1]));
+        return from.App == to.App && from.Spot.Length > 0 && to.Spot.Length > 0 && from.Spot != to.Spot
+            ? $"{from.Spot} → {to.Spot}" : $"{from.App} → {to.App}";
+    }
+
     /// <summary>運んだ物の名前と、「どこから → どこへ」や前後のパスの文。場所を残していない古い記録では null。</summary>
     private static (string Title, string Note)? Dragged(string detail)
     {

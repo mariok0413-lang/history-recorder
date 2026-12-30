@@ -99,12 +99,52 @@ public static class Store
         catch { /* 掃除の失敗で本体を落とさない */ }
     }
 
+    /// <summary>記録のファイルを1行ずつ読む。読んでいる間も記録を書き足せるように開く
+    /// （普通に開くと、ちょうどその時に来た記録が書けずに抜けてしまうため）。</summary>
+    private static IEnumerable<string> Lines(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        while (reader.ReadLine() is { } line) yield return line;
+    }
+
+    /// <summary>集計に使う所だけを読むための形</summary>
+    private sealed class Stamp
+    {
+        public DateTime Time { get; set; }
+        public EventKind Kind { get; set; }
+        public string AppName { get; set; } = "";
+    }
+
+    /// <summary>全部の日の件数を集計する（タイムラインの日付の一覧用）。</summary>
+    public static DayTally Tally()
+    {
+        var tally = new DayTally();
+        foreach (var file in AllLogFiles())
+        {
+            try
+            {
+                foreach (var line in Lines(file))
+                {
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    try
+                    {
+                        if (JsonSerializer.Deserialize<Stamp>(line, JsonOpts) is { } s) tally.Add(s.Time, s.AppName, s.Kind);
+                    }
+                    catch { /* 壊れた行は読み飛ばす */ }
+                }
+            }
+            catch { /* 読めないファイルは読み飛ばす */ }
+        }
+        return tally;
+    }
+
     public static List<HistoryEvent> LoadDay(DateTime day)
     {
         var result = new List<HistoryEvent>();
         var path = LogPathFor(day);
         if (!File.Exists(path)) return result;
-        foreach (var line in File.ReadLines(path, Encoding.UTF8))
+        foreach (var line in Lines(path))
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
             try
@@ -140,7 +180,7 @@ public static class Store
         {
             try
             {
-                foreach (var line in File.ReadLines(file, Encoding.UTF8))
+                foreach (var line in Lines(file))
                 {
                     if (string.IsNullOrWhiteSpace(line)) continue;
                     try

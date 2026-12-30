@@ -21,6 +21,7 @@ public static class Look {
   public static int Owner(int x, int y) { uint pid; GetWindowThreadProcessId(WindowFromPoint(new P { X = x, Y = y }), out pid); return (int)pid; }
   public static void Told() { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 500, out r); }
   public static void Click(int x, int y) { Move(x, y); Thread.Sleep(60); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
+  public static void Drag(int x, int y, int to) { Move(x, y); Thread.Sleep(80); mouse_event(2, 0, 0, 0, IntPtr.Zero); for (var i = 1; i <= 12; i++) { Move(x + (to - x) * i / 12, y); Thread.Sleep(15); } mouse_event(4, 0, 0, 0, IntPtr.Zero); }
   public static void Wheel(int d) { mouse_event(0x800, 0, 0, d, IntPtr.Zero); }
   public static void Keys(params byte[] ks) { foreach (var k in ks) keybd_event(k, 0, 0, IntPtr.Zero); Array.Reverse(ks); foreach (var k in ks) keybd_event(k, 0, 2, IntPtr.Zero); }
   static Bitmap Grab() { var s = Screen; var w = Math.Min(s.Width, 760); var b = new Bitmap(w, s.Height, PixelFormat.Format24bppRgb); using (var g = Graphics.FromImage(b)) g.CopyFromScreen(s.Right - w, 0, 0, 0, b.Size); return b; }
@@ -75,6 +76,25 @@ Add-Event $t.AddSeconds(280) 3 'chrome' '天気' '「閉じる」をクリック
 Add-Event $t.AddSeconds(340) 7 'explorer' 'ドキュメント' 'ファイル：写真.png（デスクトップ → ドキュメント）' "写真.png`n`nどこから：explorer「デスクトップ」`nどこへ：explorer「ドキュメント」`n移した先：C:\Users\sample\Documents\写真.png" $null
 [IO.File]::WriteAllLines("$root\logs\$($day.ToString('yyyy-MM-dd')).jsonl", $lines)
 
+if ($Part -eq 'c') {
+  # 日付がとても多い時の重さも見るため、もっと前の700日にも1件ずつ置く
+  if ($Part -eq 'c') { foreach ($back in 40..739) { $lines.Clear(); $d = $day.AddDays(-$back); Add-Event $d.AddMinutes(600) 3 'chrome' '見本の窓 1' '「次へ」をクリック' '次へ' $null; [IO.File]::WriteAllLines("$root\logs\$($d.ToString('yyyy-MM-dd')).jsonl", $lines) } }
+  # タイムライン用：前の日の8時〜22時に、量の違う記録を置く
+  $rand = New-Object Random 5
+  foreach ($back in 1, 2, 4, 5, 33) {
+    $lines.Clear(); $d = $day.AddDays(-$back)
+    Add-Event $d.AddMinutes(1325).AddSeconds(5) 7 'explorer' 'ドキュメント' 'ファイル：写真.png（デスクトップ → ドキュメント）' "写真.png`n`nどこから：explorer「デスクトップ」`nどこへ：explorer「ドキュメント」`n移した先：C:\Users\sample\Documents\写真.png" $null
+    Add-Event $d.AddMinutes(1325).AddSeconds(9) 7 'explorer' 'ドキュメント' 'ファイル：とても長い名前の見積書.pdf（ドキュメント → notepad）' "とても長い名前の見積書.pdf`n`nどこから：explorer「ドキュメント」`nどこへ：notepad" $null
+    $list = foreach ($s in 48..137) { $n = [int]([Math]::Pow($rand.NextDouble(), 3) * 40 / $back) + ($s % 3 -eq 0); if ($n -gt 0) { 1..$n | % { $d.AddMinutes($s * 10).AddSeconds($rand.Next(600)) } } }
+    foreach ($t2 in ($list | Sort-Object)) {
+      $k = (3, 3, 3, 1, 2, 6, 7, 0)[$rand.Next(8)]; $a = ('chrome', 'notepad', 'explorer')[$rand.Next(3)]
+      Add-Event $t2 $k $a "見本の窓 $($rand.Next(4))" $(if ($k -eq 0) { '' } elseif ($k -eq 3) { '「次へ」をクリック' } else { 'とても長い見本の文章で、途中で省略される様子を見るためのもの' }) $(if ($k -eq 0) { '' } else { 'とても長い見本の文章で、途中で省略される様子を見るためのもの' }) $null
+    }
+    [IO.File]::WriteAllLines("$root\logs\$($d.ToString('yyyy-MM-dd')).jsonl", $lines)
+    "$($d.ToString('M月d日')) $($lines.Count)件" | Tee-Object "$Out\log-c.txt" -Append
+  }
+}
+
 function Set-Dark($on) {
   $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
   if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
@@ -126,7 +146,7 @@ Press '設定'; Start-Sleep 1; [Look]::Shot("$Out\16-dark-settings.png"); Press 
 Panel-Open; Start-Sleep 1
 # 途中で何度も切り替えても、最後の形に落ち着くか
 1..5 | % { Panel-Open; Start-Sleep -m 120 }; Start-Sleep 1; [Look]::Shot("$Out\19-after-flips.png"); Panel-Open; Start-Sleep 1; [Look]::Shot("$Out\20-after-flips2.png")
-} else {
+} elseif ($Part -eq 'b') {
 Press "$($day.ToString('yyyy/MM/dd')) 00:30*"; Start-Sleep 1
 Press "$($day.ToString('yyyy/MM/dd')) 00:00*" ; [Look]::Film("$Out\30-open-many.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\31-many.png")
 "左の透明な所を押せる（False が正しい）：$([Look]::Owner(60, 600) -eq $app.Id)　パネルの上（True が正しい）：$([Look]::Owner($right - 200, 600) -eq $app.Id)" | Tee-Object "$Out\log-b.txt" -Append
@@ -140,6 +160,39 @@ Press 'ピン留め'; [Look]::Click(120, 740); [Look]::Film("$Out\37-live.png", 
 Press '*日時：すべて*'; Start-Sleep 1; [Look]::Shot("$Out\39-time.png"); Press '*日時：すべて*'; Start-Sleep 1
 Press '*操作：すべて*'; Start-Sleep 1; Press 'コピー'; Start-Sleep 1; [Look]::Shot("$Out\40-filtered.png"); Press '解除'; Start-Sleep 1; [Look]::Shot("$Out\41-cleared.png")
 Press '記録中*'; Start-Sleep 1; [Look]::Shot("$Out\42-paused.png")
+} else {
+Press 'タイムライン'; [Look]::Film("$Out\50-to-timeline.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\51-today.png")
+$name = "$($day.AddDays(-1).ToString('M月d日'))、*"
+Press $name; [Look]::Film("$Out\52-day.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\53-day.png")
+$g = Find-Part '時刻ごとの記録*'
+"棒の場所 $g" | Tee-Object "$Out\log-c.txt" -Append
+foreach ($at in 0.04, 0.15, 0.34, 0.6) { [Look]::Move([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep -m 500; [Look]::Shot("$Out\54-hover-$at.png"); if (Find-Part '時刻ごとの記録 *件') { "なぞった：$at" | Tee-Object "$Out\log-c.txt" -Append } }
+# 上から順に動かして、記録のある棒を探して押す
+foreach ($at in 0.13, 0.137, 0.144, 0.15, 0.157, 0.164) { [Look]::Click([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep -m 300; if (Find-Part '閉じる') { break } }
+[Look]::Move(200, 400); Start-Sleep 1; [Look]::Shot("$Out\55-pinned.png")
+[Look]::Keys(0x1B); Start-Sleep 1; [Look]::Shot("$Out\56-esc.png")
+[Look]::Click([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep 1
+Press 'ツリーで表示'; Start-Sleep 1; [Look]::Shot("$Out\57-tree.png")
+Press 'すべて表示'; Start-Sleep 1; [Look]::Shot("$Out\57b-all.png")
+Press 'タイムライン'; Start-Sleep 1
+Press '*操作：すべて*'; Start-Sleep 1; Press 'コピー'; Start-Sleep 1; [Look]::Shot("$Out\58-filtered.png"); Press '解除'; Start-Sleep 1; Press '*操作：すべて*'; Start-Sleep 1
+Set-Dark $true; Start-Sleep 1; [Look]::Move([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep 1; [Look]::Shot("$Out\59-dark.png")
+[Look]::Keys(0x1B); Start-Sleep 1; Panel-Open; Start-Sleep 2; [Look]::Shot("$Out\60-reopen.png")
+[Look]::Move($right - 420, 600); 1..12 | % { [Look]::Wheel(-600); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\61-days-scrolled.png")
+# 縁をドラッグして幅を変え、開き直しても同じ幅か、ダブルクリックで戻るか
+function Wide { $r = Find-Part 'パネルの幅'; [int]($right - 12 - $r.X - 4) }
+"最初の幅 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
+$r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 812); Start-Sleep 1; [Look]::Shot("$Out\62-wide.png")
+"800にした幅 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
+Press 'ツリー'; Start-Sleep 1; [Look]::Shot("$Out\63-wide-tree.png")
+[Look]::Keys(0x1B); Start-Sleep 1; Panel-Open; Start-Sleep 2
+"開き直した幅 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
+$r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 100); Start-Sleep 1
+"狭くし過ぎた時 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
+$r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 712); Start-Sleep 1
+"700にした幅 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
+$r = Find-Part 'パネルの幅'; [Look]::Click([int]($r.X + 6), 400); [Look]::Click([int]($r.X + 6), 400); Start-Sleep 1
+"ダブルクリックの後 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
 }
 "生きている：$(-not $app.HasExited)　メモリ：$([int]((Get-Process -Id $app.Id).WorkingSet64 / 1MB))MB" | Tee-Object "$Out\log.txt" -Append
 if ($app.HasExited) { throw '途中で落ちた' }
