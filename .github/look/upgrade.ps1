@@ -38,7 +38,7 @@ $lines = 1..50 | % { @{ Time = $day.Date.AddDays(-1).AddHours(9).AddMinutes($_).
 $b = New-Object Drawing.Bitmap 200, 120; $b.Save("$data\img\s1.png"); $b.Dispose()
 [IO.File]::WriteAllText("$data\settings.json", '{"FirstRunNoticeShown":true,"EdgeShow":false,"EdgeDelayMs":1000,"UseHotkey":true,"HotkeyLetter":"H","GroupMinutes":30,"AutoUpdateCheck":false,"RecordCopy":true,"RecordCut":false,"RecordAllClicks":true,"AutoDeleteDays":90,"ExcludedApps":["SampleSecret"]}')
 if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
-Set-ItemProperty $run HistoryRecorder "`"$exe`""
+Set-ItemProperty $run HistoryRecorder "`"$exe`" /autostart"
 $logHash = (Get-FileHash $log).Hash; $imgHash = (Get-FileHash "$data\img\s1.png").Hash
 Start-Process $exe; Start-Sleep 4
 Check '更新の前に、前の版が動いている' ((Running).Count -eq 1)
@@ -52,7 +52,7 @@ Check '本体の版' ((Installed) -like "$Version*")
 Check '「アプリと機能」の版' ((Get-ItemProperty $reg).DisplayVersion -eq $Version)
 Check '記録がそのまま' ((Get-FileHash $log).Hash -eq $logHash)
 Check '画像がそのまま' ((Get-FileHash "$data\img\s1.png").Hash -eq $imgHash)
-Check '自動起動がそのまま' ((Auto) -eq "`"$exe`"")
+Check '自動起動がそのまま（ログインした時にパネルは出さない）' ((Auto) -eq "`"$exe`" /autostart")
 Check '古い本体が残っていない' (-not (Test-Path "$exe.old"))
 [K]::Keys(0x11, 0x12, 0x48); Start-Sleep 3; Shot '2-updated-panel'
 # タイムラインに切り替えて、設定が保存し直される時に前の設定が残るか
@@ -79,7 +79,7 @@ $box.Toggle()
 Press $p.Id @('インストール', 'Install'); Start-Sleep 5; Shot '6-done'
 Press $p.Id @('完了', 'Done')
 Check '入れ直した版が開く' (Wait-For 30 { $p.HasExited -and (Running).Count -eq 1 })
-Check '登録場所が無くても、選んだ自動起動がオンになる' ((Auto) -eq "`"$exe`"")
+Check '登録場所が無くても、選んだ自動起動がオンになる' ((Auto) -eq "`"$exe`" /autostart")
 Check 'スタートメニューにある' (Test-Path $link)
 Start-Sleep 3; Check '開いたまま落ちない' ((Running).Count -eq 1)
 Running | Stop-Process -Force

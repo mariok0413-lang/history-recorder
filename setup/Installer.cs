@@ -86,7 +86,7 @@ public static class Installer
                 if (run is not null)
                 {
                     if (autoStart)
-                        run.SetValue(Paths.RunValueName, $"\"{Paths.AppExe}\"");
+                        run.SetValue(Paths.RunValueName, $"\"{Paths.AppExe}\" /autostart"); // アプリの設定でオンにした時と同じ形（パネルは出さない）
                     else
                         run.DeleteValue(Paths.RunValueName, throwOnMissingValue: false);
                 }
