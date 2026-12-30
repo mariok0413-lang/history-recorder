@@ -1,8 +1,164 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:HistoryRecorder"
              x:Class="HistoryRecorder.App"
-             RequestedThemeVariant="Light">
+             RequestedThemeVariant="Default">
+  <!-- 色は全部ここで決める。明るい・暗いは Windows の設定に合わせて自動で変わる。
+       画面の側では、色の番号を直接書かず、ここの名前を使う -->
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="PanelEdgeBrush" Color="#24000000" />
+          <SolidColorBrush x:Key="CardBrush" Color="#F6F6F7" />
+          <SolidColorBrush x:Key="ChipBrush" Color="#EDEDEF" />
+          <SolidColorBrush x:Key="HoverBrush" Color="#0F000000" />
+          <SolidColorBrush x:Key="LineBrush" Color="#16000000" />
+          <SolidColorBrush x:Key="GuideBrush" Color="#BDBDC2" />
+          <SolidColorBrush x:Key="TextBrush" Color="#1D1D1F" />
+          <SolidColorBrush x:Key="SecondaryBrush" Color="#707076" />
+          <SolidColorBrush x:Key="ActiveBrush" Color="#6155F5" />
+          <SolidColorBrush x:Key="RecordingBrush" Color="#FF383C" />
+          <SolidColorBrush x:Key="WarningBrush" Color="#C25A00" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#D70015" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="PanelBrush" Color="#1E1E1F" />
+          <SolidColorBrush x:Key="PanelEdgeBrush" Color="#2EFFFFFF" />
+          <SolidColorBrush x:Key="CardBrush" Color="#29292B" />
+          <SolidColorBrush x:Key="ChipBrush" Color="#323235" />
+          <SolidColorBrush x:Key="HoverBrush" Color="#14FFFFFF" />
+          <SolidColorBrush x:Key="LineBrush" Color="#1CFFFFFF" />
+          <SolidColorBrush x:Key="GuideBrush" Color="#5C5C61" />
+          <SolidColorBrush x:Key="TextBrush" Color="#F2F2F4" />
+          <SolidColorBrush x:Key="SecondaryBrush" Color="#A0A0A6" />
+          <SolidColorBrush x:Key="ActiveBrush" Color="#7D7AFF" />
+          <SolidColorBrush x:Key="RecordingBrush" Color="#FF4245" />
+          <SolidColorBrush x:Key="WarningBrush" Color="#FF9230" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#FF6961" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
   <Application.Styles>
     <FluentTheme />
+
+    <Style Selector="TextBlock.icon">
+      <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+    </Style>
+
+    <!-- 枝の行：普段は何もなく、マウスを置くと薄く色が付く -->
+    <Style Selector="Button.row">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="7">
+            <ContentPresenter Content="{TemplateBinding Content}" VerticalContentAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.row:pointerover"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
+
+    <Style Selector="Button.picture">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate><ContentPresenter Content="{TemplateBinding Content}" /></ControlTemplate>
+      </Setter>
+    </Style>
+
+    <Style Selector="Button.link">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Foreground" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Background="Transparent" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" />
+        </ControlTemplate>
+      </Setter>
+    </Style>
+
+    <!-- 上の段の、枠のない小さなボタン -->
+    <Style Selector="Button.plain">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
+      <Setter Property="Padding" Value="7,4" />
+      <Setter Property="MinHeight" Value="28" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="7">
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                              Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.plain:pointerover"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
+    <Style Selector="Button.plain:disabled"><Setter Property="Opacity" Value="0.35" /></Style>
+
+    <!-- 絞り込みの、丸いボタン -->
+    <Style Selector="Button.chip">
+      <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="13" Height="26" Padding="11,0">
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.chip:pointerover"><Setter Property="Opacity" Value="0.8" /></Style>
+    <Style Selector="Button.chip TextBlock">
+      <Setter Property="MaxWidth" Value="190" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <!-- キーボードで選んでいる時の印 -->
+    <Style Selector="Button.row:focus-visible, Button.plain:focus-visible, Button.chip:focus-visible">
+      <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+    </Style>
+
+    <!-- 設定の、1まとまりの箱と、その中の行 -->
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="12,20,0,7" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="12,0" />
+    </Style>
+    <Style Selector="Border.item">
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="Padding" Value="0,4" />
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+    <Style Selector="Border.item.first"><Setter Property="BorderThickness" Value="0" /></Style>
+    <Style Selector="Border.item TextBlock"><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    <Style Selector="Border.well">
+      <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="10" />
+    </Style>
+    <Style Selector="TextBlock.note">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- 「オン／オフ」の文字は出さず、つまみだけにする -->
+    <Style Selector="ToggleSwitch">
+      <Setter Property="OnContent" Value="{x:Null}" />
+      <Setter Property="OffContent" Value="{x:Null}" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Margin" Value="0,-4" />
+    </Style>
   </Application.Styles>
 </Application>

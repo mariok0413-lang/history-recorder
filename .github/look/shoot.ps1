@@ -1,0 +1,116 @@
+﻿# 作り物の記録を置いて History Recorder を動かし、画面を写す（自動の確認用。人の記録は使わない）
+param([string]$Exe, [string]$Out)
+$ErrorActionPreference = 'Stop'
+New-Item -ItemType Directory -Force $Out | Out-Null
+Add-Type -ReferencedAssemblies System.Drawing, System.Windows.Forms -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Diagnostics; using System.Drawing; using System.Drawing.Imaging;
+using System.Runtime.InteropServices; using System.Threading;
+public static class Look {
+  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern void mouse_event(uint f, uint x, uint y, int d, IntPtr e);
+  [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
+  [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint p, IntPtr v, uint f);
+  public static void Prepare() { SetProcessDPIAware(); SystemParametersInfoW(0x1043, 0, (IntPtr)1, 0); }
+  public static Rectangle Screen { get { return System.Windows.Forms.Screen.PrimaryScreen.Bounds; } }
+  public static void Move(int x, int y) { SetCursorPos(x, y); mouse_event(1, 0, 0, 0, IntPtr.Zero); }
+  public static void Click(int x, int y) { Move(x, y); Thread.Sleep(60); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
+  public static void Wheel(int d) { mouse_event(0x800, 0, 0, d, IntPtr.Zero); }
+  public static void Keys(params byte[] ks) { foreach (var k in ks) keybd_event(k, 0, 0, IntPtr.Zero); Array.Reverse(ks); foreach (var k in ks) keybd_event(k, 0, 2, IntPtr.Zero); }
+  static Bitmap Grab() { var s = Screen; var w = Math.Min(s.Width, 760); var b = new Bitmap(w, s.Height, PixelFormat.Format24bppRgb); using (var g = Graphics.FromImage(b)) g.CopyFromScreen(s.Right - w, 0, 0, 0, b.Size); return b; }
+  public static void Shot(string path) { using (var b = Grab()) b.Save(path, ImageFormat.Png); }
+  // 動きの途中を続けて写し、横に並べた1枚にする
+  public static void Film(string path, int count, int every) {
+    var list = new List<Bitmap>(); var times = new List<long>(); var w = Stopwatch.StartNew();
+    for (var i = 0; i < count; i++) { while (w.ElapsedMilliseconds < i * every) Thread.Sleep(1); times.Add(w.ElapsedMilliseconds); list.Add(Grab()); }
+    const int k = 2; int cw = list[0].Width / k, ch = list[0].Height / k, cols = 6, rows = (count + cols - 1) / cols;
+    using (var sheet = new Bitmap(cw * cols, (ch + 16) * rows)) { using (var g = Graphics.FromImage(sheet)) { g.Clear(Color.White);
+      for (var i = 0; i < count; i++) { int x = i % cols * cw, y = i / cols * (ch + 16); g.DrawString(times[i] + "ms", SystemFonts.DefaultFont, Brushes.Black, x, y); g.DrawImage(list[i], x, y + 16, cw, ch); } }
+      sheet.Save(path, ImageFormat.Png); }
+    foreach (var b in list) b.Dispose(); }
+}
+'@
+[Look]::Prepare()
+$screen = [Look]::Screen
+"画面 $screen" | Tee-Object "$Out\log.txt"
+
+# 作り物の記録
+$root = Join-Path $env:APPDATA 'HistoryRecorder'
+New-Item -ItemType Directory -Force "$root\logs", "$root\img" | Out-Null
+Add-Type -AssemblyName System.Drawing
+foreach ($n in 1..3) {
+  $b = New-Object Drawing.Bitmap 560, 360
+  $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::FromArgb(235, 238, 245))
+  $f = New-Object Drawing.Font 'Segoe UI', 22
+  $g.DrawString("Sample page $n", $f, [Drawing.Brushes]::Black, 170, 90)
+  $g.FillRectangle([Drawing.Brushes]::SteelBlue, 200, 160, 160, 50)
+  $g.DrawRectangle((New-Object Drawing.Pen ([Drawing.Color]::OrangeRed), 3), 198, 158, 164, 54)
+  $b.Save("$root\img\s$n.png"); $g.Dispose(); $b.Dispose()
+}
+$day = (Get-Date).Date
+$lines = New-Object Collections.Generic.List[string]
+function Add-Event($time, $kind, $app, $title, $summary, $detail, $image) {
+  $lines.Add((@{ Time = $time.ToString('yyyy-MM-ddTHH:mm:ss.fff'); Kind = $kind; AppName = $app; WindowTitle = $title; Summary = $summary; Detail = $detail; ImageFile = $image } | ConvertTo-Json -Compress))
+}
+# 前の時間帯（たくさん）と、見本の時間帯。日付をまたがないよう、0時台に置く
+foreach ($i in 0..199) { Add-Event $day.AddMinutes(1).AddSeconds($i * 2) 3 'chrome' "ページ $($i % 5)" "「ボタン $i」をクリック" "ボタン $i" "s$(1 + $i % 3).png" }
+$t = $day.AddMinutes(30)
+Add-Event $t.AddSeconds(61) 0 'Notion' '' '' '' $null
+Add-Event $t.AddSeconds(80) 0 'Calendar' '12月' '' '' $null
+Add-Event $t.AddSeconds(125) 3 'chrome' '天気' '「検索」をクリック' '検索' 's1.png'
+Add-Event $t.AddSeconds(134) 3 'chrome' 'ニュース' '「次へ」をクリック' '次へ' 's2.png'
+Add-Event $t.AddSeconds(192) 1 'chrome' 'ニュース' '見本の文章です' "見本の文章です`n2行目もあります" $null
+Add-Event $t.AddSeconds(248) 6 'explorer' 'ドキュメント' 'ファイル：メモ.txt' 'C:\Users\sample\Documents\メモ.txt' $null
+Add-Event $t.AddSeconds(260) 2 'explorer' 'ドキュメント' '貼り付け：見積書.pdf' 'C:\Users\sample\Documents\見積書.pdf' $null
+Add-Event $t.AddSeconds(340) 7 'explorer' 'ドキュメント' 'ファイル：写真.png（デスクトップ → ドキュメント）' "写真.png`n`nどこから：explorer「デスクトップ」`nどこへ：explorer「ドキュメント」`n移した先：C:\Users\sample\Documents\写真.png" $null
+[IO.File]::WriteAllLines("$root\logs\$($day.ToString('yyyy-MM-dd')).jsonl", $lines)
+
+function Set-Dark($on) {
+  $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+  if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
+  Set-ItemProperty $k AppsUseLightTheme ([int](-not $on)) -Type DWord
+}
+$right = $screen.Right; $x = $right - 12
+function Panel-Open { [Look]::Keys(0x11, 0x12, 0x48) }
+
+Set-Dark $false
+[Look]::Move(200, 400)
+$app = Start-Process $Exe -PassThru
+Start-Sleep 5
+[Look]::Shot("$Out\01-first.png")
+[Look]::Keys(0x1B); Start-Sleep 1
+Panel-Open; [Look]::Film("$Out\02-slide-in.png", 18, 33); Start-Sleep 1
+[Look]::Shot("$Out\03-light.png")
+Set-Content "$Out\ready.txt" 'ok'
+
+# 画面の部品は名前で探して押す（見た目の作りが変わっても動くように）
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+function Find-Part($name, $index = 0) {
+  $c = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $app.Id
+  $wins = [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $c)
+  $hit = @(); foreach ($w in $wins) { foreach ($e in $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) { if ($e.Current.Name -like $name -and -not $e.Current.IsOffscreen) { $hit += $e } } }
+  if ($hit.Count -le $index) { "見つからない：$name" | Tee-Object "$Out\log.txt" -Append | Out-Host; return $null }
+  $hit[$index].Current.BoundingRectangle
+}
+function Press($name, $index = 0) {
+  $r = Find-Part $name $index
+  if ($r) { [Look]::Click([int]($r.X + [Math]::Min(40, $r.Width / 2)), [int]($r.Y + $r.Height / 2)) }
+}
+Press '*ドラッグ&ドロップ*'; [Look]::Film("$Out\04-open-branch.png", 12, 40); Start-Sleep 1
+Press '*クリック 2件*'; Start-Sleep 1; [Look]::Shot("$Out\05-opened.png")
+Press '画像を拡大'; [Look]::Film("$Out\06-zoom.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\07-zoomed.png")
+Press '画像を縮小'; [Look]::Film("$Out\08-unzoom.png", 12, 40); Start-Sleep 1
+Press '*アプリ：すべて*'; Start-Sleep 1; [Look]::Shot("$Out\09-filter.png"); Press '*アプリ：すべて*'; Start-Sleep 1
+Press '設定'; [Look]::Film("$Out\10-to-settings.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\11-settings.png")
+[Look]::Move($right - 250, 500); 1..12 | % { [Look]::Wheel(-240); Start-Sleep -m 60 }; Start-Sleep 1; [Look]::Shot("$Out\12-settings-end.png")
+Press '選択'; Start-Sleep 2; [Look]::Shot("$Out\13-erase.png")
+Set-Dark $true
+[Look]::Keys(0x1B); [Look]::Film("$Out\14-slide-out.png", 12, 33); Start-Sleep 1
+Panel-Open; Start-Sleep 2; [Look]::Shot("$Out\15-dark.png")
+Press '設定'; Start-Sleep 1; [Look]::Shot("$Out\16-dark-settings.png"); Press '戻る'; Start-Sleep 1
+[Look]::Keys(0x1B); Start-Sleep 1
+[Look]::Move($screen.Right - 1, 400); [Look]::Film("$Out\17-edge.png", 18, 60); Start-Sleep 1
+[Look]::Move(100, 400); [Look]::Film("$Out\18-leave.png", 12, 60)
+"生きている：$(-not $app.HasExited)　メモリ：$([int]((Get-Process -Id $app.Id).WorkingSet64 / 1MB))MB" | Tee-Object "$Out\log.txt" -Append
+if ($app.HasExited) { throw '途中で落ちた' }
+Stop-Process -Id $app.Id

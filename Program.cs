@@ -33,5 +33,15 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            // 英数字は Segoe UI、日本語は Yu Gothic UI（Windows の設定画面と同じ組み合わせ）で出す
+            .With(new Avalonia.Media.FontManagerOptions
+            {
+                DefaultFamilyName = "Segoe UI",
+                FontFallbacks = new[]
+                {
+                    new Avalonia.Media.FontFallback { FontFamily = "Yu Gothic UI" },
+                    new Avalonia.Media.FontFallback { FontFamily = "Meiryo UI" }
+                }
+            })
             .LogToTrace();
 }

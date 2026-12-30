@@ -1,0 +1,31 @@
+name: Windows の見た目
+
+# Windows 版を組み立てて実際に動かし、作り物の記録で画面を写す。公開はしない。
+on:
+  push:
+    branches: ["design/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: 組み立て
+        run: dotnet build HistoryRecorder.csproj -c Release -p:Platform=x64 -o out
+      - name: 動かして写す
+        shell: powershell
+        run: .\.github\look\shoot.ps1 -Exe "$PWD\out\HistoryRecorder.exe" -Out "$PWD\shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: look
+          path: shots
+          retention-days: 3

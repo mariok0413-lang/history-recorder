@@ -1,0 +1,115 @@
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Platform;
+
+namespace HistoryRecorder;
+
+/// <summary>
+/// パネルの動き（出し入れ・幅・設定との切り替え）。
+/// 窓そのものを少しずつ動かすとカクつくので、窓は先に必要な大きさで置いておき、
+/// 中の見えている部分（Frame）だけを、画面の書き換えに合わせて動かす。
+/// </summary>
+public partial class MainWindow
+{
+    /// <summary>Frame のまわりの、影のための透明な余白（MainWindow.axaml の Margin と同じ）</summary>
+    private const double FrameMargin = 12;
+    private const double MinFrameWidth = 480;
+
+    private readonly TranslateTransform _slideBy = new(), _mainBy = new(), _settingsBy = new();
+    private Motion _slide = null!, _frameWidth = null!, _page = null!;
+    /// <summary>出しているかどうか。引っ込む動きの途中は、もう false</summary>
+    private bool _isOpen;
+
+    private Border FrameEl => this.FindControl<Border>("Frame")!;
+
+    private void InitMotion()
+    {
+        FrameEl.RenderTransform = _slideBy;
+        MainViewEl.RenderTransform = _mainBy;
+        SettingsViewEl.RenderTransform = _settingsBy;
+        _frameWidth = new Motion(FrameEl, MinFrameWidth, w => FrameEl.Width = w);
+        _slide = new Motion(this, 0, v => _slideBy.X = (1 - v) * (_frameWidth.Target + FrameMargin * 3));
+        _page = new Motion(this, 0, p =>
+        {
+            var at = Math.Clamp(p, 0, 1);
+            _mainBy.X = -30 * at;
+            _settingsBy.X = 30 * (1 - at);
+            // 2つの画面の文字が重なって見えないよう、前の画面を先に消す
+            MainViewEl.Opacity = Math.Clamp(1 - at / 0.5, 0, 1);
+            SettingsViewEl.Opacity = Math.Clamp((at - 0.35) / 0.65, 0, 1);
+            MainViewEl.IsVisible = at < 1;
+            SettingsViewEl.IsVisible = at > 0;
+            MainViewEl.IsHitTestVisible = _page.Target == 0;
+            SettingsViewEl.IsHitTestVisible = _page.Target == 1;
+        });
+        // 出している間に、画面の大きさや数が変わった時は、今ある画面の端へ合わせ直す
+        Screens.Changed += (_, _) =>
+        {
+            if (_panelScreen is { } was) _panelScreen = Screens.All.FirstOrDefault(s => s.Bounds == was.Bounds);
+            if (!_isOpen) return;
+            _frameWidth.Jump(FittedWidth());
+            PlaceWindow(_frameWidth.Target);
+        };
+    }
+
+    /// <summary>パネルを画面の右端へ滑り込ませる。Show() の後に呼ぶ。</summary>
+    private void SlideIn()
+    {
+        _isOpen = true;
+        PlaceWindow(_frameWidth.Target); // 倍率の違う画面へ移った時は、出した後にもう一度合わせる
+        _slide.To(1, Spring.SlideIn);
+    }
+
+    /// <summary>パネルを右端へ引っ込める。途中でまた出した時は、そのまま戻る。</summary>
+    private void HidePanel()
+    {
+        _hideTimer?.Stop();
+        if (!_isOpen) return;
+        _isOpen = false;
+        _slide.To(0, Spring.SlideOut, () => { if (!_isOpen) Hide(); });
+    }
+
+    /// <summary>中身を途中で切らずに見せられる幅（広がりすぎない範囲で）</summary>
+    private double FittedWidth()
+    {
+        var most = MinFrameWidth;
+        if ((_panelScreen ?? Screens.Primary) is { } screen)
+            most = Math.Max(most, Math.Min(1200, screen.WorkingArea.Width / screen.Scaling * 0.92));
+        return Math.Clamp(Math.Ceiling(HistoryTreeEl.NeededWidth), MinFrameWidth, most);
+    }
+
+    /// <summary>枝を開いて中身が横に長くなったら、その分だけ広げる。縮めるのは次に出す時だけ
+    /// （見ている間に縮むと、マウスが外に出て引っ込んでしまうため）。</summary>
+    private void AdjustWidth()
+    {
+        var needed = FittedWidth();
+        if (!_isOpen)
+        {
+            if (!IsVisible) _frameWidth.Jump(needed);
+            return;
+        }
+        if (needed <= _frameWidth.Target + 0.5) return;
+        PlaceWindow(needed); // 透明な土台を先に広げておき、見えている部分だけを滑らかに動かす
+        _frameWidth.To(needed, Spring.Standard);
+    }
+
+    /// <summary>窓を画面の右端に置く。場所と大きさを別々に変えると一瞬ずれて見えるので、一度に変える。</summary>
+    private void PlaceWindow(double frameWidth)
+    {
+        if ((_panelScreen ?? Screens.Primary) is not { } screen) return;
+        _panelScreen = screen;
+        var area = screen.WorkingArea;
+        var width = Math.Min((int)Math.Ceiling((frameWidth + FrameMargin * 2) * screen.Scaling), area.Width);
+        Width = width / screen.Scaling;
+        Height = area.Height / screen.Scaling;
+        var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        const uint noZOrder = 0x0004, noActivate = 0x0010;
+        if (handle == IntPtr.Zero || !SetWindowPos(handle, IntPtr.Zero, area.Right - width, area.Y, width, area.Height, noZOrder | noActivate))
+            Position = new PixelPoint(area.Right - width, area.Y);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+}
