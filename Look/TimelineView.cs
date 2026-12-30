@@ -17,7 +17,8 @@ public sealed class TimelineView : UserControl
 {
     private const double ListWidth = 148, Gap = 16;
 
-    private readonly ListBox _list = new() { Background = Brushes.Transparent, Padding = new Thickness(8), BorderThickness = default };
+    // 選んだ所への自動の送りは切る（パネルを出す前に働くと、ほかの日付が並ばないまま止まるため）。送るのは Show で行う
+    private readonly ListBox _list = new() { AutoScrollToSelectedItem = false, Background = Brushes.Transparent, Padding = new Thickness(8), BorderThickness = default };
     private readonly SlotGraph _graph = new();
     private readonly CardLayer _cards = new();
     private readonly TextBlock _title = new() { FontSize = 16, FontWeight = FontWeight.Bold };

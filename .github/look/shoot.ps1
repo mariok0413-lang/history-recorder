@@ -163,7 +163,7 @@ $name = "$($day.AddDays(-1).ToString('M月d日'))、*"
 Press $name; [Look]::Film("$Out\52-day.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\53-day.png")
 $g = Find-Part '時刻ごとの記録*'
 "棒の場所 $g" | Tee-Object "$Out\log-c.txt" -Append
-foreach ($at in 0.02, 0.15, 0.34, 0.6) { [Look]::Move([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep -m 500; [Look]::Shot("$Out\54-hover-$at.png"); if (Find-Part '時刻ごとの記録 *件') { "なぞった：$at" | Tee-Object "$Out\log-c.txt" -Append } }
+foreach ($at in 0.04, 0.15, 0.34, 0.6) { [Look]::Move([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep -m 500; [Look]::Shot("$Out\54-hover-$at.png"); if (Find-Part '時刻ごとの記録 *件') { "なぞった：$at" | Tee-Object "$Out\log-c.txt" -Append } }
 # 上から順に動かして、記録のある棒を探して押す
 foreach ($at in 0.13, 0.137, 0.144, 0.15, 0.157, 0.164) { [Look]::Click([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep -m 300; if (Find-Part '閉じる') { break } }
 [Look]::Move(200, 400); Start-Sleep 1; [Look]::Shot("$Out\55-pinned.png")
