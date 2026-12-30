@@ -71,6 +71,7 @@ Add-Event $t.AddSeconds(134) 3 'chrome' 'ニュース' '「次へ」をクリッ
 Add-Event $t.AddSeconds(192) 1 'chrome' 'ニュース' '見本の文章です' "見本の文章です`n2行目もあります" $null
 Add-Event $t.AddSeconds(248) 6 'explorer' 'ドキュメント' 'ファイル：メモ.txt' 'C:\Users\sample\Documents\メモ.txt' $null
 Add-Event $t.AddSeconds(260) 2 'explorer' 'ドキュメント' '貼り付け：見積書.pdf' 'C:\Users\sample\Documents\見積書.pdf' $null
+Add-Event $t.AddSeconds(280) 3 'chrome' '天気' '「閉じる」をクリック' '閉じる' 's3.png'
 Add-Event $t.AddSeconds(340) 7 'explorer' 'ドキュメント' 'ファイル：写真.png（デスクトップ → ドキュメント）' "写真.png`n`nどこから：explorer「デスクトップ」`nどこへ：explorer「ドキュメント」`n移した先：C:\Users\sample\Documents\写真.png" $null
 [IO.File]::WriteAllLines("$root\logs\$($day.ToString('yyyy-MM-dd')).jsonl", $lines)
 
@@ -107,7 +108,7 @@ function Press($name, $index = 0) {
   if ($r) { [Look]::Click([int]($r.X + [Math]::Min(40, $r.Width / 2)), [int]($r.Y + $r.Height / 2)) }
 }
 if ($Part -eq 'a') {
-Press '*ドラッグ&ドロップ*'; [Look]::Film("$Out\04-open-branch.png", 12, 40); Start-Sleep 1
+Press 'explorer*'; Start-Sleep 1; Press 'explorer*'; [Look]::Film("$Out\04-open-branch.png", 12, 40); Start-Sleep 1
 Press '*クリック 2件*'; Start-Sleep 1; [Look]::Shot("$Out\05-opened.png")
 Press '画像を拡大'; [Look]::Film("$Out\06-zoom.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\07-zoomed.png")
 Press '画像を縮小'; [Look]::Film("$Out\08-unzoom.png", 12, 40); Start-Sleep 1
@@ -126,10 +127,10 @@ Panel-Open; Start-Sleep 1
 # 途中で何度も切り替えても、最後の形に落ち着くか
 1..5 | % { Panel-Open; Start-Sleep -m 120 }; Start-Sleep 1; [Look]::Shot("$Out\19-after-flips.png"); Panel-Open; Start-Sleep 1; [Look]::Shot("$Out\20-after-flips2.png")
 } else {
-Press "$($day.ToString('yyyy/MM/dd')) 00:00*" ; [Look]::Film("$Out\30-open-many.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\31-many.png")
+Press "$($day.ToString('yyyy/MM/dd')) 00:00*" ; [Look]::Film("$Out\30-open-many.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\31-many.png")
 "左の透明な所を押せる（False が正しい）：$([Look]::Owner(60, 600) -eq $app.Id)　パネルの上（True が正しい）：$([Look]::Owner($right - 200, 600) -eq $app.Id)" | Tee-Object "$Out\log-b.txt" -Append
-Press 'word' -1; [Look]::Film("$Out\45-wider.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\46-wider.png"); "広がった所（True が正しい）：$([Look]::Owner($right - 700, 600) -eq $app.Id)" | Tee-Object "$Out\log-b.txt" -Append; Press 'word' -1; Start-Sleep 1; Press 'notepad' -1; Start-Sleep 1; Press '*コピー 2件*'; [Look]::Film("$Out\43-widen.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\44-widened.png"); Press '*コピー 2件*'; Start-Sleep 1
-Press 'chrome' -1; Start-Sleep 1; Press '*クリック 200件*'; Start-Sleep 1; [Look]::Shot("$Out\32-200.png")
+"広がった所（True が正しい）：$([Look]::Owner($right - 700, 600) -eq $app.Id)" | Tee-Object "$Out\log-b.txt" -Append; Press '*コピー 2件*'; [Look]::Film("$Out\43-widen.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\44-widened.png"); Press '*コピー 2件*'; Start-Sleep 1
+Press '*クリック 200件*'; Start-Sleep 1; [Look]::Shot("$Out\32-200.png")
 [Look]::Move($right - 250, 500); [Look]::Film("$Out\33-scroll.png", 1, 1); 1..40 | % { [Look]::Wheel(-360); Start-Sleep -m 30 }; Start-Sleep 1; [Look]::Shot("$Out\34-scrolled.png")
 1..60 | % { [Look]::Wheel(720); Start-Sleep -m 15 }; Start-Sleep 1; [Look]::Shot("$Out\35-top.png")
 Press '前の日'; Start-Sleep 1; [Look]::Shot("$Out\36-empty-day.png"); Press '次の日'; Start-Sleep 1

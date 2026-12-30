@@ -1,11 +1,10 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 
 namespace HistoryRecorder;
 
-/// <summary>ツリー表示用のノード。時刻 → アプリ → 操作 → 詳細の4段。</summary>
+/// <summary>ツリー表示用のノード。時刻 → アプリ → 操作の順で、続けてした同じ操作は1つにまとめる。</summary>
 public abstract class TreeNode
 {
     public virtual IReadOnlyList<TreeNode> Children => Array.Empty<TreeNode>();
@@ -80,12 +79,12 @@ public sealed class RunNode : TreeNode
     public override string Title => $"{TimeText} {OpName} {CountText}";
 }
 
-/// <summary>まとめた枝の中の1件。時刻・操作・全文・小さい画像を最初から出す。</summary>
+/// <summary>1件の操作。全文・場所・小さい画像を、開かなくても見えるように出す。</summary>
 public sealed class MemberNode : TreeNode
 {
     public required HistoryEvent Event { get; init; }
-    private Bitmap? _bitmap;
-    private bool _bitmapTried;
+    /// <summary>1件だけの操作かどうか。まとめた枝の中では、操作の名前は枝の方に出ている。</summary>
+    public bool ShowsKind { get; init; }
 
     public string TimeText => Event.Time.ToString("HH:mm:ss");
     public string OpName => Event.KindLabel;
@@ -109,46 +108,7 @@ public sealed class MemberNode : TreeNode
         }
     }
 
-    /// <summary>全文。ドラッグ&ドロップは「どこから → どこへ」の形にする。</summary>
-    public string DetailText
-    {
-        get
-        {
-            if (Event.Kind == EventKind.DragDrop && DragPartNode.TryMemberNote(Event, out var note))
-                return note;
-            var d = (Event.Detail ?? "").Trim();
-            return d.Length > 0 && d != (Event.Summary ?? "").Trim() ? d : "";
-        }
-    }
-    public bool HasDetailText => DetailText.Length > 0;
-
-    public Bitmap? Image
-    {
-        get
-        {
-            if (_bitmapTried) return _bitmap;
-            _bitmapTried = true;
-            try
-            {
-                if (Event.ImageFile != null)
-                {
-                    var path = Path.Combine(Store.ImgDir, Event.ImageFile);
-                    if (File.Exists(path)) _bitmap = new Bitmap(path);
-                }
-            }
-            catch { _bitmap = null; }
-            return _bitmap;
-        }
-    }
-    public bool HasImage => Image != null;
     public override string Title => $"{TimeText} {OpName} {ContentText}";
-}
-
-/// <summary>ただの文字だけの枝（ドラッグの全文や「移した先」など）。</summary>
-public sealed class TextNode : TreeNode
-{
-    public required string Text { get; init; }
-    public override string Title => Text;
 }
 
 /// <summary>操作の行の絵と色（Mac版と共通の色）。</summary>
@@ -211,152 +171,6 @@ public static class TextMeasure
     }
 }
 
-public sealed class EventNode : TreeNode
-{
-    public required HistoryEvent Event { get; init; }
-    public override string Title => Event.DisplayLine;
-
-    // 操作の行は「時刻（薄い色）・絵・操作の名前（色つき）・内容」に
-    // 分けて出す（Mac版と共通。色は Mac版が実際に使っている物）
-    public string TimeText => Event.Time.ToString("HH:mm:ss");
-    public string OpName => Event.KindLabel;
-    public string ContentText => Event.Summary ?? "";
-    public string OpIcon => OpVisuals.Icon(Event.Kind);
-    public IBrush OpBrush => OpVisuals.Brush(Event.Kind);
-    /// <summary>違う窓の操作が混ざる枝で、この行の窓の題名（薄い色で出す）。</summary>
-    public string WindowText { get; init; } = "";
-    public bool HasWindow => WindowText.Length > 0;
-    public string WindowLine => HasWindow ? $"ウィンドウ：{WindowText}" : "";
-
-    public override IReadOnlyList<TreeNode> Children
-    {
-        get
-        {
-            // ドラッグ&ドロップは「ドラッグ」「ドロップ」の枝に分けて出す
-            if (Event.Kind == EventKind.DragDrop && DragPartNode.TryParse(Event, out var parts))
-                return parts;
-            return EventDetailNode.HasDetail(Event)
-                ? new TreeNode[] { new EventDetailNode(Event) }
-                : Array.Empty<TreeNode>();
-        }
-    }
-}
-
-/// <summary>ドラッグ&ドロップの内訳の行（ドラッグ／ドロップ）。
-/// 保存の形式は変えず、詳細の「どこから：」「どこへ：」「移した先：」の
-/// 行から組み立てる。その行が無い古い記録は、今まで通り詳細をそのまま出す。</summary>
-public sealed class DragPartNode : TreeNode
-{
-    public override string Title => $"{Head} {Item} {Place}";
-    public required string Head { get; init; }
-    public required string Item { get; init; }
-    public required string Place { get; init; }
-    public List<TreeNode> Items { get; init; } = new();
-    public override IReadOnlyList<TreeNode> Children => Items;
-
-    public static bool TryParse(HistoryEvent ev, out List<TreeNode> parts)
-    {
-        parts = new List<TreeNode>();
-        if (string.IsNullOrWhiteSpace(ev.Detail)) return false;
-        var detail = ev.Detail.Replace("\r\n", "\n");
-        var lines = detail.Split('\n');
-        var item = lines[0].Trim();
-        string? from = null, to = null;
-        var arrived = new List<string>();
-        foreach (var line in lines)
-        {
-            if (line.StartsWith("どこから：")) from = line["どこから：".Length..].Trim();
-            else if (line.StartsWith("どこへ：")) to = line["どこへ：".Length..].Trim();
-            else if (line.StartsWith("移した先：")) arrived.Add(line["移した先：".Length..].Trim());
-        }
-        if (item.Length == 0 || from == null || to == null) return false;
-        // 運んだ物の全文（「どこから：」の前の部分）。項目名と違う時だけ、
-        // ドラッグの下に全文の枝を付ける（名前だけでは分からない時のため）
-        var payload = detail;
-        var sep = detail.IndexOf("\n\nどこから：", StringComparison.Ordinal);
-        if (sep >= 0) payload = detail[..sep].Trim();
-        var drag = new DragPartNode { Head = "ドラッグ", Item = item, Place = from };
-        if (payload.Length > 0 && payload != item)
-            drag.Items.Add(new TextNode { Text = payload });
-        var drop = new DragPartNode { Head = "ドロップ", Item = item, Place = to };
-        // 「ドロップ」の下には、動かした後の場所を出す
-        if (arrived.Count > 0)
-            drop.Items.Add(new TextNode { Text = "移した先：" + string.Join("\n", arrived) });
-        parts.Add(drag);
-        parts.Add(drop);
-        return true;
-    }
-
-    /// <summary>まとめた枝の中の1件に出す注記（「どこから → どこへ」と全文）。</summary>
-    public static bool TryMemberNote(HistoryEvent ev, out string note)
-    {
-        note = "";
-        if (string.IsNullOrWhiteSpace(ev.Detail)) return false;
-        var detail = ev.Detail.Replace("\r\n", "\n");
-        string? from = null, to = null;
-        var arrived = new List<string>();
-        foreach (var line in detail.Split('\n'))
-        {
-            if (line.StartsWith("どこから：")) from = line["どこから：".Length..].Trim();
-            else if (line.StartsWith("どこへ：")) to = line["どこへ：".Length..].Trim();
-            else if (line.StartsWith("移した先：")) arrived.Add(line["移した先：".Length..].Trim());
-        }
-        if (from == null || to == null) return false;
-        var parts = new List<string> { $"{from} → {to}" };
-        var payload = detail;
-        var sep = detail.IndexOf("\n\nどこから：", StringComparison.Ordinal);
-        if (sep >= 0) payload = detail[..sep].Trim();
-        var item = detail.Split('\n')[0].Trim();
-        if (payload.Length > 0 && payload != item) parts.Add(payload);
-        if (arrived.Count > 0) parts.Add("移した先：" + string.Join("\n", arrived));
-        note = string.Join("\n", parts);
-        return true;
-    }
-}
-
-public sealed class EventDetailNode : TreeNode
-{
-    private readonly HistoryEvent _ev;
-    private Bitmap? _bitmap;
-    private bool _bitmapTried;
-
-    public EventDetailNode(HistoryEvent ev) => _ev = ev;
-
-    public static bool HasDetail(HistoryEvent ev) =>
-        !string.IsNullOrWhiteSpace(ev.Detail) || ev.ImageFile != null || ev.Place != null;
-
-    /// <summary>詳細の本文。ファイルの場所は「場所：」の行に出すので、
-    /// 本文には出さない（二重に出さないため）。</summary>
-    public string DetailText =>
-        _ev.Place is { Label: "場所：" } ? "" : _ev.Detail ?? "";
-    public bool HasDetailText => DetailText.Trim().Length > 0;
-
-    public string PlaceLabel => _ev.Place?.Label ?? "";
-    public string PlaceText => _ev.Place?.Text ?? "";
-    public bool HasPlace => _ev.Place != null;
-
-    public Bitmap? Image
-    {
-        get
-        {
-            if (_bitmapTried) return _bitmap;
-            _bitmapTried = true;
-            try
-            {
-                if (_ev.ImageFile != null)
-                {
-                    var path = Path.Combine(Store.ImgDir, _ev.ImageFile);
-                    if (File.Exists(path)) _bitmap = new Bitmap(path);
-                }
-            }
-            catch { _bitmap = null; }
-            return _bitmap;
-        }
-    }
-
-    public bool HasImage => Image != null;
-}
-
 /// <summary>一覧の組み立ての条件。絞り込みは記録そのものには触らない。</summary>
 public sealed class TreeBuildOptions
 {
@@ -384,7 +198,7 @@ public static class TreeBuilder
     };
 
     /// <summary>イベントの並びを「見出し → アプリ → 操作」のツリーに
-    /// 組み立てる（新しい順）。同じアプリは見出しの中で1つの枝にまとめ、
+    /// 組み立てる（新しい順）。同じアプリの操作が続く所を1つの枝にまとめ、
     /// 切り替えただけのアプリは「アクティブ」の枝にまとめる。
     /// 同じ操作が2回以上続いたら「〇件」の枝にまとめる（Mac版と共通）。</summary>
     public static List<TreeNode> Build(IEnumerable<HistoryEvent> events, TreeBuildOptions opt)
@@ -416,37 +230,18 @@ public static class TreeBuilder
 
         foreach (var (hKey, hLabel, items) in headings)
         {
-            // アプリごとに1つに集める。並びは先に出てきた順（＝最後に使った順）
-            var appGroups = new List<(string App, List<HistoryEvent> Items)>();
-            var appIndex = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (var ev in items)
-            {
-                if (!appIndex.TryGetValue(ev.AppName, out var idx))
-                {
-                    idx = appGroups.Count;
-                    appIndex[ev.AppName] = idx;
-                    appGroups.Add((ev.AppName, new List<HistoryEvent>()));
-                }
-                appGroups[idx].Items.Add(ev);
-            }
-
+            // 使った順のまま、同じアプリの操作が続く所を1つにまとめる。
+            // 切り替えただけのアプリは、間に入っても分けない（Mac版と共通）
+            var operations = items.Where(e => e.Kind != EventKind.AppSwitch).ToList();
+            var operated = operations.Select(e => e.AppName).ToHashSet(StringComparer.Ordinal);
             var children = new List<(DateTime SortKey, TreeNode Node)>();
-            var switchedApps = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var (app, appItems) in appGroups)
-            {
-                var ops = appItems.Where(e => e.Kind != EventKind.AppSwitch).ToList();
-                if (ops.Count == 0)
-                {
-                    switchedApps.Add(app);
-                    continue;
-                }
-                children.Add((ops[0].Time, BuildAppNode(hKey, app, ops)));
-            }
+            foreach (var ops in Runs(operations, e => e.AppName))
+                children.Add((ops[0].Time, BuildAppNode(hKey, ops[0].AppName, ops)));
 
             // 「アクティブ」の枝：切り替えただけのアプリの切り替えを、
             // 同じアプリ・題名が続く所は1件にまとめて並べる
             var switches = items
-                .Where(e => e.Kind == EventKind.AppSwitch && switchedApps.Contains(e.AppName))
+                .Where(e => e.Kind == EventKind.AppSwitch && !operated.Contains(e.AppName))
                 .ToList();
             if (switches.Count > 0)
             {
@@ -481,52 +276,45 @@ public static class TreeBuilder
         return roots;
     }
 
+    /// <summary>同じ物が続く所ごとに分ける。</summary>
+    private static List<List<HistoryEvent>> Runs<T>(List<HistoryEvent> items, Func<HistoryEvent, T> by)
+    {
+        var runs = new List<List<HistoryEvent>>();
+        foreach (var ev in items)
+        {
+            if (runs.Count == 0 || !EqualityComparer<T>.Default.Equals(by(runs[^1][0]), by(ev)))
+                runs.Add(new List<HistoryEvent>());
+            runs[^1].Add(ev);
+        }
+        return runs;
+    }
+
     private static AppNode BuildAppNode(string hKey, string app, List<HistoryEvent> ops)
     {
         var titles = ops.Select(e => e.WindowTitle).Distinct().ToList();
         var sharedTitle = titles.Count == 1 ? titles[0] : "";
         var multiTitle = titles.Count > 1;
 
-        // 同じ操作は、枝の中で全部まとめる（Mac版の Tree と同じ組み立て。
-        // 枝の並びは、その操作が最初に出てきた順＝一番新しい順）
+        // 枝の印は古い側の記録で決める（新しい記録が増えても、開閉の状態が保たれる）
+        var key = hKey + "\n" + app + "\n" + ops[^1].Time.Ticks;
+
+        // 同じ操作が2件以上続いた時だけまとめる（Mac版と共通）
         var children = new List<TreeNode>();
-        var kindGroups = new List<(EventKind Kind, List<HistoryEvent> Items)>();
-        var kindIndex = new Dictionary<EventKind, int>();
-        foreach (var ev in ops)
+        foreach (var run in Runs(ops, e => e.Kind))
         {
-            if (!kindIndex.TryGetValue(ev.Kind, out var idx))
+            var members = run.Select(ev => (TreeNode)new MemberNode
             {
-                idx = kindGroups.Count;
-                kindIndex[ev.Kind] = idx;
-                kindGroups.Add((ev.Kind, new List<HistoryEvent>()));
-            }
-            kindGroups[idx].Items.Add(ev);
-        }
-        foreach (var (kind, run) in kindGroups)
-        {
-            if (run.Count >= 2)
+                Event = ev,
+                ShowsKind = run.Count == 1,
+                WindowText = multiTitle ? ev.WindowTitle : ""
+            }).ToList();
+            if (run.Count == 1) children.AddRange(members);
+            else children.Add(new RunNode
             {
-                var members = run.Select(ev => new MemberNode
-                {
-                    Event = ev,
-                    WindowText = multiTitle ? ev.WindowTitle : ""
-                }).Cast<TreeNode>().ToList();
-                children.Add(new RunNode
-                {
-                    Newest = run[0],
-                    Items = members,
-                    Key = hKey + "\n" + app + "\n" + run[^1].Time.Ticks + "\n" + kind
-                });
-            }
-            else
-            {
-                children.Add(new EventNode
-                {
-                    Event = run[0],
-                    WindowText = multiTitle ? run[0].WindowTitle : "",
-                    Key = hKey + "\n" + app + "\n" + run[0].Time.Ticks + "\n" + kind
-                });
-            }
+                Newest = run[0],
+                Items = members,
+                Key = key + "\n" + run[^1].Time.Ticks + "\n" + run[0].Kind
+            });
         }
 
         var appLabel = string.IsNullOrWhiteSpace(sharedTitle) ? app : $"{app}　{sharedTitle}";
@@ -543,7 +331,7 @@ public static class TreeBuilder
             TitlePart = displayTitle,
             CountText = ops.Count >= 2 ? $"{ops.Count}件" : "",
             Items = children,
-            Key = hKey + "\n" + app
+            Key = key
         };
     }
 

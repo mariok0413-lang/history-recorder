@@ -4,25 +4,6 @@ using Avalonia.Media;
 
 namespace HistoryRecorder;
 
-/// <summary>「ドラッグ」「ドロップ」の見出しの行（Mac版と同じく、物の名前は1段下に出す）</summary>
-public sealed class StepNode : TreeNode
-{
-    public required string Head { get; init; }
-    public required ItemNode Item { get; init; }
-    public override IReadOnlyList<TreeNode> Children => new TreeNode[] { Item };
-    public override string Title => Head;
-}
-
-/// <summary>運んだ物の名前と、その場所の行</summary>
-public sealed class ItemNode : TreeNode
-{
-    public required string Name { get; init; }
-    public required string Place { get; init; }
-    public required IReadOnlyList<TreeNode> Items { get; init; }
-    public override IReadOnlyList<TreeNode> Children => Items;
-    public override string Title => $"{Name} {Place}";
-}
-
 /// <summary>一覧の1行。枝を上から順に並べた物。</summary>
 public sealed class TreeRow
 {
@@ -34,18 +15,17 @@ public sealed class TreeRow
     public required bool IsLast { get; init; }
     /// <summary>深さごとに、線をそのまま下へ通すかどうか</summary>
     public required bool[] Pass { get; init; }
-    /// <summary>詳細と、まとめた枝の中の1件の、元の記録</summary>
-    public HistoryEvent? Event { get; init; }
+    /// <summary>1件の操作の、元の記録</summary>
+    public HistoryEvent? Event => (Node as MemberNode)?.Event;
 
-    public bool IsTall => Node is MemberNode or EventDetailNode or TextNode;
+    public bool IsTall => Node is MemberNode;
 
     /// <summary>見た目が変わるかどうかを見分ける印</summary>
     public string Look => Node switch
     {
         AppNode a => $"app/{a.NamePart}/{a.TitlePart}/{a.CountText}",
         RunNode r => $"run/{r.Title}",
-        EventNode e => $"event/{e.Title}/{e.WindowText}",
-        MemberNode m => $"member/{m.Title}/{m.WindowText}",
+        MemberNode m => $"member/{m.ShowsKind}/{m.Title}/{m.WindowText}",
         _ => $"{Node.GetType().Name}/{Node.Title}"
     } + (Expandable ? "+" : "");
 }
@@ -57,7 +37,7 @@ public static class HistoryRows
     {
         var rows = new List<TreeRow>();
         var used = new HashSet<string>();
-        void Visit(IReadOnlyList<TreeNode> nodes, string parent, int depth, bool[] pass, HistoryEvent? ev)
+        void Visit(IReadOnlyList<TreeNode> nodes, string parent, int depth, bool[] pass)
         {
             for (var i = 0; i < nodes.Count; i++)
             {
@@ -65,57 +45,31 @@ public static class HistoryRows
                 var key = KeyOf(node, parent, i);
                 for (var n = 2; !used.Add(key); n++) key = $"{KeyOf(node, parent, i)}#{n}";
                 var isLast = i == nodes.Count - 1;
-                var children = ChildrenOf(node);
+                var children = node.Children;
                 var open = children.Count > 0 && expanded.Contains(key);
-                var own = node switch { EventNode e => e.Event, MemberNode m => m.Event, _ => ev };
                 rows.Add(new TreeRow
                 {
                     Key = key, Node = node, Depth = depth, Expandable = children.Count > 0,
-                    Expanded = open, IsLast = isLast, Pass = pass, Event = own
+                    Expanded = open, IsLast = isLast, Pass = pass
                 });
-                if (open) Visit(children, key, depth + 1, depth == 0 ? Array.Empty<bool>() : pass.Append(!isLast).ToArray(), own);
+                if (open) Visit(children, key, depth + 1, depth == 0 ? Array.Empty<bool>() : pass.Append(!isLast).ToArray());
             }
         }
-        Visit(roots, "", 0, Array.Empty<bool>(), null);
+        Visit(roots, "", 0, Array.Empty<bool>());
         return rows;
     }
 
-    /// <summary>1回押した時に一緒に開く枝。「ドラッグ」「ドロップ」は、すぐ中身まで見えるようにする。</summary>
-    public static IEnumerable<string> Opening(TreeRow row)
-    {
-        yield return row.Key;
-        if (row.Node is not EventNode) yield break;
-        var children = ChildrenOf(row.Node);
-        for (var i = 0; i < children.Count; i++)
-        {
-            if (children[i] is not StepNode step) continue;
-            var key = KeyOf(step, row.Key, i);
-            yield return key;
-        }
-    }
+    /// <summary>1回押した時に一緒に開く枝。時刻の見出しを開いたら、アプリの中まで見えるようにする。</summary>
+    public static IEnumerable<string> Opening(TreeRow row) =>
+        (row.Node is MinuteNode ? row.Node.Children.Select(c => c.Key) : Enumerable.Empty<string>()).Prepend(row.Key);
 
     public static string KeyOf(TreeNode node, string parent, int index) => node switch
     {
         { Key.Length: > 0 } => node.Key,
         MemberNode m => $"{parent}\n{m.Event.Time.Ticks}/m",
         SwitchedNode s => $"{parent}\n{s.Time.Ticks}/{s.AppName}",
-        StepNode s => $"{parent}\n{s.Head}",
         _ => $"{parent}\n{node.GetType().Name}{index}"
     };
-
-    public static IReadOnlyList<TreeNode> ChildrenOf(TreeNode node)
-    {
-        if (node is not EventNode) return node.Children;
-        var children = node.Children;
-        if (!children.Any(c => c is DragPartNode)) return children;
-        return children.Select(c => c is DragPartNode part
-            ? new StepNode
-            {
-                Head = part.Head,
-                Item = new ItemNode { Name = part.Item, Place = part.Place, Items = part.Items }
-            }
-            : c).ToList();
-    }
 }
 
 /// <summary>1件の記録を、一覧の中に並べる時の文（Mac版の listed と同じ決まり）。</summary>
@@ -124,13 +78,31 @@ public static class EventText
     public static (string Title, string Note) Listed(HistoryEvent ev, string content)
     {
         var whole = (ev.Detail ?? "").Trim();
-        if (ev.Kind == EventKind.DragDrop && DragPartNode.TryParse(ev, out var parts)
-            && parts[0] is DragPartNode drag && DragPartNode.TryMemberNote(ev, out var note))
-            return (drag.Item, note);
+        if (ev.Kind == EventKind.DragDrop && Dragged(whole) is { } drag) return drag;
         if (whole.Length == 0) return (content.Length == 0 ? ev.KindLabel : content, "");
         if (ev.IsFilePathDetail) return (content, "");
         if (content.StartsWith("ファイル")) return (content, whole);
         return (whole, "");
+    }
+
+    /// <summary>運んだ物の名前と、「どこから → どこへ」や前後のパスの文。場所を残していない古い記録では null。</summary>
+    private static (string Title, string Note)? Dragged(string detail)
+    {
+        var text = detail.Replace("\r\n", "\n");
+        var start = text.LastIndexOf("\n\nどこから：", StringComparison.Ordinal);
+        if (start < 0) return null;
+        string? from = null, to = null;
+        var arrived = new List<string>();
+        foreach (var line in text[start..].Split('\n'))
+        {
+            if (line.StartsWith("どこから：", StringComparison.Ordinal)) from = line["どこから：".Length..].Trim();
+            else if (line.StartsWith("どこへ：", StringComparison.Ordinal)) to = line["どこへ：".Length..].Trim();
+            else if (line.StartsWith("移した先：", StringComparison.Ordinal)) arrived.Add(line["移した先：".Length..].Trim());
+        }
+        if (from == null || to == null) return null;
+        var notes = new List<string> { $"{from} → {to}" };
+        if (arrived.Count > 0) notes.Add("ドロップ：" + string.Join("\n", arrived));
+        return (text[..start].Trim(), string.Join("\n", notes));
     }
 
     /// <summary>要約の1行目から、操作の名前の繰り返しを取り除いた文</summary>
@@ -149,7 +121,7 @@ public static class EventText
 /// <summary>行を途中で切らずに見せるのに必要な幅を測る。一度測った行は覚えておく。</summary>
 public sealed class RowWidths
 {
-    public const double Indent = 24, ChevronWidth = 20, TitleMax = 320, DetailMax = 480;
+    public const double Indent = 24, ChevronWidth = 20, TitleMax = 320;
     private readonly Dictionary<string, double> _known = new();
 
     public void Forget() => _known.Clear();
@@ -177,22 +149,14 @@ public sealed class RowWidths
                 return x + Size(a.NamePart, 14, FontWeight.SemiBold) + Gap(a.TitlePart, TitleMax) + Gap(a.CountText);
             case ActiveNode: return x + 26 + Size("アクティブ", 14, FontWeight.SemiBold);
             case SwitchedNode s: return x + Clock + Gap(s.AppName) + Gap(s.WindowTitle, TitleMax);
-            case EventNode e:
-                return x + Clock + 28 + Size(e.OpName) + Gap(EventText.Content(e.Event)) + Gap(e.WindowText, TitleMax);
             case RunNode r: return x + Clock + 28 + Size(r.OpName) + Gap(r.CountText);
-            case StepNode s: return x + Size(s.Head, 14, FontWeight.SemiBold);
-            case ItemNode i: return x + Size(i.Name) + Gap(i.Place, TitleMax);
             case MemberNode m:
                 var (title, note) = EventText.Listed(m.Event, EventText.Content(m.Event));
                 var place = m.Event.Place;
                 var window = EventText.Window(m.Event, m.WindowText);
                 var widest = Math.Max(Math.Max(Longest(title), Longest(note)),
                     Math.Max(Longest(window.Length > 0 ? "ウィンドウ：" + window : ""), Longest(place?.Label + place?.Text)));
-                return x + Clock + (m.Event.ImageFile == null ? 0 : 80) + 8 + Math.Min(widest, TitleMax);
-            case TextNode t: return x + Math.Min(Longest(t.Text), DetailMax);
-            case EventDetailNode d:
-                if (row.Event?.ImageFile != null) return x + DetailMax;
-                return x + Math.Min(Math.Max(Longest(d.DetailText), Longest(d.PlaceLabel + d.PlaceText)), DetailMax);
+                return x + Clock + (m.ShowsKind ? 28 + Size(m.OpName) + 8 : 0) + (m.Event.ImageFile == null ? 0 : 80) + 8 + Math.Min(widest, TitleMax);
             default: return x;
         }
     }

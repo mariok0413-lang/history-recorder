@@ -38,22 +38,11 @@ internal sealed class RowView : Decorator
     private Control Build()
     {
         var left = _row.Depth * RowWidths.Indent;
-        switch (_row.Node)
-        {
-            case MemberNode member:
-                return new MemberView(member, _row.Key, _zoomed, _whole)
-                {
-                    Margin = new Thickness(left + RowWidths.ChevronWidth + 6, 5, 0, 5)
-                };
-            case EventDetailNode detail:
-                return Detail(detail, new Thickness(left + RowWidths.ChevronWidth / 2 + 8, 6, 0, 6));
-            case TextNode text:
-                return new SelectableTextBlock
-                {
-                    Text = text.Text, TextWrapping = TextWrapping.Wrap, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left,
-                    Foreground = Palette.Secondary, Margin = new Thickness(left + RowWidths.ChevronWidth / 2 + 8, 6, 0, 6)
-                };
-        }
+        if (_row.Node is MemberNode member)
+            return new MemberView(member, _row.Key, _zoomed, _whole)
+            {
+                Margin = new Thickness(left + RowWidths.ChevronWidth + 6, 5, 0, 5)
+            };
 
         var line = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
         var slot = new Panel { Width = RowWidths.ChevronWidth, Margin = new Thickness(0, 0, 6, 0) };
@@ -97,25 +86,11 @@ internal sealed class RowView : Decorator
                 Add(text, s.WindowTitle, Palette.Secondary);
                 if (s.WindowTitle.Length > 0) ToolTip.SetTip(line, s.WindowTitle);
                 break;
-            case EventNode e:
-                line.Children.Add(Time(e.TimeText));
-                line.Children.Add(Icon(e.OpIcon, e.OpBrush));
-                Add(text, e.OpName, e.OpBrush);
-                Add(text, EventText.Content(e.Event));
-                Add(text, e.WindowText, Palette.Secondary);
-                break;
             case RunNode r:
                 line.Children.Add(Time(r.TimeText));
                 line.Children.Add(Icon(r.OpIcon, r.OpBrush));
                 Add(text, r.OpName, r.OpBrush);
                 Add(text, r.CountText);
-                break;
-            case StepNode s:
-                Add(text, s.Head, OpVisuals.Brush(EventKind.DragDrop), FontWeight.SemiBold);
-                break;
-            case ItemNode i:
-                Add(text, i.Name);
-                Add(text, i.Place, Palette.Secondary);
                 break;
         }
         line.Children.Add(text);
@@ -143,7 +118,7 @@ internal sealed class RowView : Decorator
         Text = text, Foreground = Palette.Secondary, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center
     });
 
-    private static TextBlock Icon(string glyph, IBrush brush)
+    internal static TextBlock Icon(string glyph, IBrush brush)
     {
         var icon = Dock(new TextBlock
         {
@@ -152,21 +127,6 @@ internal sealed class RowView : Decorator
         });
         icon.Classes.Add("icon");
         return icon;
-    }
-
-    private Control Detail(EventDetailNode detail, Thickness margin)
-    {
-        var stack = new StackPanel { Spacing = 8, Margin = margin };
-        if (_row.Event?.ImageFile is { } file)
-            stack.Children.Add(new ClickPicture(file, small: false) { HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = ClickPicture.Large.Width });
-        if (detail.HasDetailText)
-            stack.Children.Add(new SelectableTextBlock
-            {
-                Text = detail.DetailText.Trim(), TextWrapping = TextWrapping.Wrap, MaxWidth = 640,
-                HorizontalAlignment = HorizontalAlignment.Left, Foreground = Palette.Secondary
-            });
-        if (detail.HasPlace) stack.Children.Add(MemberView.Labelled(detail.PlaceLabel, detail.PlaceText));
-        return stack;
     }
 }
 
@@ -184,7 +144,7 @@ internal sealed class ActiveIcon : Control
     }
 }
 
-/// <summary>まとめた枝の中の1件。小さな画像と文を最初から並べ、画像は押すと大きくなる。</summary>
+/// <summary>1件の操作。小さな画像と文を最初から並べ、画像は押すと大きくなる。</summary>
 internal sealed class MemberView : DockPanel
 {
     public MemberView(MemberNode node, string key, HashSet<string> zoomed, HashSet<string> whole)
@@ -194,6 +154,15 @@ internal sealed class MemberView : DockPanel
         var time = RowView.Time(node.TimeText);
         time.VerticalAlignment = VerticalAlignment.Top;
         Children.Add(time);
+        if (node.ShowsKind)
+        {
+            var icon = RowView.Icon(node.OpIcon, node.OpBrush);
+            icon.VerticalAlignment = VerticalAlignment.Top;
+            Children.Add(icon);
+            var kind = RowView.Time(node.OpName);
+            (kind.Foreground, kind.VerticalAlignment) = (node.OpBrush, VerticalAlignment.Top);
+            Children.Add(kind);
+        }
 
         var words = new StackPanel { Spacing = 3 };
         var main = Body(title, Palette.Text);

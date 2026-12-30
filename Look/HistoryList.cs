@@ -237,9 +237,6 @@ internal sealed class RowsPanel : Control
         MinuteNode => 34,
         MemberNode when _heights.TryGetValue(row.Key, out var h) => h,
         MemberNode => row.Event?.ImageFile != null ? 56 : 52,
-        EventDetailNode or TextNode when _heights.TryGetValue(row.Key, out var h) => h,
-        EventDetailNode when row.Event?.ImageFile != null => 320,
-        EventDetailNode or TextNode => 34,
         _ => 28
     };
 
@@ -312,7 +309,6 @@ internal sealed class RowsPanel : Control
             var middle = row.Node switch
             {
                 MemberNode => 15,
-                EventDetailNode or TextNode => 16,
                 _ => entry.Height / 2
             };
             using var _ = context.PushClip(new Rect(0, entry.Top, Bounds.Width, height));
