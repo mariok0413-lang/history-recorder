@@ -14,7 +14,7 @@ public static class Strings
         ? "History Recorder は、コピー・貼り付け・クリック・アプリの切り替えを記録するアプリです。画面右下のトレイアイコンから、右端のパネルを開いて見返せます。"
         : "History Recorder records copies, pastes, clicks and app switches. Open the right-edge panel from the tray icon to look back.";
     public static string InstallLocationLabel => Ja ? "インストール先" : "Install location";
-    public static string AutoStart => Ja ? "Windowsの起動時に自動で始める" : "Start automatically when Windows starts";
+    public static string AutoStart => Ja ? "ログイン時に自動で起動" : "Start automatically when you log in";
     public static string StartMenu => Ja ? "スタートメニューに登録する" : "Add to the Start menu";
     public static string Install => Ja ? "インストール" : "Install";
     public static string Installing => Ja ? "インストール中…" : "Installing…";
