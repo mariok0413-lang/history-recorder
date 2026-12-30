@@ -54,6 +54,15 @@ public partial class MainWindow
         };
     }
 
+    /// <summary>設定の部品は初めて並べる時に時間がかかるので、起動した時に見えないまま済ませておく
+    /// （最初に設定を開いた時、動きが飛ばないように）。</summary>
+    private void WarmUpSettings()
+    {
+        SettingsViewEl.IsVisible = true;
+        SettingsViewEl.Measure(new Size(MinFrameWidth, 800));
+        SettingsViewEl.IsVisible = false;
+    }
+
     /// <summary>パネルを画面の右端へ滑り込ませる。Show() の後に呼ぶ。</summary>
     private void SlideIn()
     {

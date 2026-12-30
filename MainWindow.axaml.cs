@@ -210,6 +210,7 @@ public partial class MainWindow : Window
         // Esc では固定中でも閉じる
         KeyDown += (_, e) => { if (e.Key == Key.Escape) HidePanel(); };
         // トレイの「終了」以外ではウィンドウを閉じきらない
+        WarmUpSettings();
         Closing += (_, e) =>
         {
             if (!_allowClose)
@@ -319,13 +320,6 @@ public partial class MainWindow : Window
         {
             _page.Jump(1);
             return;
-        }
-        // 設定の部品は初めて出す時に作られるので、見えないまま先に並べておく（動きの頭が飛ばないように）
-        if (!SettingsViewEl.IsVisible)
-        {
-            SettingsViewEl.Opacity = 0;
-            SettingsViewEl.IsVisible = true;
-            UpdateLayout();
         }
         _page.To(1, Spring.Standard);
     }

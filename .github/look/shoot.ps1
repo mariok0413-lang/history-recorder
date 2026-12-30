@@ -13,7 +13,7 @@ public static class Look {
   [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint p, IntPtr v, uint f);
   public static void Prepare() { SetProcessDPIAware(); SystemParametersInfoW(0x1043, 0, (IntPtr)1, 0); }
   public static Rectangle Screen { get { return System.Windows.Forms.Screen.PrimaryScreen.Bounds; } }
-  public static void Move(int x, int y) { SetCursorPos(x - 3, y); Thread.Sleep(20); mouse_event(1, 1, 0, 0, IntPtr.Zero); Thread.Sleep(20); mouse_event(1, 1, 0, 0, IntPtr.Zero); SetCursorPos(x, y); }
+  public static void Move(int x, int y) { var s = Screen; mouse_event(0x8001, (uint)Math.Ceiling(x * 65536.0 / s.Width) + 8, (uint)Math.Ceiling(y * 65536.0 / s.Height) + 8, 0, IntPtr.Zero); Thread.Sleep(40); }
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr w, uint m, IntPtr p, string l, uint f, uint t, out IntPtr r);
   public static void Told() { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 500, out r); }
   public static void Click(int x, int y) { Move(x, y); Thread.Sleep(60); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
