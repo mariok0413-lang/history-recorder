@@ -144,10 +144,16 @@ private struct TreeRowView: View {
         }
         .background(alignment: .topLeading) {
             GuideLines(row: row)
-                .stroke(.tertiary, style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+                .stroke(Self.guide, lineWidth: 1.2)
                 .accessibilityHidden(true)
         }
     }
+
+    /// 背景の透け方に合わせて変わる色を使うと、行によって違う色に見える。決まった色で描き、どの行でも揃える。
+    /// 線の端も丸めない。隣の行の線と重なった所だけ、濃い点に見えるため
+    private static let guide = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.4) : NSColor(white: 0, alpha: 0.3)
+    })
 
     private var operation: (event: HistoryEvent, showsKind: Bool)? {
         switch row.content {
