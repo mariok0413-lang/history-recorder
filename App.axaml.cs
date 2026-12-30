@@ -101,7 +101,7 @@ public partial class App : Application
         if (!OperatingSystem.IsWindows()) return;
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
+            using var key = Registry.CurrentUser.CreateSubKey(RunKeyPath);
             if (key == null) return;
             if (enabled)
             {

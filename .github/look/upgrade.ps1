@@ -37,6 +37,7 @@ $lines = 1..50 | % { @{ Time = $day.Date.AddDays(-1).AddHours(9).AddMinutes($_).
 [IO.File]::WriteAllLines($log, [string[]]$lines)
 $b = New-Object Drawing.Bitmap 200, 120; $b.Save("$data\img\s1.png"); $b.Dispose()
 [IO.File]::WriteAllText("$data\settings.json", '{"FirstRunNoticeShown":true,"EdgeShow":false,"EdgeDelayMs":1000,"UseHotkey":true,"HotkeyLetter":"H","GroupMinutes":30,"AutoUpdateCheck":false,"RecordCopy":true,"RecordCut":false,"RecordAllClicks":true,"AutoDeleteDays":90,"ExcludedApps":["SampleSecret"]}')
+if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
 Set-ItemProperty $run HistoryRecorder "`"$exe`""
 $logHash = (Get-FileHash $log).Hash; $imgHash = (Get-FileHash "$data\img\s1.png").Hash
 Start-Process $exe; Start-Sleep 4
@@ -68,12 +69,17 @@ Check 'アプリが止まる' ((Running).Count -eq 0)
 Check '登録とショートカットと自動起動が消える' (-not (Test-Path $reg) -and -not (Test-Path $link) -and -not (Auto))
 Check '記録は残る' ((Get-FileHash $log).Hash -eq $logHash)
 
-# 5. 初めて入れる時と同じ、画面のボタンを押す入れ方
+# 5. 初めて入れる時と同じ、画面のボタンを押す入れ方。自動起動の登録場所も、まだ無い形にする
+Remove-Item $run -Recurse -Force
 $p = Start-Process $New -PassThru; Start-Sleep 5; Shot '5-install'
+$c = New-Object Windows.Automation.AndCondition (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $p.Id), (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty), ([Windows.Automation.ControlType]::CheckBox))
+$box = @([Windows.Automation.AutomationElement]::RootElement.FindAll('Descendants', $c) | Where-Object { @('ログイン時に自動で起動', 'Start automatically when you log in') -contains $_.Current.Name })[0].GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+Check '自動起動は、最初はオフ' ("$($box.Current.ToggleState)" -eq 'Off')
+$box.Toggle()
 Press $p.Id @('インストール', 'Install'); Start-Sleep 5; Shot '6-done'
 Press $p.Id @('完了', 'Done')
 Check '入れ直した版が開く' (Wait-For 30 { $p.HasExited -and (Running).Count -eq 1 })
-Check '自動起動は、選ばなければオフ' (-not (Auto))
+Check '登録場所が無くても、選んだ自動起動がオンになる' ((Auto) -eq "`"$exe`"")
 Check 'スタートメニューにある' (Test-Path $link)
 Start-Sleep 3; Check '開いたまま落ちない' ((Running).Count -eq 1)
 Running | Stop-Process -Force

@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [upgrade, hidden, a, b, c]
+        part: [upgrade, hidden, a, b, c, docs]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -75,7 +75,7 @@ jobs:
         shell: powershell
         run: .\.github\look\hidden.ps1 -Exe "$PWD\built\app\HistoryRecorder.exe" -Out "$PWD\shots"
       - name: 動かして写す
-        if: matrix.part == 'a' || matrix.part == 'b' || matrix.part == 'c'
+        if: matrix.part != 'upgrade' && matrix.part != 'hidden'
         shell: powershell
         run: .\.github\look\shoot.ps1 -Exe "$PWD\built\app\HistoryRecorder.exe" -Out "$PWD\shots" -Part ${{ matrix.part }}
       - uses: actions/upload-artifact@v4

@@ -76,6 +76,50 @@ Add-Event $t.AddSeconds(280) 3 'chrome' '天気' '「閉じる」をクリック
 Add-Event $t.AddSeconds(340) 7 'explorer' 'ドキュメント' 'ファイル：写真.png（デスクトップ → ドキュメント）' "写真.png`n`nどこから：explorer「デスクトップ」`nどこへ：explorer「ドキュメント」`n移した先：C:\Users\sample\Documents\写真.png" $null
 [IO.File]::WriteAllLines("$root\logs\$($day.ToString('yyyy-MM-dd')).jsonl", $lines)
 
+if ($Part -eq 'docs') {
+  # ドキュメントに載せる写真用。それらしい内容の作り物を、前の日までの5日分に置く
+  $files = '見積書.pdf', '会議メモ.txt', '写真.png', '売上表.xlsx', '案内文.docx', '予定表.xlsx'
+  $texts = '次の打ち合わせは金曜日の15時からです', 'ご確認をお願いします', 'https://example.com/guide', '合計 128,000円', '資料を共有フォルダーに置きました'
+  $buttons = '検索', '次へ', '保存', '開く', '閉じる', '新しいタブ', '共有', '印刷'
+  $pages = '天気予報', 'ニュース', '地図', '検索結果'
+  $rand = New-Object Random 7
+  foreach ($back in 1..5) {
+    $d = $day.AddDays(-$back); $all = New-Object Collections.Generic.List[object]
+    function Put($h, $m, $s, $k, $a, $w, $t, $x, $i) { $all.Add([pscustomobject]@{ T = $d.AddHours($h).AddMinutes($m).AddSeconds($s); K = $k; A = $a; W = $w; S = $t; D = $x; I = $i }) }
+    foreach ($slot in 51..125) {
+      if ($slot -in 72..77 -or ($back -eq 1 -and $slot -eq 86)) { continue }
+      $n = [int]([Math]::Pow($rand.NextDouble(), 3) * 22 / [Math]::Sqrt($back)); if ($n -eq 0) { continue }
+      foreach ($i in 1..$n) {
+        $h = [Math]::Floor($slot / 6); $m = ($slot % 6) * 10 + $rand.Next(10); $sec = $rand.Next(60); $f = $files[$rand.Next(6)]; $x = $texts[$rand.Next(5)]; $b = $buttons[$rand.Next(8)]; $w = $pages[$rand.Next(4)]
+        switch ($rand.Next(9)) {
+          { $_ -le 3 } { Put $h $m $sec 3 'chrome' $w "「$b」をクリック" $b "s$(1 + $rand.Next(3)).png" }
+          4 { Put $h $m $sec 1 'chrome' $w $x $x $null }
+          5 { Put $h $m $sec 2 'notepad' '' $x $x $null }
+          6 { Put $h $m $sec 6 'explorer' 'ドキュメント' "ファイル：$f" "C:\Users\sample\Documents\$f" $null }
+          7 { Put $h $m $sec 7 'explorer' 'ドキュメント' "ファイル：$f（デスクトップ → ドキュメント）" "$f`n`nどこから：explorer「デスクトップ」`nどこへ：explorer「ドキュメント」`n移した先：C:\Users\sample\Documents\$f" $null }
+          8 { Put $h $m $sec 0 'EXCEL' '売上表.xlsx' '' '' $null }
+        }
+      }
+    }
+    if ($back -eq 1) {
+      Put 14 20 12 0 'EXCEL' '売上表.xlsx' '' '' $null
+      Put 14 21 5 1 'EXCEL' '売上表.xlsx' '合計 128,000円' '合計 128,000円' $null
+      Put 14 22 31 2 'notepad' '' '合計 128,000円' '合計 128,000円' $null
+      Put 14 24 8 3 'chrome' '地図' '「検索」をクリック' '検索' 's1.png'
+      Put 14 25 40 3 'chrome' '地図' '「共有」をクリック' '共有' 's2.png'
+      Put 14 26 2 1 'chrome' '地図' 'https://example.com/map' 'https://example.com/map' $null
+      Put 14 27 19 2 'notepad' '' 'https://example.com/map' 'https://example.com/map' $null
+      Put 14 28 50 7 'explorer' 'ドキュメント' 'ファイル：写真.png（デスクトップ → ドキュメント）' "写真.png`n`nどこから：explorer「デスクトップ」`nどこへ：explorer「ドキュメント」`n移した先：C:\Users\sample\Documents\写真.png" $null
+      Put 21 30 10 3 'chrome' '天気予報' '「検索」をクリック' '検索' 's1.png'
+      Put 21 30 24 3 'chrome' '天気予報' '「次へ」をクリック' '次へ' 's2.png'
+      Put 21 41 10 1 'chrome' 'ニュース' '次の打ち合わせは金曜日の15時からです' '次の打ち合わせは金曜日の15時からです' $null
+      Put 21 42 33 2 'notepad' '' '次の打ち合わせは金曜日の15時からです' '次の打ち合わせは金曜日の15時からです' $null
+      Put 21 47 5 7 'explorer' 'ドキュメント' 'ファイル：見積書.pdf（デスクトップ → ドキュメント）' "見積書.pdf`n`nどこから：explorer「デスクトップ」`nどこへ：explorer「ドキュメント」`n移した先：C:\Users\sample\Documents\見積書.pdf" $null
+    }
+    $lines.Clear(); foreach ($e in ($all | Sort-Object T)) { Add-Event $e.T $e.K $e.A $e.W $e.S $e.D $e.I }
+    [IO.File]::WriteAllLines("$root\logs\$($d.ToString('yyyy-MM-dd')).jsonl", $lines)
+  }
+}
 if ($Part -eq 'c') {
   # 日付がとても多い時の重さも見るため、もっと前の700日にも1件ずつ置く
   if ($Part -eq 'c') { foreach ($back in 40..739) { $lines.Clear(); $d = $day.AddDays(-$back); Add-Event $d.AddMinutes(600) 3 'chrome' '見本の窓 1' '「次へ」をクリック' '次へ' $null; [IO.File]::WriteAllLines("$root\logs\$($d.ToString('yyyy-MM-dd')).jsonl", $lines) } }
@@ -160,6 +204,13 @@ Press 'ピン留め'; [Look]::Click(120, 740); [Look]::Film("$Out\37-live.png", 
 Press '*日時：すべて*'; Start-Sleep 1; [Look]::Shot("$Out\39-time.png"); Press '*日時：すべて*'; Start-Sleep 1
 Press '*操作：すべて*'; Start-Sleep 1; Press 'コピー'; Start-Sleep 1; [Look]::Shot("$Out\40-filtered.png"); Press '解除'; Start-Sleep 1; [Look]::Shot("$Out\41-cleared.png")
 Press '記録中*'; Start-Sleep 1; [Look]::Shot("$Out\42-paused.png")
+} elseif ($Part -eq 'docs') {
+$name = "$($day.AddDays(-1).ToString('M月d日'))、*"
+Press 'タイムライン'; Start-Sleep 1; Press $name; Start-Sleep 1
+$g = Find-Part '時刻ごとの記録*'
+$last = [Math]::Max(21, (Get-Date).Hour); $at = ($last * 6 + 5 - 86 + 0.5) / (($last + 1) * 6)
+[Look]::Move([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep 1; [Look]::Shot("$Out\docs-timeline.png")
+[Look]::Move(200, 400); Press 'カード'; Start-Sleep 1; Press $name; Start-Sleep 1; [Look]::Move(200, 400); Start-Sleep 1; [Look]::Shot("$Out\docs-cards.png")
 } else {
 Press 'タイムライン'; [Look]::Film("$Out\50-to-timeline.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\51-today.png")
 $name = "$($day.AddDays(-1).ToString('M月d日'))、*"

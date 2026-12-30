@@ -81,7 +81,7 @@ public static class Installer
             Report(Strings.StepShortcut);
 
             // 5. Auto-start: only when the user chose it in the setup
-            using (var run = Registry.CurrentUser.OpenSubKey(Paths.RunKeyPath, writable: true))
+            using (var run = Registry.CurrentUser.CreateSubKey(Paths.RunKeyPath))
             {
                 if (run is not null)
                 {
