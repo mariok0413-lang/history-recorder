@@ -47,7 +47,7 @@ struct EraseHistory: View {
                     .environment(\.calendar, Calendar(identifier: .gregorian)) // 和暦の設定でも、一覧と同じ西暦にする
                     if isReversed {
                         Label("終了は、開始より後にしてください", systemImage: "exclamationmark.triangle.fill")
-                            .font(.callout).foregroundStyle(.orange)
+                            .font(.callout).foregroundStyle(Contrast.warning)
                     }
                 }
                 HStack {
@@ -61,7 +61,7 @@ struct EraseHistory: View {
                 HStack {
                     Spacer()
                     Button("キャンセル") { step = .choosing }
-                    Button("削除", role: .destructive) { Task { await erase() } }.foregroundStyle(.red)
+                    Button("削除", role: .destructive) { Task { await erase() } }.foregroundStyle(Contrast.danger)
                 }
             case .erasing:
                 HStack { ProgressView().controlSize(.small); Text("削除中…").foregroundStyle(.secondary) }
@@ -69,7 +69,7 @@ struct EraseHistory: View {
                 Label("\(count) 件を削除しました", systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.secondary)
             case .done(nil):
                 Label("一部の記録を削除できませんでした。もう一度お試しください", systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout).foregroundStyle(.orange)
+                    .font(.callout).foregroundStyle(Contrast.warning)
             }
         }
         .animation(HistoryModel.spring, value: step)

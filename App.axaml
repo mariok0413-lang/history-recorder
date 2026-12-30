@@ -60,46 +60,56 @@
         </ResourceDictionary>
         <!-- ハイコントラスト：黒い画面に白い枠線、見出しは黄色、選んだ所は水色。書いていない色は Dark から取る -->
         <ResourceDictionary x:Key="{x:Static local:App.Contrast}">
-          <SolidColorBrush x:Key="PanelBrush" Color="#000000" />
-          <SolidColorBrush x:Key="PanelEdgeBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="FocusBrush" Color="#1F1F1F" />
-          <SolidColorBrush x:Key="CardBrush" Color="#000000" />
-          <SolidColorBrush x:Key="ChipBrush" Color="#000000" />
-          <SolidColorBrush x:Key="SegmentBrush" Color="#1AEBFF" />
-          <SolidColorBrush x:Key="ControlBrush" Color="#000000" />
-          <SolidColorBrush x:Key="HoverBrush" Color="#33FFFFFF" />
-          <SolidColorBrush x:Key="LineBrush" Color="#66FFFFFF" />
-          <SolidColorBrush x:Key="GuideBrush" Color="#868686" />
-          <SolidColorBrush x:Key="TextBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="SecondaryBrush" Color="#B4B4B4" />
-          <SolidColorBrush x:Key="ActiveBrush" Color="#AAA4FF" />
-          <SolidColorBrush x:Key="WarningBrush" Color="#FFAE42" />
-          <SolidColorBrush x:Key="DangerBrush" Color="#FF7370" />
-          <SolidColorBrush x:Key="BandTextBrush" Color="#FFFF01" />
-          <SolidColorBrush x:Key="BandButtonBrush" Color="#FFFF01" />
-          <SolidColorBrush x:Key="RecordingBrush" Color="#FF5B5B" />
-          <SolidColorBrush x:Key="SegmentTextBrush" Color="#000000" />
-          <SolidColorBrush x:Key="RecordCardBrush" Color="#000000" />
-          <SolidColorBrush x:Key="RecordCardEdgeBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="SpotEdgeBrush" Color="#868686" />
-          <SolidColorBrush x:Key="ChosenTextBrush" Color="#000000" />
-          <!-- 水色の面に乗る文字とつまみは、黒にする -->
-          <SolidColorBrush x:Key="AccentButtonForeground" Color="#000000" />
-          <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#000000" />
-          <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#000000" />
-          <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#000000" />
-          <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#000000" />
-          <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#000000" />
-          <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#000000" />
-          <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedUnfocused" Color="#000000" />
-          <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="#000000" />
-          <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" Color="#000000" />
-          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#000000" />
-          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#1AEBFF" />
-          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedUnfocused" Color="#1AEBFF" />
-          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#1AEBFF" />
-          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="#1AEBFF" />
-          <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="PanelBrush" Color="#17191C" />
+          <SolidColorBrush x:Key="PanelEdgeBrush" Color="#6D747C" />
+          <SolidColorBrush x:Key="FocusBrush" Color="#24272B" />
+          <SolidColorBrush x:Key="CardBrush" Color="#17191C" />
+          <SolidColorBrush x:Key="ChipBrush" Color="#17191C" />
+          <SolidColorBrush x:Key="SegmentBrush" Color="#86C5D1" />
+          <SolidColorBrush x:Key="ControlBrush" Color="#17191C" />
+          <SolidColorBrush x:Key="HoverBrush" Color="#14FFFFFF" />
+          <SolidColorBrush x:Key="LineBrush" Color="#1FFFFFFF" />
+          <SolidColorBrush x:Key="GuideBrush" Color="#4B5158" />
+          <SolidColorBrush x:Key="TextBrush" Color="#DCDFE3" />
+          <SolidColorBrush x:Key="SecondaryBrush" Color="#A3A9B0" />
+          <SolidColorBrush x:Key="ActiveBrush" Color="#ABA8DD" />
+          <SolidColorBrush x:Key="WarningBrush" Color="#DCAB76" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#E58A86" />
+          <SolidColorBrush x:Key="BandTextBrush" Color="#E3D08A" />
+          <SolidColorBrush x:Key="BandButtonBrush" Color="#E3D08A" />
+          <SolidColorBrush x:Key="RecordingBrush" Color="#E58A86" />
+          <SolidColorBrush x:Key="SegmentTextBrush" Color="#14171A" />
+          <SolidColorBrush x:Key="RecordCardBrush" Color="#17191C" />
+          <SolidColorBrush x:Key="RecordCardEdgeBrush" Color="#5D646C" />
+          <SolidColorBrush x:Key="SpotEdgeBrush" Color="#4B5158" />
+          <SolidColorBrush x:Key="ChosenTextBrush" Color="#14171A" />
+          <!-- 水色の面に乗る文字とつまみは、暗い色にする -->
+          <SolidColorBrush x:Key="AccentButtonForeground" Color="#14171A" />
+          <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#14171A" />
+          <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#14171A" />
+          <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#14171A" />
+          <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#14171A" />
+          <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#14171A" />
+          <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#14171A" />
+          <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedUnfocused" Color="#14171A" />
+          <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="#14171A" />
+          <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" Color="#14171A" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#17191C" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#86C5D1" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedUnfocused" Color="#86C5D1" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#86C5D1" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="#86C5D1" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#5D646C" />
+          <SolidColorBrush x:Key="ComboBoxForeground" Color="#DCDFE3" />
+          <SolidColorBrush x:Key="ComboBoxForegroundPointerOver" Color="#DCDFE3" />
+          <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#DCDFE3" />
+          <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="#DCDFE3" />
+          <SolidColorBrush x:Key="ButtonForeground" Color="#DCDFE3" />
+          <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#DCDFE3" />
+          <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="#DCDFE3" />
+          <SolidColorBrush x:Key="ToggleSwitchKnobFillOffPointerOver" Color="#DCDFE3" />
+          <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="#5D646C" />
+          <SolidColorBrush x:Key="ToggleSwitchStrokeOffPointerOver" Color="#6D747C" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -293,7 +303,7 @@
     </Style>
     <Style Selector="Window.contrast TextBlock.section"><Setter Property="Foreground" Value="{DynamicResource BandTextBrush}" /></Style>
     <Style Selector="Window.contrast Border.card">
-      <Setter Property="BorderBrush" Value="{DynamicResource PanelEdgeBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource RecordCardEdgeBrush}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="4" />
     </Style>
@@ -304,7 +314,7 @@
       <Setter Property="CornerRadius" Value="4" />
     </Style>
     <Style Selector="Window.contrast Border.segments">
-      <Setter Property="BorderBrush" Value="{DynamicResource PanelEdgeBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource RecordCardEdgeBrush}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Window.contrast RadioButton.segment:checked"><Setter Property="FontWeight" Value="SemiBold" /></Style>

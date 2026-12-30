@@ -131,12 +131,12 @@ public static class OpVisuals
         // ハイコントラストでは、同じ系統のまま明るくする
         var hex = App.IsContrast ? kind switch
         {
-            EventKind.Click => "#FFAE42",
-            EventKind.Copy => "#5CB8FF",
-            EventKind.Cut => "#FF7390",
-            EventKind.Paste => "#2FE0D4",
-            EventKind.DragDrop => "#EA8BFF",
-            _ => "#B4B4B4"
+            EventKind.Click => "#DCAB76",
+            EventKind.Copy => "#86B4E0",
+            EventKind.Cut => "#DE93A3",
+            EventKind.Paste => "#79C4BA",
+            EventKind.DragDrop => "#C79FD6",
+            _ => "#A3A9B0"
         } : kind switch
         {
             EventKind.Click => dark ? "#FF9230" : "#FF8D28",

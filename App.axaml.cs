@@ -26,7 +26,7 @@ public partial class App : Application
 
     /// <summary>黒い画面に白い枠線と、黄色・水色だけを使うテーマ。足りない色は Dark から取る。</summary>
     public static readonly Avalonia.Styling.ThemeVariant Contrast = new("Contrast", Avalonia.Styling.ThemeVariant.Dark);
-    public static readonly Avalonia.Media.Color Yellow = Avalonia.Media.Color.Parse("#FFFF01"), Cyan = Avalonia.Media.Color.Parse("#1AEBFF");
+    public static readonly Avalonia.Media.Color Yellow = Avalonia.Media.Color.Parse("#E3D08A"), Cyan = Avalonia.Media.Color.Parse("#86C5D1");
     public static bool IsContrast => AppSettings.Theme == AppTheme.Contrast;
     private static readonly string[] Accents =
         { "", "Dark1", "Dark2", "Dark3", "Light1", "Light2", "Light3" };

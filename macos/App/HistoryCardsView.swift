@@ -209,7 +209,7 @@ private struct CardView: View {
         }
         .padding(.horizontal, 13).padding(.vertical, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(.primary.opacity(0.055), radius: 14, edge: .white)
+        .surface(.primary.opacity(0.055), radius: 14, edge: Contrast.frame)
         .clipShape(.rect(cornerRadius: Contrast.radius(14)))
     }
 

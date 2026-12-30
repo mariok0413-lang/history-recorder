@@ -18,7 +18,7 @@ struct SettingsView: View {
                 Button("戻る", systemImage: "chevron.left") {
                     withAnimation(HistoryModel.spring) { controller.showsSettings = false }
                 }
-                .labelStyle(.iconOnly).buttonStyle(.borderless).help("戻る")
+                .labelStyle(.iconOnly).buttonStyle(.borderless).bandIcon().help("戻る")
                 Text("設定").font(.headline).title()
                 Spacer()
             }
@@ -98,7 +98,7 @@ struct SettingsView: View {
                                     self.asking = nil
                                     model.deleteOldLogs()
                                 }
-                                .foregroundStyle(.red)
+                                .foregroundStyle(Contrast.danger)
                             }
                         }
                     }
@@ -117,7 +117,7 @@ struct SettingsView: View {
     }
 
     private func warning(_ text: String) -> some View {
-        Label(text, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
+        Label(text, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Contrast.warning)
     }
 
     /// いま動いているアプリと、表示中の日に記録のあるアプリ

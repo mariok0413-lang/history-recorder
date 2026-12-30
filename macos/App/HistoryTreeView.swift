@@ -152,7 +152,7 @@ private struct TreeRowView: View {
         }
         .background(alignment: .topLeading) {
             GuideLines(row: row)
-                .stroke(Self.guide, lineWidth: 1.2)
+                .stroke(Contrast.shared.isOn ? Contrast.thin : Self.guide, lineWidth: 1.2)
                 .accessibilityHidden(true)
         }
     }

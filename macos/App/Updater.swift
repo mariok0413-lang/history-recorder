@@ -101,7 +101,7 @@ struct UpdateNotice: View {
                     }
                 }
                 if case .failed(let message) = updater.phase {
-                    Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Contrast.warning)
                 }
             }
             .font(.callout)
@@ -136,7 +136,7 @@ struct UpdateSettings: View {
                 case .checking: Text("アップデートを確認中…")
                 case .installing: Text("アップデート中…（完了後に自動で再起動します）")
                 case .failed(let message):
-                    Label(message, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(.orange)
+                    Label(message, systemImage: "exclamationmark.triangle.fill").font(.callout).foregroundStyle(Contrast.warning)
                 case .idle, .latest:
                     if let update = updater.available {
                         Text("アップデートが入手可能：\(update.version.description)")

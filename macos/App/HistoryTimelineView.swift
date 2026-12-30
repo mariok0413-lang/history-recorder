@@ -326,7 +326,7 @@ private struct SlotCard: View {
         }
         .padding(14)
         .background(Contrast.raised, in: .rect(cornerRadius: Contrast.radius(13)))
-        .overlay { RoundedRectangle(cornerRadius: Contrast.radius(13)).strokeBorder(.primary.opacity(Contrast.shared.isOn ? 1 : 0.16)) }
+        .overlay { RoundedRectangle(cornerRadius: Contrast.radius(13)).strokeBorder(Contrast.shared.isOn ? AnyShapeStyle(Contrast.edge) : AnyShapeStyle(.primary.opacity(0.16))) }
         .shadow(color: .black.opacity(0.28), radius: 12, y: 4)
     }
 
@@ -395,7 +395,7 @@ private struct Tight: LabelStyle {
 private struct Pointer: View {
     var body: some View {
         Triangle().fill(Contrast.raised)
-            .overlay { Triangle().stroke(.primary.opacity(Contrast.shared.isOn ? 1 : 0.16)) }
+            .overlay { Triangle().stroke(Contrast.shared.isOn ? AnyShapeStyle(Contrast.edge) : AnyShapeStyle(.primary.opacity(0.16))) }
             .frame(width: 7, height: 14)
     }
 

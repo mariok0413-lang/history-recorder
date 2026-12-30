@@ -86,7 +86,7 @@ struct FilterBar: View {
             }
             if history.times.isReversed {
                 Label("終了は、開始より後にしてください", systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout).foregroundStyle(.orange)
+                    .font(.callout).foregroundStyle(Contrast.warning)
             }
         }
         .labelsHidden()

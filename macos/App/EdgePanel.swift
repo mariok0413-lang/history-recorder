@@ -407,9 +407,9 @@ private struct EdgePanelView: View {
             }
         }
         .themed()
-        .background(Contrast.shared.isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.regularMaterial))
+        .background(Contrast.shared.isOn ? AnyShapeStyle(Contrast.panel) : AnyShapeStyle(.regularMaterial))
         .clipShape(.rect(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(Contrast.shared.isOn ? 1 : 0.14)) }
+        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Contrast.shared.isOn ? Contrast.edge : .white.opacity(0.14)) }
         .overlay(alignment: controller.openSide == .left ? .trailing : .leading) { WidthHandle(controller: controller) }
         .shadow(color: .black.opacity(0.22), radius: 7, y: 2)
         .padding(EdgeGeometry.margin)
@@ -465,9 +465,9 @@ private struct EdgePanelView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Button("前の日", systemImage: "chevron.left") { model.moveDay(by: -1) }
+            Button("前の日", systemImage: "chevron.left") { model.moveDay(by: -1) }.bandIcon()
             Text(model.dayText).font(.headline).title().monospacedDigit().contentTransition(.numericText())
-            Button("次の日", systemImage: "chevron.right") { model.moveDay(by: 1) }
+            Button("次の日", systemImage: "chevron.right") { model.moveDay(by: 1) }.bandIcon()
                 .disabled(!model.canGoForward)
             Spacer()
             if !model.permissions.requiredGranted {
@@ -478,16 +478,16 @@ private struct EdgePanelView: View {
                 Label(model.isRecording ? "記録中" : "停止中",
                       systemImage: model.isRecording ? "record.circle.fill" : "pause.circle")
                     .labelStyle(.titleAndIcon)
-                    .foregroundStyle(model.isRecording ? (Contrast.shared.isOn ? Contrast.recording : .red) : .secondary)
+                    .foregroundStyle(model.isRecording ? Contrast.danger : .secondary)
                     .contentTransition(.symbolEffect(.replace))
             }
             .help(model.isRecording ? "記録を停止" : "記録を開始")
             Button("ピン留め", systemImage: controller.isPinned ? "pin.fill" : "pin") { controller.isPinned.toggle() }
-                .foregroundStyle(controller.isPinned ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .foregroundStyle(controller.isPinned || Contrast.shared.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 .help(controller.isPinned ? "ピン留めを外す" : "ピン留め")
                 .accessibilityValue(controller.isPinned ? "ピン留め中" : "")
             Button("設定", systemImage: "gearshape") { withAnimation(HistoryModel.spring) { controller.showsSettings = true } }
-                .help("設定")
+                .bandIcon().help("設定")
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
