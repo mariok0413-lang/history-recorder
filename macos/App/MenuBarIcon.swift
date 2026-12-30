@@ -25,7 +25,7 @@ final class MenuBarIcon: NSObject {
             Task { @MainActor in self?.update() }
         }
         let text = isRecording ? "History Recorder 記録中" : "History Recorder 停止中"
-        item.button?.image = NSImage(systemSymbolName: isRecording ? "clock.arrow.circlepath" : "pause.circle", accessibilityDescription: text)
+        item.button?.image = NSImage(systemSymbolName: isRecording ? "record.circle" : "pause.circle", accessibilityDescription: text)
         item.button?.toolTip = text
     }
 
