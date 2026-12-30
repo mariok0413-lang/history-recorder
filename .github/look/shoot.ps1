@@ -194,7 +194,7 @@ $r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 71
 $r = Find-Part 'パネルの幅'; [Look]::Click([int]($r.X + 6), 400); [Look]::Click([int]($r.X + 6), 400); Start-Sleep 1
 "ダブルクリックの後 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
 # 日付の一覧とグラフの間
-Set-Dark $false; Press 'タイムライン'; Start-Sleep 1
+Set-Dark $false; Press '*操作：すべて*'; Start-Sleep 1; Press 'タイムライン'; Start-Sleep 1
 function Split { [int]((Find-Part '日付の一覧の幅').X + 6 - (Find-Part 'パネルの幅').X) }
 "一覧の幅 $(Split)" | Tee-Object "$Out\log-c.txt" -Append
 $r = Find-Part '日付の一覧の幅'; [Look]::Drag([int]($r.X + 6), 400, [int]($r.X + 56)); Start-Sleep 1; [Look]::Shot("$Out\64-split.png")
@@ -203,10 +203,10 @@ $r = Find-Part '日付の一覧の幅'; [Look]::Click([int]($r.X + 6), 400); [Lo
 "ダブルクリックの後 $(Split)" | Tee-Object "$Out\log-c.txt" -Append
 # カード
 Press 'ツリー'; Start-Sleep 1; Press 'カード'; [Look]::Film("$Out\70-to-cards.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\71-cards.png")
+Press 'クリック 00:*閉じています'; [Look]::Film("$Out\73-open-card.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\74-opened-card.png")
 Press $name; Start-Sleep 1; [Look]::Shot("$Out\72-cards-day.png")
-Press 'コピー → 貼り付け*閉じています'; [Look]::Film("$Out\73-open-card.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\74-opened-card.png")
-[Look]::Move($right - 250, 500); 1..40 | % { [Look]::Wheel(-600); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\75-cards-scrolled.png")
-[Look]::Move($right - 250, 160); 1..5 | % { [Look]::Wheel(-240); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\76-tabs-scrolled.png")
+[Look]::Move($right - 250, 500); 1..40 | % { [Look]::Wheel(-600); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\75-cards-scrolled.png"); $all = Find-Part '*貼り付け 2*'; if ($all) { Press '*→ 貼り付け 2*閉じています'; Start-Sleep 1; [Look]::Shot("$Out\75b-carried.png") }
+$r = Find-Part $name; [Look]::Move($right - 250, [int]($r.Y + 20)); 1..60 | % { [Look]::Wheel(-240); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\76-tabs-scrolled.png")
 $r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 962); Start-Sleep 1; Set-Dark $true; Start-Sleep 1; [Look]::Shot("$Out\77-cards-wide-dark.png")
 [Look]::Keys(0x1B); Start-Sleep 1; Panel-Open; Start-Sleep 2; [Look]::Shot("$Out\78-cards-reopen.png")
 }

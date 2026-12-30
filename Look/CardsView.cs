@@ -14,7 +14,7 @@ namespace HistoryRecorder;
 public sealed class CardsView : UserControl
 {
     /// <summary>一度に作る枚数。下まで送ったら、続きを足す</summary>
-    private const int Batch = 30;
+    private const int Batch = 12;
 
     private readonly DayPicker _days = new(Orientation.Horizontal, item => new DayTab(item)) { Padding = new Thickness(12, 7) };
     private readonly CardGrid _grid = new() { Margin = new Thickness(12, 12, 12, 12) };

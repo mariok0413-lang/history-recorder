@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Media;
@@ -10,7 +11,12 @@ namespace HistoryRecorder;
 /// <summary>日付の一覧。タイムラインでは縦に、カードでは横に並べる。</summary>
 internal sealed class DayPicker : ListBox
 {
+    /// <summary>一度に足す日数。何年分もあると並べるのに時間がかかるので、送ったら続きを足す</summary>
+    private const int Batch = 60;
+
     private List<DayItem> _days = new();
+    private readonly AvaloniaList<DayItem> _listed = new();
+    private int _limit = Batch;
     private bool _filling;
 
     protected override Type StyleKeyOverride => typeof(ListBox);
@@ -21,6 +27,7 @@ internal sealed class DayPicker : ListBox
     {
         ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel { Orientation = orientation });
         ItemTemplate = new FuncDataTemplate<DayItem>((item, _) => item == null ? null : row(item));
+        ItemsSource = _listed;
         AutoScrollToSelectedItem = false;
         Background = Brushes.Transparent;
         BorderThickness = default;
@@ -29,6 +36,13 @@ internal sealed class DayPicker : ListBox
         {
             if (!_filling && SelectedItem is DayItem item) Chosen?.Invoke(item.Day);
         };
+        AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) =>
+        {
+            if (_listed.Count >= _days.Count || Scroll is not { } s) return;
+            if (s.Offset.X + s.Viewport.Width * 2 < s.Extent.Width || s.Offset.Y + s.Viewport.Height * 2 < s.Extent.Height) return;
+            _limit = _listed.Count + Batch;
+            Fill();
+        });
         ActualThemeVariantChanged += (_, _) =>
         {
             foreach (var day in _days) day.Refresh();
@@ -44,9 +58,6 @@ internal sealed class DayPicker : ListBox
         {
             var known = _days.ToDictionary(d => d.Day);
             _days = days.Select(d => known.TryGetValue(d.Day, out var old) ? old : new DayItem(d.Day)).ToList();
-            _filling = true;
-            ItemsSource = _days;
-            _filling = false;
         }
         for (var i = 0; i < days.Count; i++)
         {
@@ -54,6 +65,8 @@ internal sealed class DayPicker : ListBox
             _days[i].Set(days[i].Count, (double)days[i].Count / most, days[i].Day == day.Date, month, i == 0);
         }
         var chosen = _days.FirstOrDefault(d => d.IsShown);
+        if (chosen != null) _limit = Math.Max(_limit, _days.IndexOf(chosen) + 20); // 選んだ日付は必ず出しておく
+        Fill();
         if (Equals(SelectedItem, chosen)) return;
         _filling = true;
         SelectedItem = chosen;
@@ -63,5 +76,16 @@ internal sealed class DayPicker : ListBox
         {
             if (SelectedItem is DayItem item) ScrollIntoView(item);
         }, DispatcherPriority.Background);
+    }
+
+    private void Fill()
+    {
+        var wanted = _days.Take(_limit).ToList();
+        var same = _listed.Count <= wanted.Count && _listed.SequenceEqual(wanted.Take(_listed.Count));
+        if (same && _listed.Count == wanted.Count) return;
+        _filling = true;
+        if (!same) _listed.Clear();
+        _listed.AddRange(wanted.Skip(_listed.Count));
+        _filling = false;
     }
 }
