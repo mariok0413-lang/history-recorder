@@ -26,7 +26,8 @@ public static class Paths
     public const string RunValueName = "HistoryRecorder";
     public const string UninstallKeyPath =
         @"Software\Microsoft\Windows\CurrentVersion\Uninstall\HistoryRecorder";
-    public const string DisplayVersion = "1.0.1";
+    // 版番号は csproj の <Version> だけで決める
+    public static string DisplayVersion => typeof(Paths).Assembly.GetName().Version!.ToString(3);
 }
 
 public static class Installer

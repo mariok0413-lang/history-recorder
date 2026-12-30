@@ -7,7 +7,7 @@
     <AssemblyName>HistoryRecorder-Setup</AssemblyName>
     <RootNamespace>HistoryRecorderSetup</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <!-- The setup is Windows-only (registry / COM shortcut interop). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -22,9 +22,9 @@
     <AvaloniaResource Include="Assets\icon.png" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The v1.0.1 single-file app build, embedded as the install payload.
+    <!-- The single-file app build (publish-app/), embedded as the install payload.
          Written out at install time as HistoryRecorder.exe. -->
-    <EmbeddedResource Include="..\publish-v101\HistoryRecorder.exe">
+    <EmbeddedResource Include="..\publish-app\HistoryRecorder.exe">
       <LogicalName>payload.exe</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

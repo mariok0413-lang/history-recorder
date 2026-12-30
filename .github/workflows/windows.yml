@@ -1,0 +1,104 @@
+name: Windows
+
+# Windows 版のインストーラーを作り、前の版からの更新も含めて動かして確かめる。
+# release/** への push では公開しない。v1.1.0 のようなタグを付けた時だけ、Releases に「下書き」で載せる。
+on:
+  push:
+    branches: ["release/**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: 版番号がそろっているか
+        shell: bash
+        run: |
+          app=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' HistoryRecorder.csproj)
+          setup=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' setup/HistoryRecorderSetup.csproj)
+          echo "アプリ $app　インストーラー $setup"
+          [ "$app" = "$setup" ]
+          [ -f "release-notes/v$app.md" ]
+          case "$GITHUB_REF" in refs/tags/v*) [ "v$app" = "$GITHUB_REF_NAME" ] ;; esac
+      - name: アプリを作る
+        run: dotnet publish HistoryRecorder.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish-app
+      # 紹介ページとアプリ内の更新はこの名前で探すので、版が上がっても変えない
+      - name: インストーラーを作る
+        run: dotnet publish setup/HistoryRecorderSetup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish-setup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup
+          path: publish-setup/HistoryRecorder-Setup.exe
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: publish-app/HistoryRecorder.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  check:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [upgrade, hidden, a, b, c]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: built
+      - name: 前の版から更新、削除、入れ直し
+        if: matrix.part == 'upgrade'
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.0.1 --pattern HistoryRecorder-Setup.exe --dir old
+          if ($LASTEXITCODE) { throw '前の版を取れない' }
+          $v = ([xml](Get-Content HistoryRecorder.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          .\.github\look\upgrade.ps1 -Old "$PWD\old\HistoryRecorder-Setup.exe" -New "$PWD\built\setup\HistoryRecorder-Setup.exe" -Version "$v" -Out "$PWD\shots"
+      - name: 除外したアプリが写らないか確かめる
+        if: matrix.part == 'hidden'
+        shell: powershell
+        run: .\.github\look\hidden.ps1 -Exe "$PWD\built\app\HistoryRecorder.exe" -Out "$PWD\shots"
+      - name: 動かして写す
+        if: matrix.part == 'a' || matrix.part == 'b' || matrix.part == 'c'
+        shell: powershell
+        run: .\.github\look\shoot.ps1 -Exe "$PWD\built\app\HistoryRecorder.exe" -Out "$PWD\shots" -Part ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: check-${{ matrix.part }}
+          path: shots
+          retention-days: 3
+
+  draft:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup
+      - name: 下書きのリリースを作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" HistoryRecorder-Setup.exe
+          --draft --verify-tag --title "History Recorder $GITHUB_REF_NAME" --notes-file "release-notes/$GITHUB_REF_NAME.md"
