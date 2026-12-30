@@ -8,7 +8,7 @@ namespace HistoryRecorder;
 
 /// <summary>
 /// パネルの動き（出し入れ・幅・設定との切り替え）。
-/// 窓そのものを少しずつ動かすとカクつくので、窓は先に必要な大きさで置いておき、
+/// 窓そのものを少しずつ動かすとカクつくので、窓はいちばん広い大きさで置いておき、
 /// 中の見えている部分（Frame）だけを、画面の書き換えに合わせて動かす。
 /// </summary>
 public partial class MainWindow
@@ -84,9 +84,7 @@ public partial class MainWindow
     /// <summary>中身を途中で切らずに見せられる幅（広がりすぎない範囲で）</summary>
     private double FittedWidth()
     {
-        var most = MinFrameWidth;
-        if ((_panelScreen ?? Screens.Primary) is { } screen)
-            most = Math.Max(most, Math.Min(1200, screen.WorkingArea.Width / screen.Scaling * 0.92));
+        var most = (_panelScreen ?? Screens.Primary) is { } screen ? MostWidth(screen) : MinFrameWidth;
         return Math.Clamp(Math.Ceiling(HistoryTreeEl.NeededWidth), MinFrameWidth, most);
     }
 
@@ -101,25 +99,41 @@ public partial class MainWindow
             return;
         }
         if (needed <= _frameWidth.Target + 0.5) return;
-        PlaceWindow(needed); // 透明な土台を先に広げておき、見えている部分だけを滑らかに動かす
+        PlaceWindow(needed); // 押せる範囲を先に広げておき、見えている部分だけを滑らかに動かす
         _frameWidth.To(needed, Spring.Standard);
     }
 
-    /// <summary>窓を画面の右端に置く。場所と大きさを別々に変えると一瞬ずれて見えるので、一度に変える。</summary>
+    /// <summary>
+    /// 窓を画面の右端に置く。窓は、いちばん広がった時の大きさのまま動かさない
+    /// （途中で場所や大きさを変えると、中身が一瞬ずれて見えるため）。
+    /// 代わりに、窓として働く範囲を Frame のある所だけにして、左の透明な所は下のアプリを押せるようにする。
+    /// </summary>
     private void PlaceWindow(double frameWidth)
     {
         if ((_panelScreen ?? Screens.Primary) is not { } screen) return;
         _panelScreen = screen;
         var area = screen.WorkingArea;
-        var width = Math.Min((int)Math.Ceiling((frameWidth + FrameMargin * 2) * screen.Scaling), area.Width);
+        int Pixels(double frame) => Math.Min((int)Math.Ceiling((frame + FrameMargin * 2) * screen.Scaling), area.Width);
+        var width = Pixels(MostWidth(screen));
         Width = width / screen.Scaling;
         Height = area.Height / screen.Scaling;
         var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
         const uint noZOrder = 0x0004, noActivate = 0x0010;
         if (handle == IntPtr.Zero || !SetWindowPos(handle, IntPtr.Zero, area.Right - width, area.Y, width, area.Height, noZOrder | noActivate))
+        {
             Position = new PixelPoint(area.Right - width, area.Y);
+            return;
+        }
+        var shape = CreateRectRgn(width - Pixels(frameWidth), 0, width, area.Height);
+        if (SetWindowRgn(handle, shape, true) == 0) DeleteObject(shape); // 渡せた時は Windows が片付ける
     }
 
+    private static double MostWidth(Screen screen) =>
+        Math.Max(MinFrameWidth, Math.Min(1200, screen.WorkingArea.Width / screen.Scaling * 0.92));
+
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr item);
+    [DllImport("user32.dll")] private static extern int SetWindowRgn(IntPtr window, IntPtr shape, bool redraw);
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 }

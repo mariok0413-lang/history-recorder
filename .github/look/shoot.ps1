@@ -15,6 +15,10 @@ public static class Look {
   public static Rectangle Screen { get { return System.Windows.Forms.Screen.PrimaryScreen.Bounds; } }
   public static void Move(int x, int y) { var s = Screen; mouse_event(0x8001, (uint)Math.Ceiling(x * 65536.0 / s.Width) + 8, (uint)Math.Ceiling(y * 65536.0 / s.Height) + 8, 0, IntPtr.Zero); Thread.Sleep(40); }
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr w, uint m, IntPtr p, string l, uint f, uint t, out IntPtr r);
+  [StructLayout(LayoutKind.Sequential)] struct P { public int X, Y; }
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(P p);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out uint pid);
+  public static int Owner(int x, int y) { uint pid; GetWindowThreadProcessId(WindowFromPoint(new P { X = x, Y = y }), out pid); return (int)pid; }
   public static void Told() { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 500, out r); }
   public static void Click(int x, int y) { Move(x, y); Thread.Sleep(60); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
   public static void Wheel(int d) { mouse_event(0x800, 0, 0, d, IntPtr.Zero); }
@@ -123,7 +127,8 @@ Panel-Open; Start-Sleep 1
 1..5 | % { Panel-Open; Start-Sleep -m 120 }; Start-Sleep 1; [Look]::Shot("$Out\19-after-flips.png"); Panel-Open; Start-Sleep 1; [Look]::Shot("$Out\20-after-flips2.png")
 } else {
 Press "$($day.ToString('yyyy/MM/dd')) 00:00*" ; [Look]::Film("$Out\30-open-many.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\31-many.png")
-Press 'word' -1; [Look]::Film("$Out\45-wider.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\46-wider.png"); Press 'word' -1; Start-Sleep 1; Press 'notepad' -1; Start-Sleep 1; Press '*コピー 2件*'; [Look]::Film("$Out\43-widen.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\44-widened.png"); Press '*コピー 2件*'; Start-Sleep 1
+"左の透明な所を押せる（False が正しい）：$([Look]::Owner(60, 600) -eq $app.Id)　パネルの上（True が正しい）：$([Look]::Owner($right - 200, 600) -eq $app.Id)" | Tee-Object "$Out\log-b.txt" -Append
+Press 'word' -1; [Look]::Film("$Out\45-wider.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\46-wider.png"); "広がった所（True が正しい）：$([Look]::Owner($right - 700, 600) -eq $app.Id)" | Tee-Object "$Out\log-b.txt" -Append; Press 'word' -1; Start-Sleep 1; Press 'notepad' -1; Start-Sleep 1; Press '*コピー 2件*'; [Look]::Film("$Out\43-widen.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\44-widened.png"); Press '*コピー 2件*'; Start-Sleep 1
 Press 'chrome' -1; Start-Sleep 1; Press '*クリック 200件*'; Start-Sleep 1; [Look]::Shot("$Out\32-200.png")
 [Look]::Move($right - 250, 500); [Look]::Film("$Out\33-scroll.png", 1, 1); 1..40 | % { [Look]::Wheel(-360); Start-Sleep -m 30 }; Start-Sleep 1; [Look]::Shot("$Out\34-scrolled.png")
 1..60 | % { [Look]::Wheel(720); Start-Sleep -m 15 }; Start-Sleep 1; [Look]::Shot("$Out\35-top.png")
