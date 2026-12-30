@@ -104,6 +104,10 @@ public sealed class Recorder : IDisposable
         AppSettings.IsUserExcluded(fg.ProcessName) ||
         IsOwnShellUi(fg);
 
+    /// <summary>近くに見えていても、クリックの画像に写さないアプリ（操作を記録しない相手と同じ）</summary>
+    private static bool IsHiddenFromShots(int pid, string name, string title) =>
+        IsExcluded(new ForegroundInfo { ProcessId = pid, ProcessName = name, WindowTitle = title });
+
     // 自分のジャンプリストなど、Windows側の仕組み（ShellExperienceHost）が
     // 出す自分の画面も記録しない。タイトルに自分の名前が入っている時だけ
     // 外すので、スタートメニュー等の他の画面は今まで通り記録する。
@@ -392,7 +396,7 @@ public sealed class Recorder : IDisposable
                             name = "";
                         }
                         string? image = null;
-                        if (doShot && !string.IsNullOrEmpty(owner)) image = Native.CaptureWithTarget(pt, element);
+                        if (doShot && !string.IsNullOrEmpty(owner)) image = Native.CaptureWithTarget(pt, element, IsHiddenFromShots);
                         var ev = new HistoryEvent
                         {
                             Time = now,

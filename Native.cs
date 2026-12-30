@@ -392,8 +392,9 @@ public static class Native
     /// <summary>
     /// クリック点を中心に切り抜いて保存する。部品の枠が取れていればその枠に、
     /// 取れなければクリック点を中心にした固定の四角に、赤い枠を描く。
+    /// hide に当てはまるアプリ（除外したアプリなど）が近くに見えている時は、その部分を塗りつぶす。
     /// </summary>
-    public static string? CaptureWithTarget(Point click, ElementInfo? element)
+    public static string? CaptureWithTarget(Point click, ElementInfo? element, Func<int, string, string, bool> hide)
     {
         try
         {
@@ -404,7 +405,14 @@ public static class Native
             using var bmp = new Bitmap(cropW, cropH, PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(bmp))
             {
+                // 写す間に動いたり閉じたりしても漏れないよう、写す前と後の両方で調べる
+                var area = new Rectangle(left, top, cropW, cropH);
+                using var hidden = HiddenWindows.Visible(area, hide);
                 g.CopyFromScreen(left, top, 0, 0, new Size(cropW, cropH), CopyPixelOperation.SourceCopy);
+                using var after = HiddenWindows.Visible(area, hide);
+                hidden.Union(after);
+                hidden.Translate(-left, -top);
+                g.FillRegion(Brushes.Gray, hidden);
                 Rectangle box;
                 if (element is { HasBounds: true })
                 {

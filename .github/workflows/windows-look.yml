@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [a, b, c]
+        part: [a, b, c, hidden]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -24,7 +24,12 @@ jobs:
           dotnet-version: 8.0.x
       - name: 組み立て
         run: dotnet build HistoryRecorder.csproj -c Release -p:Platform=x64 -o out
+      - name: 除外したアプリが写らないか確かめる
+        if: matrix.part == 'hidden'
+        shell: powershell
+        run: .\.github\look\hidden.ps1 -Exe "$PWD\out\HistoryRecorder.exe" -Out "$PWD\shots"
       - name: 動かして写す
+        if: matrix.part != 'hidden'
         shell: powershell
         run: .\.github\look\shoot.ps1 -Exe "$PWD\out\HistoryRecorder.exe" -Out "$PWD\shots" -Part ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
