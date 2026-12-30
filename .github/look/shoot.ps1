@@ -76,6 +76,8 @@ Add-Event $t.AddSeconds(340) 7 'explorer' 'ドキュメント' 'ファイル：�
 [IO.File]::WriteAllLines("$root\logs\$($day.ToString('yyyy-MM-dd')).jsonl", $lines)
 
 if ($Part -eq 'c') {
+  # 日付がとても多い時の重さも見るため、もっと前の700日にも1件ずつ置く
+  if ($Part -eq 'c') { foreach ($back in 40..739) { $lines.Clear(); $d = $day.AddDays(-$back); Add-Event $d.AddMinutes(600) 3 'chrome' '見本の窓 1' '「次へ」をクリック' '次へ' $null; [IO.File]::WriteAllLines("$root\logs\$($d.ToString('yyyy-MM-dd')).jsonl", $lines) } }
   # タイムライン用：前の日の8時〜22時に、量の違う記録を置く
   $rand = New-Object Random 5
   foreach ($back in 1, 2, 4, 5, 33) {
@@ -174,6 +176,7 @@ Press 'タイムライン'; Start-Sleep 1
 Press '*操作：すべて*'; Start-Sleep 1; Press 'コピー'; Start-Sleep 1; [Look]::Shot("$Out\58-filtered.png"); Press '解除'; Start-Sleep 1; Press '*操作：すべて*'; Start-Sleep 1
 Set-Dark $true; Start-Sleep 1; [Look]::Move([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep 1; [Look]::Shot("$Out\59-dark.png")
 [Look]::Keys(0x1B); Start-Sleep 1; Panel-Open; Start-Sleep 2; [Look]::Shot("$Out\60-reopen.png")
+[Look]::Move($right - 420, 600); 1..12 | % { [Look]::Wheel(-600); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\61-days-scrolled.png")
 }
 "生きている：$(-not $app.HasExited)　メモリ：$([int]((Get-Process -Id $app.Id).WorkingSet64 / 1MB))MB" | Tee-Object "$Out\log.txt" -Append
 if ($app.HasExited) { throw '途中で落ちた' }

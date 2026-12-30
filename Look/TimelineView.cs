@@ -17,8 +17,9 @@ public sealed class TimelineView : UserControl
 {
     private const double ListWidth = 148, Gap = 16;
 
-    // 選んだ所への自動の送りは切る（パネルを出す前に働くと、ほかの日付が並ばないまま止まるため）。送るのは Show で行う
-    private readonly ListBox _list = new() { AutoScrollToSelectedItem = false, Background = Brushes.Transparent, Padding = new Thickness(8), BorderThickness = default };
+    // 見えている分だけ並べる既定の部品（VirtualizingStackPanel）は使わない。
+    // パネルが画面の外にある間に並べると、出てきた後も1行のままになるため
+    private readonly ListBox _list = new() { ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel()), AutoScrollToSelectedItem = false, Background = Brushes.Transparent, Padding = new Thickness(8), BorderThickness = default };
     private readonly SlotGraph _graph = new();
     private readonly CardLayer _cards = new();
     private readonly TextBlock _title = new() { FontSize = 16, FontWeight = FontWeight.Bold };
@@ -91,10 +92,10 @@ public sealed class TimelineView : UserControl
             _filling = true;
             _list.SelectedItem = chosen;
             _filling = false;
-            // パネルを出す前（見えていない間）に送ると、ほかの日付が並ばないままになるので、並べ終わってから送る
+            // 並べ終わってから、選んだ日付が見える所まで送る
             Dispatcher.UIThread.Post(() =>
             {
-                if (_list.IsEffectivelyVisible && _list.SelectedItem is DayItem item) _list.ScrollIntoView(item);
+                if (_list.SelectedItem is DayItem item) _list.ScrollIntoView(item);
             }, DispatcherPriority.Background);
         }
 
