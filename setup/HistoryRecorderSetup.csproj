@@ -7,7 +7,7 @@
     <AssemblyName>HistoryRecorder-Setup</AssemblyName>
     <RootNamespace>HistoryRecorderSetup</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <!-- The setup is Windows-only (registry / COM shortcut interop). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>

@@ -20,6 +20,13 @@ final class EdgePanelController {
             moveToPosition()
         }
     }
+    /// パネルの明るさ
+    var theme = UserDefaults.standard.string(forKey: themeKey).flatMap(AppTheme.init) ?? .system {
+        didSet {
+            UserDefaults.standard.set(theme.rawValue, forKey: Self.themeKey)
+            panel?.appearance = theme.appearance
+        }
+    }
     var delay: EdgeDelay {
         didSet {
             UserDefaults.standard.set(delay.rawValue, forKey: Self.delayKey)
@@ -54,6 +61,7 @@ final class EdgePanelController {
     static let slide = Animation.spring(duration: 0.5, bounce: 0.16)
     private static let key = "edgePanelSide"
     private static let positionKey = "panelPosition"
+    private static let themeKey = "theme"
     private static let delayKey = "edgePanelDelay"
     private static let widthKey = "panelWidth"
     private static let hotKeyKey = "panelHotKey"
@@ -350,8 +358,20 @@ final class EdgePanelController {
         p.isReleasedWhenClosed = false
         p.isExcludedFromWindowsMenu = true
         p.title = "History Recorder パネル"
+        p.appearance = theme.appearance
         p.contentView = FirstClickHostingView(rootView: EdgePanelView(controller: self, model: model))
         return p
+    }
+}
+
+extension AppTheme {
+    /// nil は、Mac の設定に合わせる
+    @MainActor var appearance: NSAppearance? {
+        switch self {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
     }
 }
 

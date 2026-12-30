@@ -205,6 +205,27 @@ Is-At '端にマウスを当てた時は、画面の端から' $area.Top
 1..6 | % { Panel-Open; Start-Sleep -m 120 }; Start-Sleep 1; Is-Closed '続けて6回押すと、閉じている'
 Panel-Open; Start-Sleep 1; Press '設定'; Start-Sleep 1; Press '表示位置'; Start-Sleep 1; Press '画面の端'; Start-Sleep 2; [Look]::Shot("$Out\89-back.png")
 Is-At '戻すと、画面の端へ移る' $area.Top
+# テーマ：Windows の設定と違う方を選んでも、その場で変わり、開き直しても残るか
+function Is-Theme($what, $dark) {
+  $r = Find-Part 'パネルの幅'; $b = New-Object Drawing.Bitmap 1, 1; $g = [Drawing.Graphics]::FromImage($b)
+  $g.CopyFromScreen([int]($r.X + 16), 300, 0, 0, $b.Size); $c = $b.GetPixel(0, 0); $g.Dispose(); $b.Dispose()
+  Check $what (($c.GetBrightness() -lt 0.3) -eq $dark) "$c"
+}
+function Choose-Theme($name, $dark) {
+  Press 'テーマ'; Start-Sleep 1; [Look]::Shot("$Out\90-theme-$name.png"); Press $name; Start-Sleep 2; [Look]::Shot("$Out\91-theme-$name.png"); Is-Theme "$name を選ぶ" $dark
+}
+Set-Dark $false; Start-Sleep 1
+Press '戻る'; Start-Sleep 1; Press '設定'; Start-Sleep 1
+Is-Theme '最初は Windows に合わせて明るい' $false
+Choose-Theme 'ダーク' $true
+Check 'テーマが保存される' ((Get-Content "$root\settings.json" -Raw) -match '"Theme":\s*"Dark"')
+foreach ($look in 'ツリー', 'タイムライン', 'カード') { if ($look -eq 'ツリー') { Press '戻る'; Start-Sleep 1 }; Press $look; Start-Sleep 1; [Look]::Shot("$Out\92-dark-$look.png") }
+Stop-Process $app -Force; Start-Sleep 1; $app = Start-Process $Exe -PassThru; Start-Sleep 5
+Is-Theme '起動し直してもダークのまま' $true
+Set-Dark $true; Start-Sleep 1; Press '設定'; Start-Sleep 1
+Choose-Theme 'ライト' $false
+Choose-Theme 'システムに合わせる' $true
+Set-Dark $false; Start-Sleep 2; Is-Theme 'システムに合わせている時は、Windows と一緒に変わる' $false
 } elseif ($Part -eq 'a') {
 Press 'explorer*'; Start-Sleep 1; Press 'explorer*'; [Look]::Film("$Out\04-open-branch.png", 12, 40); Start-Sleep 1
 Press '*クリック 2件*'; Start-Sleep 1; [Look]::Shot("$Out\05-opened.png")

@@ -164,6 +164,19 @@
                     </DockPanel>
                   </Border>
                 </StackPanel></Border>
+                <TextBlock Classes="section" Text="外観" />
+                <Border Classes="card"><StackPanel>
+                  <Border Classes="item first">
+                    <DockPanel>
+                      <ComboBox x:Name="ThemeCombo" DockPanel.Dock="Right" Width="180" CornerRadius="6" AutomationProperties.Name="テーマ">
+                        <ComboBoxItem Content="システムに合わせる" />
+                        <ComboBoxItem Content="ライト" />
+                        <ComboBoxItem Content="ダーク" />
+                      </ComboBox>
+                      <TextBlock Text="テーマ" />
+                    </DockPanel>
+                  </Border>
+                </StackPanel></Border>
                 <TextBlock Classes="section" Text="パネル" />
                 <Border Classes="card"><StackPanel>
                   <Border Classes="item first">

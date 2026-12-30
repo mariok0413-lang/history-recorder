@@ -35,6 +35,11 @@ struct SettingsView: View {
                     }
                     if loginFailed { warning("設定できませんでした。「アプリケーション」に入れてからお試しください") }
                 }
+                Section("外観") {
+                    Picker("テーマ", selection: $controller.theme) {
+                        ForEach(AppTheme.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                }
                 Section("パネル") {
                     Picker("表示位置", selection: $controller.position) {
                         ForEach(PanelPosition.allCases, id: \.self) { Text($0.label).tag($0) }

@@ -3,7 +3,7 @@
              xmlns:local="using:HistoryRecorder"
              x:Class="HistoryRecorder.App"
              RequestedThemeVariant="Default">
-  <!-- 色は全部ここで決める。明るい・暗いは Windows の設定に合わせて自動で変わる。
+  <!-- 色は全部ここで決める。明るい・暗いは、設定の「テーマ」で選ぶ（最初は Windows の設定に合わせる）。
        画面の側では、色の番号を直接書かず、ここの名前を使う -->
   <Application.Resources>
     <ResourceDictionary>

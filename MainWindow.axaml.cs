@@ -718,6 +718,7 @@ public partial class MainWindow : Window
 
     private ToggleSwitch AutoStartSwitchEl => this.FindControl<ToggleSwitch>("AutoStartSwitch")!;
     private ToggleSwitch EdgeShowSwitchEl => this.FindControl<ToggleSwitch>("EdgeShowSwitch")!;
+    private ComboBox ThemeComboEl => this.FindControl<ComboBox>("ThemeCombo")!;
     private ComboBox PositionComboEl => this.FindControl<ComboBox>("PositionCombo")!;
     private ComboBox EdgeDelayComboEl => this.FindControl<ComboBox>("EdgeDelayCombo")!;
     private ComboBox HotkeyComboEl => this.FindControl<ComboBox>("HotkeyCombo")!;
@@ -783,6 +784,12 @@ public partial class MainWindow : Window
         { if (!_loadingSettings) AppSettings.SetRecordClick(RecordClickSwitchEl.IsChecked == true); };
         RecordAllClicksSwitchEl.IsCheckedChanged += (_, _) =>
         { if (!_loadingSettings) AppSettings.SetRecordAllClicks(RecordAllClicksSwitchEl.IsChecked == true); };
+        ThemeComboEl.SelectionChanged += (_, _) =>
+        {
+            if (_loadingSettings) return;
+            AppSettings.SetTheme((AppTheme)Math.Max(0, ThemeComboEl.SelectedIndex));
+            (Application.Current as App)?.ApplyTheme();
+        };
         PositionComboEl.SelectionChanged += (_, _) =>
         {
             if (_loadingSettings) return;
@@ -1171,6 +1178,7 @@ public partial class MainWindow : Window
         _loadingSettings = true;
         AutoStartSwitchEl.IsChecked = App.IsAutoStartEnabled();
         EdgeShowSwitchEl.IsChecked = AppSettings.EdgeShow;
+        ThemeComboEl.SelectedIndex = (int)AppSettings.Theme;
         PositionComboEl.SelectedIndex = AppSettings.Position == PanelPosition.Tray ? 1 : 0;
         EdgeDelayComboEl.SelectedIndex = AppSettings.EdgeDelayMs switch { 300 => 0, 500 => 1, 1000 => 2, 2000 => 3, _ => 1 };
         HotkeyComboEl.SelectedIndex = AppSettings.UseHotkey

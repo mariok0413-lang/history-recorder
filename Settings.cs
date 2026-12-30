@@ -5,6 +5,9 @@ namespace HistoryRecorder;
 /// <summary>パネルを出す場所。画面の右端か、タスクトレイの近く。</summary>
 public enum PanelPosition { Edge, Tray }
 
+/// <summary>パネルの見た目。名前・並び・最初の値は Mac 版と同じ。</summary>
+public enum AppTheme { System, Light, Dark }
+
 /// <summary>
 /// アプリ側の設定。%AppData%\HistoryRecorder\settings.json に置く。
 /// 記録データ（logs/img）とは別物で、記録の形式には触れない。
@@ -15,6 +18,10 @@ public static class AppSettings
     private static string FilePath => Path.Combine(Store.RootDir, "settings.json");
 
     public static bool FirstRunNoticeShown { get; private set; }
+
+    // 外観
+    /// <summary>パネルの見た目（最初は、Windows の設定に合わせる）。</summary>
+    public static AppTheme Theme { get; private set; } = AppTheme.System;
 
     // パネル
     /// <summary>右端にマウスを当ててパネルを出す。</summary>
@@ -72,6 +79,7 @@ public static class AppSettings
             var root = JsonNode.Parse(File.ReadAllText(FilePath)) as JsonObject;
             if (root == null) return;
             FirstRunNoticeShown = Bool(root, "FirstRunNoticeShown", false);
+            Theme = Enum.TryParse<AppTheme>(root["Theme"]?.GetValue<string>(), out var theme) && Enum.IsDefined(theme) ? theme : AppTheme.System;
             EdgeShow = Bool(root, "EdgeShow", true);
             Position = Enum.TryParse<PanelPosition>(root["Position"]?.GetValue<string>(), out var position) && Enum.IsDefined(position) ? position : PanelPosition.Edge;
             EdgeDelayMs = Int(root, "EdgeDelayMs", 500);
@@ -117,6 +125,7 @@ public static class AppSettings
             var root = new JsonObject
             {
                 ["FirstRunNoticeShown"] = FirstRunNoticeShown,
+                ["Theme"] = Theme.ToString(),
                 ["EdgeShow"] = EdgeShow,
                 ["Position"] = Position.ToString(),
                 ["EdgeDelayMs"] = EdgeDelayMs,
@@ -148,6 +157,7 @@ public static class AppSettings
         Save();
     }
 
+    public static void SetTheme(AppTheme v) { Theme = v; Save(); }
     public static void SetEdgeShow(bool v) { EdgeShow = v; Save(); }
     public static void SetPosition(PanelPosition v) { Position = v; Save(); }
     public static void SetEdgeDelayMs(int v) { EdgeDelayMs = v; Save(); }

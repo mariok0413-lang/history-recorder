@@ -18,7 +18,19 @@ public partial class App : Application
     private WindowIcon? _iconRecording;
     private WindowIcon? _iconStopped;
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        ApplyTheme();
+    }
+
+    /// <summary>設定で選んだ明るさにする。色の組は App.axaml にある。</summary>
+    public void ApplyTheme() => RequestedThemeVariant = AppSettings.Theme switch
+    {
+        AppTheme.Light => Avalonia.Styling.ThemeVariant.Light,
+        AppTheme.Dark => Avalonia.Styling.ThemeVariant.Dark,
+        _ => Avalonia.Styling.ThemeVariant.Default
+    };
 
     public override void OnFrameworkInitializationCompleted()
     {
