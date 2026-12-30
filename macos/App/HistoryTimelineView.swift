@@ -261,9 +261,15 @@ private struct SlotCard: View {
             .font(.callout).monospacedDigit()
             Divider()
             if isPinned {
-                ScrollView { lines(slot.events.count).padding(.trailing, 4) }
-                    .frame(maxHeight: max(80, min(300, room - 160)))
-                    .fixedSize(horizontal: false, vertical: true)
+                let height = max(80, min(300, room - 160))
+                if slot.events.count > 30 { // 多い時は、見えている行だけを作る
+                    ScrollView { LazyVStack(alignment: .leading, spacing: 5) { rows(slot.events.count) }.padding(.trailing, 4) }
+                        .frame(height: height)
+                } else {
+                    ScrollView { lines(slot.events.count).padding(.trailing, 4) }
+                        .frame(maxHeight: height)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } else {
                 lines(limit)
             }
@@ -283,23 +289,24 @@ private struct SlotCard: View {
     private var limit: Int { max(3, min(Self.peek, Int((room - 170) / 24))) }
 
     private func lines(_ most: Int) -> some View {
+        VStack(alignment: .leading, spacing: 5) { rows(most) }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func rows(_ most: Int) -> some View {
         var left = most
         let shown = slot.apps.compactMap { app -> (name: String, count: Int, events: [HistoryEvent])? in
             guard left > 0 else { return nil }
             defer { left -= app.events.count }
             return (app.name, app.events.count, Array(app.events.prefix(left)))
         }
-        return VStack(alignment: .leading, spacing: 5) {
-            ForEach(Array(shown.enumerated()), id: \.offset) { _, app in
-                HStack(spacing: 6) {
-                    Text(app.name).fontWeight(.semibold).lineLimit(1)
-                    Text("\(app.count)件").font(.callout).foregroundStyle(.secondary).fixedSize()
-                }
-                .padding(.top, 4)
-                ForEach(Array(app.events.enumerated()), id: \.offset) { _, event in line(event) }
+        return ForEach(Array(shown.enumerated()), id: \.offset) { _, app in
+            HStack(spacing: 6) {
+                Text(app.name).fontWeight(.semibold).lineLimit(1)
+                Text("\(app.count)件").font(.callout).foregroundStyle(.secondary).fixedSize()
             }
+            .padding(.top, 4)
+            ForEach(Array(app.events.enumerated()), id: \.offset) { _, event in line(event) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func line(_ event: HistoryEvent) -> some View {

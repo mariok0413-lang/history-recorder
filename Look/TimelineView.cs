@@ -462,8 +462,7 @@ internal sealed class CardLayer : Panel
     public void Set(Control? card)
     {
         Children.Clear();
-        if (card != null) Children.Add(card);
-        InvalidateVisual();
+        if (card != null) Children.AddRange(new[] { new Tip(), card });
     }
 
     public void Place(Rect area, double right, double width, double target)
@@ -472,42 +471,42 @@ internal sealed class CardLayer : Panel
         (_area, _right, _width, _target) = (area, right, width, target);
         InvalidateMeasure();
         InvalidateArrange();
-        InvalidateVisual();
     }
 
     protected override Size MeasureOverride(Size available)
     {
-        foreach (var child in Children) child.Measure(new Size(_width, _area.Height));
+        foreach (var child in Children) child.Measure(new Size(Math.Max(0, _width), _area.Height));
         return default;
     }
 
     protected override Size ArrangeOverride(Size size)
     {
-        foreach (var child in Children)
-        {
-            var height = Math.Min(child.DesiredSize.Height, _area.Height);
-            var top = Math.Clamp(_target - height / 2, _area.Top, Math.Max(_area.Top, _area.Bottom - height));
-            child.Arrange(new Rect(_right - _width, top, _width, height));
-        }
-        InvalidateVisual();
+        if (Children.Count < 2) return size;
+        var height = Math.Min(Children[1].DesiredSize.Height, _area.Height);
+        var top = Math.Clamp(_target - height / 2, _area.Top, Math.Max(_area.Top, _area.Bottom - height));
+        Children[1].Arrange(new Rect(_right - _width, top, Math.Max(0, _width), height));
+        var edge = Math.Min(18, height / 2);
+        Children[0].Arrange(new Rect(_right - 2, Math.Clamp(_target, top + edge, top + height - edge) - 8, 9, 16));
         return size;
     }
 
     /// <summary>棒を指す三角</summary>
-    public override void Render(DrawingContext context)
+    private sealed class Tip : Control
     {
-        if (Children.Count == 0) return;
-        var card = Children[0].Bounds;
-        var y = Math.Clamp(_target, card.Top + Math.Min(18, card.Height / 2), Math.Max(card.Top + Math.Min(18, card.Height / 2), card.Bottom - 18));
-        var shape = new StreamGeometry();
-        using (var g = shape.Open())
+        public Tip() => IsHitTestVisible = false;
+
+        public override void Render(DrawingContext context)
         {
-            g.BeginFigure(new Point(_right - 2, y - 8), true);
-            g.LineTo(new Point(_right + 7, y));
-            g.LineTo(new Point(_right - 2, y + 8));
-            g.EndFigure(true);
+            var shape = new StreamGeometry();
+            using (var g = shape.Open())
+            {
+                g.BeginFigure(default, true);
+                g.LineTo(new Point(9, 8));
+                g.LineTo(new Point(0, 16));
+                g.EndFigure(true);
+            }
+            context.DrawGeometry(Palette.Get("PanelBrush"), new Pen(Palette.Get("PanelEdgeBrush"), 1), shape);
         }
-        context.DrawGeometry(Palette.Get("PanelBrush"), new Pen(Palette.Get("PanelEdgeBrush"), 1), shape);
     }
 }
 
