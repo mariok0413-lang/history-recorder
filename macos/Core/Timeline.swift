@@ -61,13 +61,12 @@ enum Timeline {
 
 extension Tally {
     /// 記録のある日を新しい順に並べ、条件に合う件数を付ける
-    func days(_ filter: TreeFilter = TreeFilter(), times: DayTimes = DayTimes()) -> [DayCount] {
-        let range = times.isReversed ? 0...1439 : times.from...times.until
+    func days(_ filter: TreeFilter = TreeFilter(), times limits: DayTimes = DayTimes()) -> [DayCount] {
         var counts: [Date: Int] = [:]
         for (key, times) in shown {
             let accepted = filter.accepts(app: key.app, kind: key.kind)
             for (day, minutes) in Self.split(times) {
-                counts[day, default: 0] += accepted ? minutes.count { range.contains($0) } : 0
+                counts[day, default: 0] += accepted ? minutes.count { limits.contains(minutes: $0) } : 0
             }
         }
         return counts.map { DayCount(day: $0.key, id: Timestamp.dayName($0.key), count: $0.value) }.sorted { $0.day > $1.day }

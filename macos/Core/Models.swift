@@ -125,6 +125,18 @@ extension HistoryEvent {
         return text.hasPrefix(prefix) ? String(text.dropFirst(prefix.count)) : text
     }
 
+    /// 狭い所に添える「どこから → どこへ」。同じアプリの中で動かした時は、アプリ名の代わりに場所を出す
+    var route: String? {
+        guard let drag else { return nil }
+        func parts(_ place: String) -> (app: String, spot: String) {
+            let cut = place.firstLine.components(separatedBy: "　")
+            return (cut[0].trimmingCharacters(in: .whitespaces), cut.dropFirst().joined(separator: "　"))
+        }
+        let from = parts(drag.from), to = parts(drag.to)
+        if from.app == to.app, !from.spot.isEmpty, !to.spot.isEmpty, from.spot != to.spot { return "\(from.spot) → \(to.spot)" }
+        return "\(from.app) → \(to.app)"
+    }
+
     /// 一覧に並べる時の文。開かなくても全部読めるよう、詳細まで入れる。
     var listed: (title: String, note: String) {
         let whole = detail.trimmingCharacters(in: .whitespacesAndNewlines)

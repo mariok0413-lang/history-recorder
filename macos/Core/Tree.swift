@@ -63,6 +63,7 @@ struct DayTimes: Equatable, Sendable {
 
     var isActive: Bool { self != DayTimes() }
     var isReversed: Bool { until < from }
+    func contains(minutes: Int) -> Bool { !isReversed && from <= minutes && minutes <= until }
 
     /// 画面に出るのは分までなので、終わりの1分は丸ごと入れる
     func span(on day: Date) -> TimeSpan {

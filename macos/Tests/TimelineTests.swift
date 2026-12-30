@@ -60,6 +60,18 @@ struct TimelineTests {
         }
     }
 
+    @Test func showsWhereADragWent() {
+        func drag(_ from: String, _ to: String) -> String? {
+            var e = event("2026-12-30 09:00:00", .drag, "Finder")
+            (e.summary, e.detail) = ("ファイル：地図.png", "/Users/sample/Documents/地図.png\n\nどこから：\(from)\nどこへ：\(to)\n移した先：/Users/sample/Desktop/地図.png")
+            return e.route
+        }
+        #expect(drag("Finder　書類", "プレビュー　見積書.pdf") == "Finder → プレビュー")
+        #expect(drag("Finder　書類", "Finder　デスクトップ") == "書類 → デスクトップ")
+        #expect(drag("Finder　書類", "Finder") == "Finder → Finder")
+        #expect(event("2026-12-30 09:00:00", .drag).route == nil) // 場所を残していない古い記録
+    }
+
     @Test func groupsAppsAndKinds() {
         let slot = TimeSlot(start: 545 / 10 * 10, events: [event("2026-12-30 09:08:00", .paste), event("2026-12-30 09:07:00", .copy, "Safari"), event("2026-12-30 09:06:00", .paste)])
         #expect(slot.apps.map(\.name) == ["メモ", "Safari"] && slot.apps[0].events.count == 2)

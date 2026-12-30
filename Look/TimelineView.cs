@@ -623,7 +623,19 @@ internal sealed class SlotCard : Decorator
         }
         Left(new TextBlock { Text = $"{ev.Time:HH:mm}", FontSize = 13, Foreground = Palette.Secondary, VerticalAlignment = VerticalAlignment.Center }, 7);
         Left(KindLook.Icon(ev.Kind), 5);
-        Left(new TextBlock { Text = KindLook.Label(ev.Kind), FontSize = 13, Foreground = KindLook.Brush(ev.Kind), VerticalAlignment = VerticalAlignment.Center }, 7);
+        if (EventText.Route(ev) is { } route)
+        {
+            // 行を増やさずに「どこから → どこへ」を添える。場所を空けるため、操作の名前は絵だけにする
+            var way = new TextBlock
+            {
+                Text = route, FontSize = 12, MaxWidth = 150, Margin = new Thickness(8, 0, 0, 0), Foreground = Palette.Secondary,
+                TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(way, Dock.Right);
+            row.Children.Add(way);
+            ToolTip.SetTip(row, $"{text}\n{EventText.Listed(ev, EventText.Content(ev)).Note}");
+        }
+        else Left(new TextBlock { Text = KindLook.Label(ev.Kind), FontSize = 13, Foreground = KindLook.Brush(ev.Kind), VerticalAlignment = VerticalAlignment.Center }, 7);
         row.Children.Add(new TextBlock
         {
             Text = text.Trim().Replace("\r\n", "\n").Split('\n')[0], FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis,

@@ -61,6 +61,9 @@ final class HistoryModel {
     var revealed: String?
 
     @ObservationIgnored private var dayTally: Tally?
+    @ObservationIgnored private var dayTurn = 0
+    /// 今の絞り込みで数えた結果。記録が増えた時は、全部を数え直さずに足す
+    @ObservationIgnored private var counted: (filter: TreeFilter, times: DayTimes, days: [DayCount], hours: ClosedRange<Int>)?
     @ObservationIgnored private let store = Store.standard
     @ObservationIgnored private let recorder: Recorder
     @ObservationIgnored private var events: [HistoryEvent] = []
@@ -187,7 +190,7 @@ final class HistoryModel {
         do {
             try store.append(event)
             written += 1
-            dayTally?.add(event)
+            count(event)
             if errorMessage != nil { withAnimation(Self.spring) { errorMessage = nil } }
         } catch {
             report(error)
@@ -293,27 +296,51 @@ final class HistoryModel {
     /// 日付の一覧のための集計。タイムラインを初めて開いた時に読み、後は記録のたびに足す
     private func loadDays() {
         guard dayTally == nil else { return rebuildTimeline() }
-        let store = store
+        let store = store, turn = dayTurn
         Task {
             var loaded: Tally, before: Int
             repeat {
                 before = written
                 loaded = await Self.tally(store)
             } while before != written
+            guard turn == dayTurn else { return } // 読んでいる間に記録が消された。新しい方の集計に任せる
             dayTally = loaded
+            counted = nil
             rebuildTimeline()
         }
     }
 
     private func reloadDays() {
         dayTally = nil
+        counted = nil
+        dayTurn += 1
         if look == .timeline { loadDays() }
+    }
+
+    private func count(_ event: HistoryEvent) {
+        guard dayTally != nil else { return }
+        dayTally?.add(event)
+        guard var now = counted, !event.isBackgroundSwitch else { return }
+        let day = Calendar.current.startOfDay(for: event.time), minutes = DayTimes.minutes(event.time)
+        let accepted = now.filter.accepts(event) && now.times.contains(minutes: minutes)
+        if let i = now.days.firstIndex(where: { $0.day == day }) {
+            now.days[i].count += accepted ? 1 : 0
+        } else {
+            now.days.append(DayCount(day: day, id: Timestamp.dayName(day), count: accepted ? 1 : 0))
+        }
+        // 初めての記録の時は、仮の時間の範囲を使っているので数え直す
+        counted = now.days.count == 1 ? nil : now
+        counted?.hours = min(now.hours.lowerBound, minutes / 60)...max(now.hours.upperBound, minutes / 60)
     }
 
     private func rebuildTimeline() {
         guard look == .timeline, let dayTally else { return }
+        if counted == nil || counted!.filter != filter || counted!.times != appliedTimes {
+            counted = (filter, appliedTimes, dayTally.days(filter, times: appliedTimes), dayTally.hours ?? 9...18)
+        }
+        guard let counted else { return }
         // 今日と表示中の日は、記録がなくても選べるように並べる
-        var list = dayTally.days(filter, times: appliedTimes)
+        var list = counted.days
         for extra in [Date.now, day].map(Calendar.current.startOfDay) where !list.contains(where: { $0.day == extra }) {
             list.append(DayCount(day: extra, id: Timestamp.dayName(extra), count: 0))
         }
@@ -321,7 +348,7 @@ final class HistoryModel {
         withAnimation(Self.spring) {
             days = list
             // 読んでいる途中は、前の日の棒を残しておく（一度消えてちらつかないようにするため）
-            if isLoaded { slots = Timeline.slots(events, filter: filter, in: appliedTimes.span(on: day), hours: dayTally.hours ?? 9...18) }
+            if isLoaded { slots = Timeline.slots(events, filter: filter, in: appliedTimes.span(on: day), hours: counted.hours) }
         }
         if let pinnedSlot, slots.first(where: { $0.start == pinnedSlot })?.events.isEmpty != false { self.pinnedSlot = nil }
     }

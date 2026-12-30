@@ -313,11 +313,19 @@ private struct SlotCard: View {
         let text = event.kind == .appSwitch ? event.windowTitle : event.listed.title
         return HStack(spacing: 6) {
             Text(Timestamp.format(event.time, "HH:mm")).monospacedDigit().foregroundStyle(.secondary)
-            Label(event.kind.label, systemImage: event.kind.symbol).labelStyle(Tight()).foregroundStyle(event.kind.color).fixedSize()
-            Text(text.trimmingCharacters(in: .whitespacesAndNewlines).firstLine).lineLimit(1).truncationMode(.tail)
+            if let route = event.route {
+                // 行を増やさずに「どこから → どこへ」を添える。場所を空けるため、操作の名前は絵だけにする
+                Image(systemName: event.kind.symbol).foregroundStyle(event.kind.color).accessibilityLabel(event.kind.label)
+                Text(text.firstLine).lineLimit(1).truncationMode(.middle).frame(minWidth: 60, alignment: .leading)
+                Spacer(minLength: 0)
+                Text(route).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+            } else {
+                Label(event.kind.label, systemImage: event.kind.symbol).labelStyle(Tight()).foregroundStyle(event.kind.color).fixedSize()
+                Text(text.trimmingCharacters(in: .whitespacesAndNewlines).firstLine).lineLimit(1).truncationMode(.tail)
+            }
         }
         .font(.callout)
-        .help(text)
+        .help(event.route == nil ? text : "\(text)\n\(event.listed.note)")
     }
 }
 
