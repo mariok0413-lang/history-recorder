@@ -1,3 +1,5 @@
+using Avalonia.Controls;
+
 namespace HistoryRecorder;
 
 /// <summary>ツリーとタイムラインの切り替えと、タイムラインに出す物の用意。</summary>
