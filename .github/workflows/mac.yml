@@ -49,6 +49,28 @@ jobs:
       # 紹介ページはこの名前でダウンロード先を探すので、版が上がっても変えない
       - name: DMG を作る
         run: dmg/make-dmg.sh "build/Build/Products/Release/History Recorder.app" HistoryRecorder.dmg
+      # 配る DMG から入れて、初めて開いた時に落ちないかを見る。証明書の名前（メールアドレス）が入っていないことも確かめる
+      - name: DMG から入れて開く
+        run: |
+          mkdir -p ../look && hdiutil attach -nobrowse -mountpoint /tmp/hr HistoryRecorder.dmg
+          ditto "/tmp/hr/History Recorder.app" "/Applications/History Recorder.app" && hdiutil detach /tmp/hr
+          app="/Applications/History Recorder.app"
+          codesign --verify --deep --strict "$app"
+          codesign -dvv "$app" 2>&1 | tee ../look/sign.txt
+          if grep -q "Authority=" ../look/sign.txt; then echo "証明書の名前が入っている"; exit 1; fi
+          lipo -archs "$app/Contents/MacOS/History Recorder" | tee -a ../look/sign.txt
+          open "$app"; sleep 6; screencapture -x ../look/1.png || true
+          sleep 20; screencapture -x ../look/2.png || true
+          pgrep -x "History Recorder"
+          ls -lR "$HOME/Library/Application Support/HistoryRecorder" | tee -a ../look/sign.txt
+          ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i "History" && exit 1 || true
+      - name: 開いた時の画面を置く
+        if: github.event_name == 'workflow_dispatch' && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-open
+          path: look
+          retention-days: 3
       - name: 試し用に置く
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
