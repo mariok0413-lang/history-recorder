@@ -55,4 +55,22 @@ struct EdgeTests {
         #expect(EdgeGeometry.keepsOpen(mouse: CGPoint(x: right.minX - 10, y: 400), panel: right))
         #expect(!EdgeGeometry.keepsOpen(mouse: CGPoint(x: right.minX - 40, y: 400), panel: right))
     }
+
+    @Test func dropsUnderTheMenuBarIcon() {
+        let visible = CGRect(x: 0, y: 70, width: 1500, height: 800)
+        // アイコンの真下に、真ん中をそろえて置く
+        let right = EdgeGeometry.dropRight(icon: 1000, width: 480, visible: visible)
+        let area = EdgeGeometry.dropArea(right: right, visible: visible, screen: main)
+        let frame = EdgeGeometry.panelFrame(visible: area.visible, screen: area.screen, side: .right, width: 480)
+        #expect(frame.midX == 1000 && frame.width == 500 && frame.maxY == 870 && frame.height == EdgeGeometry.dropHeight)
+        // 画面の端に近い時や、アイコンの場所が分からない時も、画面からはみ出さない
+        #expect(EdgeGeometry.dropRight(icon: 1480, width: 480, visible: visible) == 1500)
+        #expect(EdgeGeometry.dropRight(icon: 20, width: 480, visible: visible) == 500)
+        #expect(EdgeGeometry.dropRight(icon: nil, width: 480, visible: visible) == 1500)
+        // 幅を変えても、右の縁は動かない
+        let wider = EdgeGeometry.panelFrame(visible: area.visible, screen: area.screen, side: .right, width: 700)
+        #expect(wider.maxX == frame.maxX && wider.minX >= 0)
+        // 低い画面では、画面の高さに収める
+        #expect(EdgeGeometry.dropArea(right: 2500, visible: second, screen: second).visible.height == 600)
+    }
 }

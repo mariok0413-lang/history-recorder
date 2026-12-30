@@ -13,6 +13,18 @@ enum EdgeSide: String, CaseIterable, Sendable {
     }
 }
 
+/// アイコンやショートカットキーで開いた時に、パネルを出す場所。
+enum PanelPosition: String, CaseIterable, Sendable {
+    case edge, menuBar
+
+    var label: String {
+        switch self {
+        case .edge: "画面の端"
+        case .menuBar: "メニューバー"
+        }
+    }
+}
+
 /// パネルが出るまでに、マウスを端へ留めておく時間。
 enum EdgeDelay: Int, CaseIterable, Sendable {
     case short = 300, normal = 500, long = 1000, longest = 2000
@@ -27,6 +39,8 @@ enum EdgeGeometry {
     /// 上限は Windows 版と同じ
     static let maxWidth: CGFloat = 1200
     static let margin: CGFloat = 10
+    /// メニューバーから出す時の高さ
+    static let dropHeight: CGFloat = 720
     /// 画面の角は、ホットコーナーやメニューバーのために空けておく
     static let corner: CGFloat = 60
 
@@ -56,6 +70,20 @@ enum EdgeGeometry {
     static func panelFrame(visible: CGRect, screen: CGRect, side: EdgeSide, width: CGFloat = minWidth) -> CGRect {
         let w = min(width + margin * 2, screen.width)
         return CGRect(x: side == .left ? screen.minX : screen.maxX - w, y: visible.minY, width: w, height: visible.height)
+    }
+
+    /// アイコンの真下に置いた時の、右の縁の場所。画面からはみ出す時は、収まる所まで寄せる。
+    static func dropRight(icon: CGFloat?, width: CGFloat, visible: CGRect) -> CGFloat {
+        let half = width / 2 + margin
+        return min(max((icon ?? visible.maxX) + half, visible.minX + half * 2), visible.maxX)
+    }
+
+    /// メニューバーから出す時に使える範囲。アイコンの下に、右の縁を決めて置く。
+    /// 画面の端に出す時と同じ計算を使えるよう、画面をその範囲に切り詰めた形で返す。
+    static func dropArea(right: CGFloat, visible: CGRect, screen: CGRect) -> (visible: CGRect, screen: CGRect) {
+        let height = min(visible.height, dropHeight)
+        return (CGRect(x: visible.minX, y: visible.maxY - height, width: right - visible.minX, height: height),
+                CGRect(x: visible.minX, y: screen.minY, width: right - visible.minX, height: screen.height))
     }
 
     /// 少しはみ出したくらいでは引っ込めない。

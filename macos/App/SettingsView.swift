@@ -36,6 +36,9 @@ struct SettingsView: View {
                     if loginFailed { warning("設定できませんでした。「アプリケーション」に入れてからお試しください") }
                 }
                 Section("パネル") {
+                    Picker("表示位置", selection: $controller.position) {
+                        ForEach(PanelPosition.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
                     Toggle("画面の端にマウスを当てて表示", isOn: Binding(get: { controller.side != .off }, set: { controller.side = $0 ? .right : .off }))
                     Picker("表示までの時間", selection: $controller.delay) {
                         ForEach(EdgeDelay.allCases, id: \.self) { Text($0.label).tag($0) }

@@ -12,6 +12,14 @@ final class EdgePanelController {
             cancelOpening()
         }
     }
+    /// アイコンやショートカットキーで開いた時に出す場所
+    var position: PanelPosition {
+        didSet {
+            guard position != oldValue else { return }
+            UserDefaults.standard.set(position.rawValue, forKey: Self.positionKey)
+            moveToPosition()
+        }
+    }
     var delay: EdgeDelay {
         didSet {
             UserDefaults.standard.set(delay.rawValue, forKey: Self.delayKey)
@@ -27,6 +35,10 @@ final class EdgePanelController {
     /// 選んだ組み合わせを、ほかのアプリが先に使っている
     private(set) var hotKeyFailed = false
     private(set) var isOpen = false
+    /// 今、メニューバーから下へ出しているか（画面の端から出している時は false）
+    private(set) var dropsDown = false
+    /// メニューバーのアイコンの場所
+    @ObservationIgnored var iconFrame: () -> CGRect? = { nil }
     /// 固定中は、外を押しても、マウスが離れても引っ込めない
     var isPinned = false
     var showsSettings = false
@@ -41,6 +53,7 @@ final class EdgePanelController {
 
     static let slide = Animation.spring(duration: 0.5, bounce: 0.16)
     private static let key = "edgePanelSide"
+    private static let positionKey = "panelPosition"
     private static let delayKey = "edgePanelDelay"
     private static let widthKey = "panelWidth"
     private static let hotKeyKey = "panelHotKey"
@@ -52,6 +65,10 @@ final class EdgePanelController {
     @ObservationIgnored private let model: HistoryModel
     @ObservationIgnored private var panel: NSPanel?
     @ObservationIgnored private var screen: NSScreen?
+    /// メニューバーから出している時の、右の縁。出している間は動かさない
+    @ObservationIgnored private var dropRight: CGFloat?
+    /// アイコンを押したことが「外を押した」とも数えられた時に、閉じてすぐ開き直さないための時刻
+    @ObservationIgnored private var closedByClick = Date.distantPast
     /// 縁をつかんでいる間の、マウスと縁のずれ
     @ObservationIgnored private var grab: CGFloat?
     @ObservationIgnored private var rowWidths = RowWidths()
@@ -64,6 +81,7 @@ final class EdgePanelController {
     init(model: HistoryModel) {
         self.model = model
         side = UserDefaults.standard.string(forKey: Self.key).flatMap(EdgeSide.init) ?? .right
+        position = UserDefaults.standard.string(forKey: Self.positionKey).flatMap(PanelPosition.init) ?? .edge
         delay = EdgeDelay(rawValue: UserDefaults.standard.integer(forKey: Self.delayKey)) ?? .normal
         hotKey = UserDefaults.standard.string(forKey: Self.hotKeyKey).flatMap(HotKeyChoice.init) ?? .controlOptionH
     }
@@ -110,12 +128,12 @@ final class EdgePanelController {
         guard isOpen, let panel else { return }
         guard let now = NSScreen.screens.first(where: { $0 == screen }) ?? NSScreen.main ?? NSScreen.screens.first else { return }
         screen = now
-        width = fittedWidth(on: now)
+        width = dropsDown ? placeDrop(on: now) : fittedWidth(on: now)
         panel.setFrame(frame(on: now), display: true)
     }
 
     /// 端に当てる方法を切っていても、キーやメニューからは右端に出す
-    var openSide: EdgeSide { side == .off ? .right : side }
+    var openSide: EdgeSide { side == .off || dropsDown ? .right : side }
 
     private func registerHotKey() {
         hotKeyFailed = !HotKey.shared.register(hotKey) { [weak self] in self?.toggle() }
@@ -124,6 +142,11 @@ final class EdgePanelController {
     /// ショートカットキーやメニューから、マウスのある画面に出し入れする。
     func toggle() {
         isOpen ? hide() : open()
+    }
+
+    func clickedIcon() {
+        if !isOpen, Date.now.timeIntervalSince(closedByClick) < 0.4 { return }
+        toggle()
     }
 
     func openSettings() {
@@ -154,6 +177,7 @@ final class EdgePanelController {
         #endif
         guard type == .leftMouseDown || type == .rightMouseDown, isOpen, !isPinned,
               let panel, !panel.frame.contains(NSEvent.mouseLocation) else { return }
+        closedByClick = .now
         hide()
     }
 
@@ -209,7 +233,8 @@ final class EdgePanelController {
         guard !isOpen else { return }
         openedByEdge = byEdge
         self.screen = screen
-        width = fittedWidth(on: screen)
+        dropsDown = position == .menuBar && !byEdge
+        width = dropsDown ? placeDrop(on: screen) : fittedWidth(on: screen)
         let panel = panel ?? makePanel()
         self.panel = panel
         panel.setFrame(frame(on: screen), display: true)
@@ -217,13 +242,38 @@ final class EdgePanelController {
         withAnimation(Self.slide) { isOpen = true }
     }
 
-    private func frame(on screen: NSScreen) -> CGRect {
-        EdgeGeometry.panelFrame(visible: screen.visibleFrame, screen: screen.frame, side: openSide, width: width)
+    /// 設定で出す場所を変えた時は、一度引っ込めて、新しい場所から出し直す
+    private func moveToPosition() {
+        guard isOpen, !openedByEdge || position == .menuBar, dropsDown != (position == .menuBar), let screen else { return }
+        withAnimation(.smooth(duration: 0.28)) { isOpen = false } completion: { [weak self] in
+            guard let self, !isOpen else { return }
+            show(on: screen, byEdge: false)
+            panel?.makeKey()
+        }
     }
 
-    private func fittedWidth(on screen: NSScreen) -> CGFloat {
-        if let chosenWidth { return EdgeGeometry.fittedWidth(content: chosenWidth, visible: screen.visibleFrame) }
-        return EdgeGeometry.fittedWidth(content: model.look != .tree ? 0 : rowWidths.widest(model.rows, day: model.dayID), visible: screen.visibleFrame)
+    /// 右の縁の場所を決めて、幅を返す
+    private func placeDrop(on screen: NSScreen) -> CGFloat {
+        dropRight = nil
+        let icon = iconFrame().flatMap { screen.frame.contains(CGPoint(x: $0.midX, y: screen.frame.midY)) ? $0.midX : nil }
+        dropRight = EdgeGeometry.dropRight(icon: icon, width: fittedWidth(on: screen), visible: screen.visibleFrame)
+        return fittedWidth(on: screen)
+    }
+
+    /// パネルを置ける範囲。メニューバーから出している間は、右の縁から左だけ
+    private func area(on screen: NSScreen) -> (visible: CGRect, screen: CGRect) {
+        guard dropsDown, let dropRight else { return (screen.visibleFrame, screen.frame) }
+        return EdgeGeometry.dropArea(right: dropRight, visible: screen.visibleFrame, screen: screen.frame)
+    }
+
+    private func frame(on screen: NSScreen, width: CGFloat? = nil) -> CGRect {
+        let area = area(on: screen)
+        return EdgeGeometry.panelFrame(visible: area.visible, screen: area.screen, side: openSide, width: width ?? self.width)
+    }
+
+    private func fittedWidth(on screen: NSScreen, content: CGFloat? = nil) -> CGFloat {
+        let content = content ?? chosenWidth ?? (model.look != .tree ? 0 : rowWidths.widest(model.rows, day: model.dayID))
+        return EdgeGeometry.fittedWidth(content: content, visible: area(on: screen).visible)
     }
 
     /// 縁をドラッグしている間の幅。土台のウィンドウを先にいちばん広くしておき、見えている部分だけを動かす
@@ -232,12 +282,12 @@ final class EdgePanelController {
         guard isOpen, let screen, let panel else { return }
         let mouse = NSEvent.mouseLocation.x
         if grab == nil {
-            let edge = openSide == .left ? screen.frame.minX + EdgeGeometry.margin + width : screen.frame.maxX - EdgeGeometry.margin - width
+            let edge = openSide == .left ? screen.frame.minX + EdgeGeometry.margin + width : area(on: screen).screen.maxX - EdgeGeometry.margin - width
             grab = mouse - moved - edge
-            let most = EdgeGeometry.fittedWidth(content: EdgeGeometry.maxWidth, visible: screen.visibleFrame)
-            panel.setFrame(EdgeGeometry.panelFrame(visible: screen.visibleFrame, screen: screen.frame, side: openSide, width: most), display: true)
+            panel.setFrame(frame(on: screen, width: fittedWidth(on: screen, content: EdgeGeometry.maxWidth)), display: true)
         }
-        width = EdgeGeometry.draggedWidth(mouse: mouse, grab: grab ?? 0, screen: screen.frame, visible: screen.visibleFrame, side: openSide)
+        let area = area(on: screen)
+        width = EdgeGeometry.draggedWidth(mouse: mouse, grab: grab ?? 0, screen: area.screen, visible: area.visible, side: openSide)
     }
 
     func endDragWidth() {
@@ -249,7 +299,7 @@ final class EdgePanelController {
     /// キー操作や読み上げで、少しずつ変える
     func stepWidth(by step: CGFloat) {
         guard let screen else { return }
-        setChosenWidth(EdgeGeometry.fittedWidth(content: width + step, visible: screen.visibleFrame))
+        setChosenWidth(fittedWidth(on: screen, content: width + step))
     }
 
     /// nil は、中身に合わせて自動で変える最初の形に戻す時
@@ -258,7 +308,7 @@ final class EdgePanelController {
         UserDefaults.standard.set(Double(value ?? 0), forKey: Self.widthKey)
         guard isOpen, let screen, let panel else { return }
         let next = fittedWidth(on: screen)
-        if next > panel.frame.width - EdgeGeometry.margin * 2 { panel.setFrame(EdgeGeometry.panelFrame(visible: screen.visibleFrame, screen: screen.frame, side: openSide, width: next), display: true) }
+        if next > panel.frame.width - EdgeGeometry.margin * 2 { panel.setFrame(frame(on: screen, width: next), display: true) }
         withAnimation(HistoryModel.spring) { width = next } completion: { [weak self] in
             // 縮んだ分の透明な所が、下のアプリのクリックを受け止めないよう、土台も合わせる
             guard let self, isOpen, grab == nil, self.screen == screen else { return }
@@ -273,7 +323,7 @@ final class EdgePanelController {
         let needed = fittedWidth(on: screen)
         guard needed > width else { return }
         // 透明な土台を先に広げておき、見えている部分だけを滑らかに動かす
-        panel.setFrame(EdgeGeometry.panelFrame(visible: screen.visibleFrame, screen: screen.frame, side: openSide, width: needed), display: true)
+        panel.setFrame(frame(on: screen, width: needed), display: true)
         withAnimation(HistoryModel.spring) { width = needed }
     }
 
@@ -343,7 +393,7 @@ private struct EdgePanelView: View {
         .padding(EdgeGeometry.margin)
         .frame(width: controller.width + EdgeGeometry.margin * 2)
         .frame(maxWidth: .infinity, alignment: controller.openSide == .left ? .leading : .trailing)
-        .offset(x: controller.isOpen || reduceMotion ? 0 : hiddenOffset)
+        .offset(controller.isOpen || reduceMotion ? .zero : hiddenOffset)
         .opacity(controller.isOpen || !reduceMotion ? 1 : 0)
         .onChange(of: model.rows) { controller.widenIfNeeded() }
         .onChange(of: model.look) { controller.widenIfNeeded() }
@@ -388,9 +438,10 @@ private struct EdgePanelView: View {
         .background(.tint.opacity(0.14))
     }
 
-    private var hiddenOffset: CGFloat {
+    private var hiddenOffset: CGSize {
+        if controller.dropsDown { return CGSize(width: 0, height: -EdgeGeometry.dropHeight - EdgeGeometry.margin) }
         let distance = controller.width + EdgeGeometry.margin * 3
-        return controller.openSide == .left ? -distance : distance
+        return CGSize(width: controller.openSide == .left ? -distance : distance, height: 0)
     }
 
     private var header: some View {

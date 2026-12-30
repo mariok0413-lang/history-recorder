@@ -5,49 +5,11 @@ struct HistoryRecorderApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        let model = delegate.model
-        let edge = delegate.edge
-
-        // ふだんはパネルだけを使う。ウィンドウは、Mac の許可の案内を見せる時だけ開く
-        Window("History Recorder の初期設定", id: AppDelegate.guideID) {
-            PermissionGuide(permissions: model.permissions) { model.finishGuide() }
-                .onDisappear { model.showsGuide = false } // 閉じただけの時は、記録を始めない
-        }
-        .windowResizability(.contentSize)
-        .defaultLaunchBehavior(.suppressed)
-        .restorationBehavior(.disabled)
-        .defaultPosition(.center)
-
-        MenuBarExtra {
-            Button(edge.isOpen ? "パネルを閉じる" : "パネルを開く") { edge.toggle() }
-            Button("設定") { edge.openSettings() }
-            Button(model.isRecording ? "記録を停止" : "記録を開始") { model.setRecording(!model.isRecording) }
-            Divider()
-            Button("終了") { NSApp.terminate(nil) }
-        } label: {
-            MenuBarLabel(model: model, edge: edge)
-        }
-    }
-}
-
-/// メニューバーのアイコン。いつも表示されているので、案内のウィンドウの出し入れもここで受け持つ。
-private struct MenuBarLabel: View {
-    let model: HistoryModel
-    let edge: EdgePanelController
-    @Environment(\.openWindow) private var openWindow
-    @Environment(\.dismissWindow) private var dismissWindow
-
-    var body: some View {
-        Image(systemName: model.isRecording ? "clock.arrow.circlepath" : "pause.circle")
-            .accessibilityLabel(model.isRecording ? "History Recorder 記録中" : "History Recorder 停止中")
-            .onChange(of: model.showsGuide, initial: true) { before, shows in
-                if shows {
-                    edge.hide()
-                    openWindow(id: AppDelegate.guideID)
-                    NSApp.activate()
-                } else if before {
-                    dismissWindow(id: AppDelegate.guideID)
-                    edge.open()
+        // ウィンドウは使わない。設定もパネルの中で開く
+        Settings { EmptyView() }
+            .commands {
+                CommandGroup(replacing: .appSettings) {
+                    Button("設定") { delegate.edge.openSettings() }.keyboardShortcut(",")
                 }
             }
     }
@@ -55,13 +17,15 @@ private struct MenuBarLabel: View {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    static let guideID = "guide"
-
     let model = HistoryModel()
     private(set) lazy var edge = EdgePanelController(model: model)
+    private var icon: MenuBarIcon?
+    private var guide: GuideWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if handOverToRunningCopy() { return }
+        icon = MenuBarIcon(model: model, edge: edge)
+        guide = GuideWindow(model: model, edge: edge)
         edge.start()
         Task { await model.start() }
         // Mac を付けて自動で始まった時は、パネルを出さずに記録だけ始める

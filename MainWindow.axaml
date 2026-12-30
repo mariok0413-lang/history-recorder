@@ -168,6 +168,15 @@
                 <Border Classes="card"><StackPanel>
                   <Border Classes="item first">
                     <DockPanel>
+                      <ComboBox x:Name="PositionCombo" DockPanel.Dock="Right" Width="150" CornerRadius="6" AutomationProperties.Name="表示位置">
+                        <ComboBoxItem Content="画面の端" />
+                        <ComboBoxItem Content="タスクトレイ" />
+                      </ComboBox>
+                      <TextBlock Text="表示位置" />
+                    </DockPanel>
+                  </Border>
+                  <Border Classes="item">
+                    <DockPanel>
                       <ToggleSwitch x:Name="EdgeShowSwitch" DockPanel.Dock="Right" />
                       <TextBlock Text="画面の端にマウスを当てて表示" />
                     </DockPanel>

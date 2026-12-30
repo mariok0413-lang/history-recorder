@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [upgrade, hidden, a, b, c, docs]
+        part: [upgrade, hidden, a, b, c, d, docs]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

@@ -296,7 +296,12 @@ public partial class MainWindow : Window
         _page.Jump(0);
         Reload();
         AdjustWidth();
-        if (!IsVisible) _slide.Jump(0);
+        // 引っ込む途中で出し直した時は、場所を変えずにそのまま戻す
+        if (!IsVisible)
+        {
+            _fromTray = mode == OpenMode.Manual && AppSettings.Position == PanelPosition.Tray;
+            _slide.Jump(0);
+        }
         PlaceWindow(_frameWidth.Target);
         if (mode == OpenMode.Edge)
         {
@@ -713,6 +718,7 @@ public partial class MainWindow : Window
 
     private ToggleSwitch AutoStartSwitchEl => this.FindControl<ToggleSwitch>("AutoStartSwitch")!;
     private ToggleSwitch EdgeShowSwitchEl => this.FindControl<ToggleSwitch>("EdgeShowSwitch")!;
+    private ComboBox PositionComboEl => this.FindControl<ComboBox>("PositionCombo")!;
     private ComboBox EdgeDelayComboEl => this.FindControl<ComboBox>("EdgeDelayCombo")!;
     private ComboBox HotkeyComboEl => this.FindControl<ComboBox>("HotkeyCombo")!;
     private TextBlock HotkeyWarnTextEl => this.FindControl<TextBlock>("HotkeyWarnText")!;
@@ -777,6 +783,12 @@ public partial class MainWindow : Window
         { if (!_loadingSettings) AppSettings.SetRecordClick(RecordClickSwitchEl.IsChecked == true); };
         RecordAllClicksSwitchEl.IsCheckedChanged += (_, _) =>
         { if (!_loadingSettings) AppSettings.SetRecordAllClicks(RecordAllClicksSwitchEl.IsChecked == true); };
+        PositionComboEl.SelectionChanged += (_, _) =>
+        {
+            if (_loadingSettings) return;
+            AppSettings.SetPosition(PositionComboEl.SelectedIndex == 1 ? PanelPosition.Tray : PanelPosition.Edge);
+            MoveToPosition();
+        };
         EdgeDelayComboEl.SelectionChanged += (_, _) =>
         {
             if (_loadingSettings) return;
@@ -1159,6 +1171,7 @@ public partial class MainWindow : Window
         _loadingSettings = true;
         AutoStartSwitchEl.IsChecked = App.IsAutoStartEnabled();
         EdgeShowSwitchEl.IsChecked = AppSettings.EdgeShow;
+        PositionComboEl.SelectedIndex = AppSettings.Position == PanelPosition.Tray ? 1 : 0;
         EdgeDelayComboEl.SelectedIndex = AppSettings.EdgeDelayMs switch { 300 => 0, 500 => 1, 1000 => 2, 2000 => 3, _ => 1 };
         HotkeyComboEl.SelectedIndex = AppSettings.UseHotkey
             ? AppSettings.HotkeyLetter switch { "F" => 1, "D" => 2, "Q" => 3, _ => 0 }

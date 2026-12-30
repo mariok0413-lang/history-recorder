@@ -40,6 +40,7 @@ public static class Look {
 }
 '@
 [Look]::Prepare()
+if ($Part -eq 'd') { Set-DisplayResolution -Width 1280 -Height 1024 -Force; Start-Sleep 3 } # タスクトレイの近くに出す時の高さは、背の高い画面でないと違いが出ない
 $screen = [Look]::Screen
 "画面 $screen" | Tee-Object "$Out\log.txt"
 
@@ -173,7 +174,38 @@ function Press($name, $index = 0) {
   $r = Find-Part $name $index
   if ($r) { [Look]::Click([int]($r.X + [Math]::Min(40, $r.Width / 2)), [int]($r.Y + $r.Height / 2)) }
 }
-if ($Part -eq 'a') {
+if ($Part -eq 'd') {
+# 表示位置：タスクトレイに変える、動かす、戻す
+$area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+$tall = [Math]::Min(720, $area.Height)
+function Check($what, $ok, $more = '') { if (-not $ok) { $script:placeFailed++ }; "$(if ($ok) { 'OK' } else { 'NG' }) $what $more" | Tee-Object "$Out\log-d.txt" -Append | Out-Host }
+# 縁のつまみは、窓の上下から32（影の余白12と、つまみの余白20）の所にある
+function Is-At($what, $top) {
+  $r = Find-Part 'パネルの幅'
+  Check $what ($r -and [Math]::Abs($r.Top - 32 - $top) -le 4 -and [Math]::Abs($r.Bottom + 32 - $area.Bottom) -le 4) "$($r.Top)〜$($r.Bottom)（画面 $($area.Top)〜$($area.Bottom)）"
+}
+function Is-Closed($what) { Check $what ($null -eq (Find-Part 'パネルの幅')) }
+Is-At '最初は画面の端' $area.Top
+Press '設定'; Start-Sleep 1; [Look]::Shot("$Out\80-settings.png")
+Press '表示位置'; Start-Sleep 1; [Look]::Shot("$Out\81-choices.png"); Press 'タスクトレイ'; [Look]::Film("$Out\82-moving.png", 18, 50); Start-Sleep 1; [Look]::Shot("$Out\83-tray-settings.png")
+Is-At '変えると、タスクトレイの近くへ移る' ($area.Bottom - $tall)
+Check '設定の画面のまま' ($null -ne (Find-Part '表示までの時間'))
+Check '設定に保存される' ((Get-Content "$root\settings.json" -Raw) -match '"Position":\s*"Tray"')
+Check '上の空いた所は、下のアプリを押せる' ([Look]::Owner($right - 200, $area.Bottom - $tall - 20) -ne $app.Id)
+[Look]::Keys(0x1B); [Look]::Film("$Out\84-tray-out.png", 12, 40); Start-Sleep 1; Is-Closed 'Escで引っ込む'
+Panel-Open; [Look]::Film("$Out\85-tray-in.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\86-tray.png")
+Is-At '開くキーでもタスクトレイの近く' ($area.Bottom - $tall)
+$r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), [int]($r.Y + $r.Height / 2), $right - 712); Start-Sleep 1; [Look]::Shot("$Out\87-tray-wide.png")
+$wide = [int]($right - 12 - (Find-Part 'パネルの幅').X - 4); Check '幅も変えられる' ([Math]::Abs($wide - 700) -le 10) "$wide"
+[Look]::Keys(0x1B); Start-Sleep 1
+[Look]::Move(200, 400); Start-Sleep -m 400; [Look]::Move($screen.Right - 1, 400); Start-Sleep 3; [Look]::Shot("$Out\88-edge.png")
+Is-At '端にマウスを当てた時は、画面の端から' $area.Top
+[Look]::Move(100, 400); Start-Sleep 2; Is-Closed '離れたら引っ込む'
+# 途中で何度も切り替えても、最後の形に落ち着くか
+1..6 | % { Panel-Open; Start-Sleep -m 120 }; Start-Sleep 1; Is-Closed '続けて6回押すと、閉じている'
+Panel-Open; Start-Sleep 1; Press '設定'; Start-Sleep 1; Press '表示位置'; Start-Sleep 1; Press '画面の端'; Start-Sleep 2; [Look]::Shot("$Out\89-back.png")
+Is-At '戻すと、画面の端へ移る' $area.Top
+} elseif ($Part -eq 'a') {
 Press 'explorer*'; Start-Sleep 1; Press 'explorer*'; [Look]::Film("$Out\04-open-branch.png", 12, 40); Start-Sleep 1
 Press '*クリック 2件*'; Start-Sleep 1; [Look]::Shot("$Out\05-opened.png")
 Press '画像を拡大'; [Look]::Film("$Out\06-zoom.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\07-zoomed.png")
@@ -276,5 +308,6 @@ $r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 96
 }
 "生きている：$(-not $app.HasExited)　メモリ：$([int]((Get-Process -Id $app.Id).WorkingSet64 / 1MB))MB" | Tee-Object "$Out\log.txt" -Append
 if ($app.HasExited) { throw '途中で落ちた' }
+if ($script:placeFailed) { throw '表示位置の確認に失敗' }
 if ($script:swipeFailed) { throw 'スワイプの確認に失敗' }
 Stop-Process -Id $app.Id

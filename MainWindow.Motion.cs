@@ -21,6 +21,10 @@ public partial class MainWindow
     private readonly TranslateTransform _slideBy = new(), _mainBy = new(), _settingsBy = new();
     private Motion _slide = null!, _frameWidth = null!, _page = null!, _look = null!;
     private readonly TranslateTransform _thumbBy = new();
+    /// <summary>タスクトレイの近くに出しているか（画面の端から出している時は false）</summary>
+    private bool _fromTray;
+    /// <summary>タスクトレイの近くに出す時の高さ（Mac版のメニューバーから出す時と同じ）</summary>
+    private const double TrayHeight = 720;
     /// <summary>出しているかどうか。引っ込む動きの途中は、もう false</summary>
     private bool _isOpen;
 
@@ -32,7 +36,12 @@ public partial class MainWindow
         MainViewEl.RenderTransform = _mainBy;
         SettingsViewEl.RenderTransform = _settingsBy;
         _frameWidth = new Motion(FrameEl, MinFrameWidth, w => FrameEl.Width = w);
-        _slide = new Motion(this, 0, v => _slideBy.X = (1 - v) * (_frameWidth.Target + FrameMargin * 3));
+        _slide = new Motion(this, 0, v =>
+        {
+            // タスクバーのある側（下か上）から出てくる
+            _slideBy.X = _fromTray ? 0 : (1 - v) * (_frameWidth.Target + FrameMargin * 3);
+            _slideBy.Y = _fromTray ? (1 - v) * Height * (_panelScreen is { } s && TaskbarOnTop(s) ? -1 : 1) : 0;
+        });
         _page = new Motion(this, 0, p =>
         {
             var at = Math.Clamp(p, 0, 1);
@@ -100,6 +109,22 @@ public partial class MainWindow
         _isOpen = false;
         _slide.To(0, Spring.SlideOut, () => { if (!_isOpen) Hide(); });
     }
+
+    /// <summary>設定で出す場所を変えた時は、一度引っ込めて、新しい場所から設定の画面のまま出し直す。</summary>
+    private void MoveToPosition()
+    {
+        if (!_isOpen || _fromTray == (AppSettings.Position == PanelPosition.Tray)) return;
+        _hideTimer?.Stop();
+        _isOpen = false;
+        _slide.To(0, Spring.SlideOut, () =>
+        {
+            if (_isOpen) return;
+            Hide();
+            ShowSettings();
+        });
+    }
+
+    private static bool TaskbarOnTop(Screen screen) => screen.WorkingArea.Y > screen.Bounds.Y;
 
     /// <summary>中身を途中で切らずに見せられる幅（広がりすぎない範囲で）</summary>
     private double FittedWidth()
@@ -191,15 +216,17 @@ public partial class MainWindow
         int Pixels(double frame) => Math.Min((int)Math.Ceiling((frame + FrameMargin * 2) * screen.Scaling), area.Width);
         var width = Pixels(MostWidth(screen));
         Width = width / screen.Scaling;
-        Height = area.Height / screen.Scaling;
+        var height = _fromTray ? Math.Min((int)Math.Ceiling(TrayHeight * screen.Scaling), area.Height) : area.Height;
+        var top = _fromTray && !TaskbarOnTop(screen) ? area.Bottom - height : area.Y;
+        Height = height / screen.Scaling;
         var handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
         const uint noZOrder = 0x0004, noActivate = 0x0010;
-        if (handle == IntPtr.Zero || !SetWindowPos(handle, IntPtr.Zero, area.Right - width, area.Y, width, area.Height, noZOrder | noActivate))
+        if (handle == IntPtr.Zero || !SetWindowPos(handle, IntPtr.Zero, area.Right - width, top, width, height, noZOrder | noActivate))
         {
-            Position = new PixelPoint(area.Right - width, area.Y);
+            Position = new PixelPoint(area.Right - width, top);
             return;
         }
-        var shape = CreateRectRgn(width - Pixels(frameWidth), 0, width, area.Height);
+        var shape = CreateRectRgn(width - Pixels(frameWidth), 0, width, height);
         if (SetWindowRgn(handle, shape, true) == 0) DeleteObject(shape); // 渡せた時は Windows が片付ける
     }
 

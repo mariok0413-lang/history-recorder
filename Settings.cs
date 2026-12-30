@@ -2,6 +2,9 @@ using System.Text.Json.Nodes;
 
 namespace HistoryRecorder;
 
+/// <summary>パネルを出す場所。画面の右端か、タスクトレイの近く。</summary>
+public enum PanelPosition { Edge, Tray }
+
 /// <summary>
 /// アプリ側の設定。%AppData%\HistoryRecorder\settings.json に置く。
 /// 記録データ（logs/img）とは別物で、記録の形式には触れない。
@@ -16,6 +19,8 @@ public static class AppSettings
     // パネル
     /// <summary>右端にマウスを当ててパネルを出す。</summary>
     public static bool EdgeShow { get; private set; } = true;
+    /// <summary>アイコンや開くキーで出した時の場所（最初は画面の端）。</summary>
+    public static PanelPosition Position { get; private set; } = PanelPosition.Edge;
     /// <summary>端に出すまでの時間（ミリ秒）。300 / 500 / 1000 / 2000。</summary>
     public static int EdgeDelayMs { get; private set; } = 500;
     /// <summary>開くキー（Ctrl+Alt+H）を使う。</summary>
@@ -68,6 +73,7 @@ public static class AppSettings
             if (root == null) return;
             FirstRunNoticeShown = Bool(root, "FirstRunNoticeShown", false);
             EdgeShow = Bool(root, "EdgeShow", true);
+            Position = Enum.TryParse<PanelPosition>(root["Position"]?.GetValue<string>(), out var position) && Enum.IsDefined(position) ? position : PanelPosition.Edge;
             EdgeDelayMs = Int(root, "EdgeDelayMs", 500);
             UseHotkey = Bool(root, "UseHotkey", true);
             if (root["HotkeyLetter"]?.GetValue<string>() is { Length: 1 } hl
@@ -112,6 +118,7 @@ public static class AppSettings
             {
                 ["FirstRunNoticeShown"] = FirstRunNoticeShown,
                 ["EdgeShow"] = EdgeShow,
+                ["Position"] = Position.ToString(),
                 ["EdgeDelayMs"] = EdgeDelayMs,
                 ["UseHotkey"] = UseHotkey,
                 ["HotkeyLetter"] = HotkeyLetter,
@@ -142,6 +149,7 @@ public static class AppSettings
     }
 
     public static void SetEdgeShow(bool v) { EdgeShow = v; Save(); }
+    public static void SetPosition(PanelPosition v) { Position = v; Save(); }
     public static void SetEdgeDelayMs(int v) { EdgeDelayMs = v; Save(); }
     public static void SetUseHotkey(bool v) { UseHotkey = v; Save(); }
     public static void SetHotkeyLetter(string v) { HotkeyLetter = v; Save(); }
