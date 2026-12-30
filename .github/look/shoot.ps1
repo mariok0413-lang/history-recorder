@@ -75,6 +75,21 @@ Add-Event $t.AddSeconds(280) 3 'chrome' '天気' '「閉じる」をクリック
 Add-Event $t.AddSeconds(340) 7 'explorer' 'ドキュメント' 'ファイル：写真.png（デスクトップ → ドキュメント）' "写真.png`n`nどこから：explorer「デスクトップ」`nどこへ：explorer「ドキュメント」`n移した先：C:\Users\sample\Documents\写真.png" $null
 [IO.File]::WriteAllLines("$root\logs\$($day.ToString('yyyy-MM-dd')).jsonl", $lines)
 
+if ($Part -eq 'c') {
+  # タイムライン用：前の日の8時〜22時に、量の違う記録を置く
+  $rand = New-Object Random 5
+  foreach ($back in 1, 2, 4, 5, 33) {
+    $lines.Clear(); $d = $day.AddDays(-$back)
+    $list = foreach ($s in 48..137) { $n = [int]([Math]::Pow($rand.NextDouble(), 3) * 40 / $back) + ($s % 3 -eq 0); if ($n -gt 0) { 1..$n | % { $d.AddMinutes($s * 10).AddSeconds($rand.Next(600)) } } }
+    foreach ($t2 in ($list | Sort-Object)) {
+      $k = (3, 3, 3, 1, 2, 6, 7, 0)[$rand.Next(8)]; $a = ('chrome', 'notepad', 'explorer')[$rand.Next(3)]
+      Add-Event $t2 $k $a "見本の窓 $($rand.Next(4))" $(if ($k -eq 0) { '' } elseif ($k -eq 3) { '「次へ」をクリック' } else { 'とても長い見本の文章で、途中で省略される様子を見るためのもの' }) $(if ($k -eq 0) { '' } else { 'とても長い見本の文章で、途中で省略される様子を見るためのもの' }) $null
+    }
+    [IO.File]::WriteAllLines("$root\logs\$($d.ToString('yyyy-MM-dd')).jsonl", $lines)
+    "$($d.ToString('M月d日')) $($lines.Count)件" | Tee-Object "$Out\log-c.txt" -Append
+  }
+}
+
 function Set-Dark($on) {
   $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
   if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
@@ -126,7 +141,7 @@ Press '設定'; Start-Sleep 1; [Look]::Shot("$Out\16-dark-settings.png"); Press 
 Panel-Open; Start-Sleep 1
 # 途中で何度も切り替えても、最後の形に落ち着くか
 1..5 | % { Panel-Open; Start-Sleep -m 120 }; Start-Sleep 1; [Look]::Shot("$Out\19-after-flips.png"); Panel-Open; Start-Sleep 1; [Look]::Shot("$Out\20-after-flips2.png")
-} else {
+} elseif ($Part -eq 'b') {
 Press "$($day.ToString('yyyy/MM/dd')) 00:30*"; Start-Sleep 1
 Press "$($day.ToString('yyyy/MM/dd')) 00:00*" ; [Look]::Film("$Out\30-open-many.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\31-many.png")
 "左の透明な所を押せる（False が正しい）：$([Look]::Owner(60, 600) -eq $app.Id)　パネルの上（True が正しい）：$([Look]::Owner($right - 200, 600) -eq $app.Id)" | Tee-Object "$Out\log-b.txt" -Append
@@ -140,6 +155,23 @@ Press 'ピン留め'; [Look]::Click(120, 740); [Look]::Film("$Out\37-live.png", 
 Press '*日時：すべて*'; Start-Sleep 1; [Look]::Shot("$Out\39-time.png"); Press '*日時：すべて*'; Start-Sleep 1
 Press '*操作：すべて*'; Start-Sleep 1; Press 'コピー'; Start-Sleep 1; [Look]::Shot("$Out\40-filtered.png"); Press '解除'; Start-Sleep 1; [Look]::Shot("$Out\41-cleared.png")
 Press '記録中*'; Start-Sleep 1; [Look]::Shot("$Out\42-paused.png")
+} else {
+Press 'タイムライン'; [Look]::Film("$Out\50-to-timeline.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\51-today.png")
+$name = "$($day.AddDays(-1).ToString('M月d日'))、*"
+Press $name; [Look]::Film("$Out\52-day.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\53-day.png")
+$g = Find-Part 'タイムライン*' 1
+"棒の場所 $g" | Tee-Object "$Out\log-c.txt" -Append
+foreach ($at in 0.12, 0.5, 0.97) { [Look]::Move([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep -m 500; [Look]::Shot("$Out\54-hover-$at.png"); (Find-Part 'タイムライン *件') | Out-Null }
+# 上から順に動かして、記録のある棒を探して押す
+foreach ($at in 0.3, 0.31, 0.32, 0.33, 0.34, 0.35) { [Look]::Click([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep -m 300; if (Find-Part '閉じる') { break } }
+[Look]::Move(200, 400); Start-Sleep 1; [Look]::Shot("$Out\55-pinned.png")
+[Look]::Keys(0x1B); Start-Sleep 1; [Look]::Shot("$Out\56-esc.png")
+[Look]::Click([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep 1
+Press 'ツリーで表示'; Start-Sleep 1; [Look]::Shot("$Out\57-tree.png")
+Press 'タイムライン'; Start-Sleep 1
+Press '*操作：すべて*'; Start-Sleep 1; Press 'コピー'; Start-Sleep 1; [Look]::Shot("$Out\58-filtered.png"); Press '解除'; Start-Sleep 1; Press '*操作：すべて*'; Start-Sleep 1
+Set-Dark $true; Start-Sleep 1; [Look]::Move([int]($g.Right - 5), [int]($g.Y + $g.Height * $at)); Start-Sleep 1; [Look]::Shot("$Out\59-dark.png")
+[Look]::Keys(0x1B); Start-Sleep 1; Panel-Open; Start-Sleep 2; [Look]::Shot("$Out\60-reopen.png")
 }
 "生きている：$(-not $app.HasExited)　メモリ：$([int]((Get-Process -Id $app.Id).WorkingSet64 / 1MB))MB" | Tee-Object "$Out\log.txt" -Append
 if ($app.HasExited) { throw '途中で落ちた' }

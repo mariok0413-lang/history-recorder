@@ -13,6 +13,7 @@
           <SolidColorBrush x:Key="PanelEdgeBrush" Color="#24000000" />
           <SolidColorBrush x:Key="CardBrush" Color="#F6F6F7" />
           <SolidColorBrush x:Key="ChipBrush" Color="#EDEDEF" />
+          <SolidColorBrush x:Key="SegmentBrush" Color="#FFFFFF" />
           <SolidColorBrush x:Key="ControlBrush" Color="#14000000" />
           <SolidColorBrush x:Key="HoverBrush" Color="#0F000000" />
           <SolidColorBrush x:Key="LineBrush" Color="#16000000" />
@@ -29,6 +30,7 @@
           <SolidColorBrush x:Key="PanelEdgeBrush" Color="#2EFFFFFF" />
           <SolidColorBrush x:Key="CardBrush" Color="#29292B" />
           <SolidColorBrush x:Key="ChipBrush" Color="#323235" />
+          <SolidColorBrush x:Key="SegmentBrush" Color="#5A5A5F" />
           <SolidColorBrush x:Key="ControlBrush" Color="#1FFFFFFF" />
           <SolidColorBrush x:Key="HoverBrush" Color="#14FFFFFF" />
           <SolidColorBrush x:Key="LineBrush" Color="#1CFFFFFF" />
@@ -65,6 +67,31 @@
       </Setter>
     </Style>
     <Style Selector="Button.row:pointerover"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
+
+    <!-- ツリー／タイムラインの切り替え。選んだ所の面は MainWindow.Motion.cs が滑らせる -->
+    <Style Selector="RadioButton.segment">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent" CornerRadius="6">
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+
+    <!-- タイムラインの日付の一覧。選んだ所の色は DayRow が付ける -->
+    <Style Selector="local|TimelineView ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,0,2" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <ContentPresenter Background="Transparent" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </ControlTemplate>
+      </Setter>
+    </Style>
 
     <Style Selector="Button.picture">
       <Setter Property="Cursor" Value="Hand" />

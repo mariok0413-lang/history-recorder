@@ -72,6 +72,11 @@ public partial class MainWindow : Window
     public bool IsRecording => _recorder?.IsRecording ?? false;
 
     private HistoryList HistoryTreeEl => this.FindControl<HistoryList>("HistoryTree")!;
+    private Control TreeLookEl => this.FindControl<Control>("TreeLook")!;
+    private TimelineView TimelineEl => this.FindControl<TimelineView>("TimelineLook")!;
+    private Border LookThumbEl => this.FindControl<Border>("LookThumb")!;
+    private RadioButton TreeLookButtonEl => this.FindControl<RadioButton>("TreeLookButton")!;
+    private RadioButton TimelineLookButtonEl => this.FindControl<RadioButton>("TimelineLookButton")!;
     private TextBlock DateLabelEl => this.FindControl<TextBlock>("DateLabel")!;
     private Button RecordToggleEl => this.FindControl<Button>("RecordToggleButton")!;
     private Button PinButtonEl => this.FindControl<Button>("PinButton")!;
@@ -105,6 +110,7 @@ public partial class MainWindow : Window
     {
         AvaloniaXamlLoader.Load(this);
         InitMotion();
+        InitTimeline();
 
         this.FindControl<Button>("PrevDayButton")!.Click += (_, _) => { _shownDay = _shownDay.AddDays(-1); Reload(); };
         NextDayEl.Click += (_, _) => { _shownDay = _shownDay.AddDays(1); Reload(); };
@@ -208,7 +214,13 @@ public partial class MainWindow : Window
         };
         Activated += (_, _) => _hideTimer?.Stop();
         // Esc では固定中でも閉じる
-        KeyDown += (_, e) => { if (e.Key == Key.Escape) HidePanel(); };
+        KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            // タイムラインの詳細を固定している時は、先にそれだけを閉じる
+            if (!_settingsOpen && AppSettings.ShowTimeline && TimelineEl.Unpin()) return;
+            HidePanel();
+        };
         // トレイの「終了」以外ではウィンドウを閉じきらない
         WarmUpSettings();
         Closing += (_, e) =>
@@ -349,8 +361,10 @@ public partial class MainWindow : Window
     private void OnRecorded(HistoryEvent ev)
     {
         Store.Append(ev);
+        CountRecorded(ev);
         if (!_isOpen) return;
-        if (_shownDay.Date != DateTime.Today) return;
+        // 別の日を見ていても、タイムラインなら日付の一覧の件数が変わる
+        if (_shownDay.Date != DateTime.Today && !AppSettings.ShowTimeline) return;
         if (_refreshQueued) return;
         _refreshQueued = true;
         _refreshTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
@@ -411,6 +425,7 @@ public partial class MainWindow : Window
         FilterEmptyLabelEl.IsVisible = _displayRoots.Count == 0;
         FilterEmptyLabelEl.Text = FilterIsActive ? "該当する記録はありません" : "この日の記録はありません";
         UpdateFilterButtons();
+        ShowTimeline();
     }
 
     /// <summary>日時の絞り込みを適用する。時刻は「9:00」の形で読む。
@@ -566,7 +581,7 @@ public partial class MainWindow : Window
     }
 
     // ---------- 強調色 ----------
-    private static IBrush AccentBrush()
+    internal static IBrush AccentBrush()
     {
         var argb = Native.TryGetAccentArgb();
         if (argb is uint u)
@@ -577,7 +592,7 @@ public partial class MainWindow : Window
         return new SolidColorBrush(Color.Parse("#0A64C8"));
     }
 
-    private static IBrush AccentTintBrush()
+    internal static IBrush AccentTintBrush()
     {
         var argb = Native.TryGetAccentArgb();
         if (argb is uint u)
@@ -595,6 +610,7 @@ public partial class MainWindow : Window
         if (_lastCleanupDate == DateTime.Today) return;
         _lastCleanupDate = DateTime.Today;
         Store.CleanupOldRecords(AppSettings.AutoDeleteDays);
+        ReloadDays();
     }
 
     // ---------- 端から出す・離れたらしまう・開くキー ----------
@@ -831,6 +847,7 @@ public partial class MainWindow : Window
                 AppSettings.SetAutoDeleteDays(_pendingAutoDeleteDays);
                 // 「消す」を押したら、その場で消す
                 Store.CleanupOldRecords(_pendingAutoDeleteDays);
+                ReloadDays();
                 _lastCleanupDate = DateTime.Today;
             }
             _pendingAutoDeleteDays = -1;
@@ -1011,6 +1028,7 @@ public partial class MainWindow : Window
             _eraseAll = await Task.Run(() => Store.LoadAll());
             BuildErasePickers();
             UpdateEraseCount();
+            ReloadDays();
             Reload();
         };
     }

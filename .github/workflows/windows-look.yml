@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [a, b]
+        part: [a, b, c]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

@@ -18,7 +18,8 @@ public partial class MainWindow
     private const double MinFrameWidth = 480;
 
     private readonly TranslateTransform _slideBy = new(), _mainBy = new(), _settingsBy = new();
-    private Motion _slide = null!, _frameWidth = null!, _page = null!;
+    private Motion _slide = null!, _frameWidth = null!, _page = null!, _look = null!;
+    private readonly TranslateTransform _thumbBy = new();
     /// <summary>出しているかどうか。引っ込む動きの途中は、もう false</summary>
     private bool _isOpen;
 
@@ -44,6 +45,19 @@ public partial class MainWindow
             SettingsViewEl.IsVisible = at > 0 || _page.Target == 1;
             MainViewEl.IsHitTestVisible = _page.Target == 0;
             SettingsViewEl.IsHitTestVisible = _page.Target == 1;
+        });
+        // ツリー（0）とタイムライン（1）の切り替え
+        LookThumbEl.RenderTransform = _thumbBy;
+        _look = new Motion(this, 0, p =>
+        {
+            var at = Math.Clamp(p, 0, 1);
+            _thumbBy.X = p * LookThumbEl.Width;
+            TreeLookEl.Opacity = Math.Clamp(1 - at / 0.5, 0, 1);
+            TimelineEl.Opacity = Math.Clamp((at - 0.35) / 0.65, 0, 1);
+            TreeLookEl.IsVisible = at < 1 || _look.Target == 0;
+            TimelineEl.IsVisible = at > 0 || _look.Target == 1;
+            TreeLookEl.IsHitTestVisible = _look.Target == 0;
+            TimelineEl.IsHitTestVisible = _look.Target == 1;
         });
         // 出している間に、画面の大きさや数が変わった時は、今ある画面の端へ合わせ直す
         Screens.Changed += (_, _) =>
@@ -85,7 +99,7 @@ public partial class MainWindow
     private double FittedWidth()
     {
         var most = (_panelScreen ?? Screens.Primary) is { } screen ? MostWidth(screen) : MinFrameWidth;
-        return Math.Clamp(Math.Ceiling(HistoryTreeEl.NeededWidth), MinFrameWidth, most);
+        return Math.Clamp(AppSettings.ShowTimeline ? 0 : Math.Ceiling(HistoryTreeEl.NeededWidth), MinFrameWidth, most);
     }
 
     /// <summary>枝を開いて中身が横に長くなったら、その分だけ広げる。縮めるのは次に出す時だけ
