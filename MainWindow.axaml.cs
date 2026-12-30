@@ -408,7 +408,8 @@ public partial class MainWindow : Window
         var fresh = _listedDay != _shownDay.Date;
         _listedDay = _shownDay.Date;
         HistoryTreeEl.Show(_displayRoots, fresh);
-        FilterEmptyLabelEl.IsVisible = FilterIsActive && _displayRoots.Count == 0;
+        FilterEmptyLabelEl.IsVisible = _displayRoots.Count == 0;
+        FilterEmptyLabelEl.Text = FilterIsActive ? "該当する記録はありません" : "この日の記録はありません";
         UpdateFilterButtons();
     }
 

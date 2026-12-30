@@ -13,6 +13,10 @@ jobs:
   look:
     runs-on: windows-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [a, b]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -22,10 +26,10 @@ jobs:
         run: dotnet build HistoryRecorder.csproj -c Release -p:Platform=x64 -o out
       - name: 動かして写す
         shell: powershell
-        run: .\.github\look\shoot.ps1 -Exe "$PWD\out\HistoryRecorder.exe" -Out "$PWD\shots"
+        run: .\.github\look\shoot.ps1 -Exe "$PWD\out\HistoryRecorder.exe" -Out "$PWD\shots" -Part ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: look
+          name: look-${{ matrix.part }}
           path: shots
           retention-days: 3

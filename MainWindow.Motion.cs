@@ -37,10 +37,11 @@ public partial class MainWindow
             _mainBy.X = -30 * at;
             _settingsBy.X = 30 * (1 - at);
             // 2つの画面の文字が重なって見えないよう、前の画面を先に消す
-            MainViewEl.Opacity = Math.Clamp(1 - at / 0.5, 0, 1);
-            SettingsViewEl.Opacity = Math.Clamp((at - 0.35) / 0.65, 0, 1);
-            MainViewEl.IsVisible = at < 1;
-            SettingsViewEl.IsVisible = at > 0;
+            // （0.01 は、見えないまま先に描いておくため。0 だと描くのが後回しになる）
+            MainViewEl.Opacity = Math.Clamp(1 - at / 0.5, 0.01, 1);
+            SettingsViewEl.Opacity = Math.Clamp((at - 0.35) / 0.65, 0.01, 1);
+            MainViewEl.IsVisible = at < 1 || _page.Target == 0;
+            SettingsViewEl.IsVisible = at > 0 || _page.Target == 1;
             MainViewEl.IsHitTestVisible = _page.Target == 0;
             SettingsViewEl.IsHitTestVisible = _page.Target == 1;
         });

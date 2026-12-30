@@ -46,6 +46,7 @@ public sealed class Motion
     private double _from;
     private Action? _done;
     private int _run;
+    private bool _warm;
     private long _lastTick;
 
     public Motion(Visual owner, double value, Action<double> step)
@@ -83,6 +84,7 @@ public sealed class Motion
             return;
         }
         (_from, _spring, _done, Running) = (Value, spring, done, true);
+        _warm = false;
         _clock.Reset(); // 最初の1枚が出た所から数える（出るまでの待ちで、動きの頭が飛ばないように）
         _lastTick = Environment.TickCount64;
         var run = _run;
@@ -102,6 +104,13 @@ public sealed class Motion
     private void Tick(int run)
     {
         _lastTick = Environment.TickCount64;
+        if (!_warm)
+        {
+            // 初めて出す物は、描くのに時間がかかる。始めの形で1枚描いてから、時計を動かす
+            _warm = true;
+            _step(Value);
+            return;
+        }
         if (!_clock.IsRunning) _clock.Start();
         var t = _clock.Elapsed.TotalSeconds;
         var ended = t >= _spring.Settle;

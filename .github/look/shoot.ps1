@@ -1,5 +1,5 @@
 ﻿# 作り物の記録を置いて History Recorder を動かし、画面を写す（自動の確認用。人の記録は使わない）
-param([string]$Exe, [string]$Out)
+param([string]$Exe, [string]$Out, [string]$Part = "a")
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
 Add-Type -ReferencedAssemblies System.Drawing, System.Windows.Forms -TypeDefinition @'
@@ -56,6 +56,8 @@ function Add-Event($time, $kind, $app, $title, $summary, $detail, $image) {
 }
 # 前の時間帯（たくさん）と、見本の時間帯。日付をまたがないよう、0時台に置く
 foreach ($i in 0..199) { Add-Event $day.AddMinutes(1).AddSeconds($i * 2) 3 'chrome' "ページ $($i % 5)" "「ボタン $i」をクリック" "ボタン $i" "s$(1 + $i % 3).png" }
+Add-Event $day.AddMinutes(9) 1 'notepad' '' 'とても長い名前のファイルを写した時に、パネルが横へ滑らかに広がるかどうかを見るための、わざと長くした見本の文章です。' "1行目`n2行目`n3行目`n4行目`n5行目`n6行目`n7行目`n8行目`n9行目`n10行目" $null
+Add-Event $day.AddMinutes(9).AddSeconds(5) 1 'notepad' '' '長い文' (((1..14) | % { "見本の $_ 行目です" }) -join "`n") $null
 $t = $day.AddMinutes(30)
 Add-Event $t.AddSeconds(61) 0 'Notion' '' '' '' $null
 Add-Event $t.AddSeconds(80) 0 'Calendar' '12月' '' '' $null
@@ -99,6 +101,7 @@ function Press($name, $index = 0) {
   $r = Find-Part $name $index
   if ($r) { [Look]::Click([int]($r.X + [Math]::Min(40, $r.Width / 2)), [int]($r.Y + $r.Height / 2)) }
 }
+if ($Part -eq 'a') {
 Press '*ドラッグ&ドロップ*'; [Look]::Film("$Out\04-open-branch.png", 12, 40); Start-Sleep 1
 Press '*クリック 2件*'; Start-Sleep 1; [Look]::Shot("$Out\05-opened.png")
 Press '画像を拡大'; [Look]::Film("$Out\06-zoom.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\07-zoomed.png")
@@ -117,6 +120,17 @@ Press '設定'; Start-Sleep 1; [Look]::Shot("$Out\16-dark-settings.png"); Press 
 Panel-Open; Start-Sleep 1
 # 途中で何度も切り替えても、最後の形に落ち着くか
 1..5 | % { Panel-Open; Start-Sleep -m 120 }; Start-Sleep 1; [Look]::Shot("$Out\19-after-flips.png"); Panel-Open; Start-Sleep 1; [Look]::Shot("$Out\20-after-flips2.png")
+} else {
+Press "$($day.ToString('yyyy/MM/dd')) 00:00*" ; [Look]::Film("$Out\30-open-many.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\31-many.png")
+Press '*クリック 200件*'; Start-Sleep 1; [Look]::Shot("$Out\32-200.png")
+[Look]::Move($right - 250, 500); [Look]::Film("$Out\33-scroll.png", 1, 1); 1..40 | % { [Look]::Wheel(-360); Start-Sleep -m 30 }; Start-Sleep 1; [Look]::Shot("$Out\34-scrolled.png")
+1..60 | % { [Look]::Wheel(720); Start-Sleep -m 15 }; Start-Sleep 1; [Look]::Shot("$Out\35-top.png")
+Press '前の日'; Start-Sleep 1; [Look]::Shot("$Out\36-empty-day.png"); Press '次の日'; Start-Sleep 1
+Press '固定'; [Look]::Click(120, 740); [Look]::Film("$Out\37-live.png", 18, 90); Start-Sleep 1; [Look]::Shot("$Out\38-live.png")
+Press '*日時：すべて*'; Start-Sleep 1; [Look]::Shot("$Out\39-time.png"); Press '*日時：すべて*'; Start-Sleep 1
+Press '*操作：すべて*'; Start-Sleep 1; Press 'コピー'; Start-Sleep 1; [Look]::Shot("$Out\40-filtered.png"); Press '解除'; Start-Sleep 1; [Look]::Shot("$Out\41-cleared.png")
+Press '記録中*'; Start-Sleep 1; [Look]::Shot("$Out\42-paused.png")
+}
 "生きている：$(-not $app.HasExited)　メモリ：$([int]((Get-Process -Id $app.Id).WorkingSet64 / 1MB))MB" | Tee-Object "$Out\log.txt" -Append
 if ($app.HasExited) { throw '途中で落ちた' }
 Stop-Process -Id $app.Id
