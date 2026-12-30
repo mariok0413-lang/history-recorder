@@ -53,12 +53,13 @@ public partial class MainWindow
         {
             _thumbBy.X = p * LookThumbEl.Width;
             var pages = new Control[] { TreeLookEl, TimelineEl, CardsEl };
+            var next = (int)Math.Round(_look.Target);
+            // 切り替わった割合。間に画面があっても同じ速さで入れ替え、間の画面は出さない
+            var done = next == _lookFrom ? 1 : Math.Clamp((p - _lookFrom) / (next - _lookFrom), 0, 1);
             for (var i = 0; i < pages.Length; i++)
             {
-                var isNext = i == (int)Math.Round(_look.Target);
-                var away = Math.Min(1, Math.Abs(p - i));
-                // 間にある画面は、通り過ぎる時に出さない
-                pages[i].Opacity = isNext ? Math.Clamp(1 - away / 0.65, 0, 1) : i == _lookFrom ? Math.Clamp(1 - away / 0.5, 0, 1) : 0;
+                var isNext = i == next;
+                pages[i].Opacity = isNext ? Math.Clamp((done - 0.35) / 0.65, 0, 1) : i == _lookFrom ? Math.Clamp(1 - done / 0.5, 0, 1) : 0;
                 pages[i].IsVisible = isNext || pages[i].Opacity > 0;
                 pages[i].IsHitTestVisible = isNext;
             }
