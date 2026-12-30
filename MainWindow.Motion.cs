@@ -47,18 +47,21 @@ public partial class MainWindow
             MainViewEl.IsHitTestVisible = _page.Target == 0;
             SettingsViewEl.IsHitTestVisible = _page.Target == 1;
         });
-        // ツリー（0）とタイムライン（1）の切り替え
+        // ツリー（0）・タイムライン（1）・カード（2）の切り替え
         LookThumbEl.RenderTransform = _thumbBy;
         _look = new Motion(this, 0, p =>
         {
-            var at = Math.Clamp(p, 0, 1);
             _thumbBy.X = p * LookThumbEl.Width;
-            TreeLookEl.Opacity = Math.Clamp(1 - at / 0.5, 0, 1);
-            TimelineEl.Opacity = Math.Clamp((at - 0.35) / 0.65, 0, 1);
-            TreeLookEl.IsVisible = at < 1 || _look.Target == 0;
-            TimelineEl.IsVisible = at > 0 || _look.Target == 1;
-            TreeLookEl.IsHitTestVisible = _look.Target == 0;
-            TimelineEl.IsHitTestVisible = _look.Target == 1;
+            var pages = new Control[] { TreeLookEl, TimelineEl, CardsEl };
+            for (var i = 0; i < pages.Length; i++)
+            {
+                var isNext = i == (int)Math.Round(_look.Target);
+                var away = Math.Min(1, Math.Abs(p - i));
+                // 間にある画面は、通り過ぎる時に出さない
+                pages[i].Opacity = isNext ? Math.Clamp(1 - away / 0.65, 0, 1) : i == _lookFrom ? Math.Clamp(1 - away / 0.5, 0, 1) : 0;
+                pages[i].IsVisible = isNext || pages[i].Opacity > 0;
+                pages[i].IsHitTestVisible = isNext;
+            }
         });
         InitWidthHandle();
         // 出している間に、画面の大きさや数が変わった時は、今ある画面の端へ合わせ直す
@@ -102,7 +105,7 @@ public partial class MainWindow
     {
         var most = (_panelScreen ?? Screens.Primary) is { } screen ? MostWidth(screen) : MinFrameWidth;
         if (AppSettings.PanelWidth > 0) return Math.Clamp(AppSettings.PanelWidth, MinFrameWidth, most); // 自分で決めた幅
-        return Math.Clamp(AppSettings.ShowTimeline ? 0 : Math.Ceiling(HistoryTreeEl.NeededWidth), MinFrameWidth, most);
+        return Math.Clamp(AppSettings.Look != HistoryLook.Tree ? 0 : Math.Ceiling(HistoryTreeEl.NeededWidth), MinFrameWidth, most);
     }
 
     /// <summary>枝を開いて中身が横に長くなったら、その分だけ広げる。縮めるのは次に出す時だけ
@@ -162,6 +165,8 @@ public partial class MainWindow
     }
 
     private bool _dragged;
+    /// <summary>切り替える前に出していた見せ方</summary>
+    private int _lookFrom;
 
     /// <summary>0 は、中身に合わせて自動で変える最初の形に戻す時</summary>
     private void SetPanelWidth(double width)

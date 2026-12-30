@@ -44,13 +44,13 @@ final class HistoryModel {
     private(set) var dayApps: Set<String> = []
     var appNames: [String] { dayApps.union(filter.apps).sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
 
-    /// ツリーとタイムラインのどちらで見せるか。次に開いた時も同じにする
+    /// ツリー・タイムライン・カードのどれで見せるか。次に開いた時も同じにする
     var look = HistoryLook(rawValue: UserDefaults.standard.string(forKey: lookKey) ?? "") ?? .tree {
         didSet {
             guard look != oldValue else { return }
             UserDefaults.standard.set(look.rawValue, forKey: Self.lookKey)
             pinnedSlot = nil
-            if look == .timeline {
+            if look != .tree {
                 if focus != nil { focus = nil; rebuild(followNewest: false) }
                 loadDays()
             }
@@ -59,6 +59,7 @@ final class HistoryModel {
     /// タイムラインの日付の一覧と、表示中の日の棒
     private(set) var days: [DayCount] = []
     private(set) var slots: [TimeSlot] = []
+    private(set) var cards: [HistoryCard] = []
     /// 棒を押して、開いたままにしている時間
     var pinnedSlot: Int?
     /// ツリーで見せたい見出し
@@ -114,7 +115,7 @@ final class HistoryModel {
         started = true
         do { try store.prepare() } catch { report(error) }
         load(day: .now)
-        if look == .timeline { loadDays() }
+        if look != .tree { loadDays() }
         if Store.sampleRoot != nil { return }
 
         if needsFirstGuide {
@@ -210,7 +211,7 @@ final class HistoryModel {
         }
         let isShown = Calendar.current.isDate(event.time, inSameDayAs: day) && isLoaded
         if isShown { events.append(event) }
-        guard isShown || look == .timeline, refresh == nil else { return }
+        guard isShown || look != .tree, refresh == nil else { return }
         refresh = Task {
             try? await Task.sleep(for: .milliseconds(350)) // 続けて起きた操作はまとめて反映する
             refresh = nil
@@ -333,7 +334,7 @@ final class HistoryModel {
         dayTally = nil
         counted = nil
         dayTurn += 1
-        if look == .timeline { loadDays() }
+        if look != .tree { loadDays() }
     }
 
     private func count(_ event: HistoryEvent) {
@@ -353,7 +354,7 @@ final class HistoryModel {
     }
 
     private func rebuildTimeline() {
-        guard look == .timeline, let dayTally else { return }
+        guard look != .tree, let dayTally else { return }
         if counted == nil || counted!.filter != filter || counted!.times != appliedTimes {
             counted = (filter, appliedTimes, dayTally.days(filter, times: appliedTimes), dayTally.hours ?? 9...18)
         }
@@ -367,7 +368,11 @@ final class HistoryModel {
         withAnimation(Self.spring) {
             days = list
             // 読んでいる途中は、前の日の棒を残しておく（一度消えてちらつかないようにするため）
-            if isLoaded { slots = Timeline.slots(events, filter: filter, in: appliedTimes.span(on: day), hours: counted.hours) }
+            if isLoaded {
+                let span = appliedTimes.span(on: day)
+                if look == .timeline { slots = Timeline.slots(events, filter: filter, in: span, hours: counted.hours) }
+                if look == .cards { cards = Cards.build(events, filter: filter, in: span) }
+            }
         }
         if let pinnedSlot, slots.first(where: { $0.start == pinnedSlot })?.events.isEmpty != false { self.pinnedSlot = nil }
     }

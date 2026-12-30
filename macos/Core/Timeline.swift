@@ -2,9 +2,15 @@ import Foundation
 
 /// 記録の一覧の見せ方。最初はツリー
 enum HistoryLook: String, CaseIterable, Sendable {
-    case tree, timeline
+    case tree, timeline, cards
 
-    var label: String { self == .tree ? "ツリー" : "タイムライン" }
+    var label: String {
+        switch self {
+        case .tree: "ツリー"
+        case .timeline: "タイムライン"
+        case .cards: "カード"
+        }
+    }
 }
 
 /// タイムラインの棒1本分（10分間）の記録。新しい順に並ぶ

@@ -73,6 +73,7 @@ public partial class MainWindow : Window
 
     private HistoryList HistoryTreeEl => this.FindControl<HistoryList>("HistoryTree")!;
     private Control TreeLookEl => this.FindControl<Control>("TreeLook")!;
+    private CardsView CardsEl => this.FindControl<CardsView>("CardsLook")!;
     private TimelineView TimelineEl => this.FindControl<TimelineView>("TimelineLook")!;
     private Border LookThumbEl => this.FindControl<Border>("LookThumb")!;
     private RadioButton TreeLookButtonEl => this.FindControl<RadioButton>("TreeLookButton")!;
@@ -364,7 +365,7 @@ public partial class MainWindow : Window
         CountRecorded(ev);
         if (!_isOpen) return;
         // 別の日を見ていても、タイムラインなら日付の一覧の件数が変わる
-        if (_shownDay.Date != DateTime.Today && !AppSettings.ShowTimeline) return;
+        if (_shownDay.Date != DateTime.Today && AppSettings.Look == HistoryLook.Tree) return;
         if (_refreshQueued) return;
         _refreshQueued = true;
         _refreshTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };

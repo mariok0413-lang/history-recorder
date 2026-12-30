@@ -101,6 +101,14 @@ public static class EventText
             ? $"{from.Spot} → {to.Spot}" : $"{from.App} → {to.App}";
     }
 
+    /// <summary>ドラッグ&ドロップの、元の場所と先の場所。場所を残していない古い記録では null。</summary>
+    public static (string From, string To)? Ends(HistoryEvent ev)
+    {
+        if (ev.Kind != EventKind.DragDrop || Dragged((ev.Detail ?? "").Trim()) is not { } drag) return null;
+        var ends = drag.Note.Split('\n')[0].Split(" → ", 2);
+        return (ends[0], ends[1]);
+    }
+
     /// <summary>運んだ物の名前と、「どこから → どこへ」や前後のパスの文。場所を残していない古い記録では null。</summary>
     private static (string Title, string Note)? Dragged(string detail)
     {

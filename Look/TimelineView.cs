@@ -8,7 +8,6 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 
 namespace HistoryRecorder;
 
@@ -17,27 +16,20 @@ public sealed class TimelineView : UserControl
 {
     private const double ListWidth = 148, Gap = 16;
 
-    // 見えている分だけ並べる既定の部品（VirtualizingStackPanel）は使わない。
-    // パネルが画面の外にある間に並べると、出てきた後も1行のままになるため
-    private readonly ListBox _list = new() { ItemsPanel = new FuncTemplate<Panel?>(() => new StackPanel()), AutoScrollToSelectedItem = false, Background = Brushes.Transparent, Padding = new Thickness(8), BorderThickness = default };
+    private readonly DayPicker _list = new(Orientation.Vertical, item => new DayRow(item)) { Padding = new Thickness(8) };
     private readonly SlotGraph _graph = new();
     private readonly CardLayer _cards = new();
     private readonly TextBlock _title = new() { FontSize = 16, FontWeight = FontWeight.Bold };
     private readonly TextBlock _total = new() { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Right };
     private readonly WrapPanel _legend = new() { Margin = new Thickness(0, 7, 0, 8) };
-    private List<DayItem> _days = new();
-    private bool _filling;
+    private readonly Grid _columns = new();
+    private double? _grab;
     private int? _pinned;
 
     public TimelineView()
     {
-        _list.ItemTemplate = new FuncDataTemplate<DayItem>((item, _) => item == null ? null : new DayRow(item));
-        AutomationProperties.SetName(_list, "日付");
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
-        _list.SelectionChanged += (_, _) =>
-        {
-            if (!_filling && _list.SelectedItem is DayItem item) DayChosen?.Invoke(item.Day);
-        };
+        _list.Chosen += day => DayChosen?.Invoke(day);
         var line = new Border { Width = 1, HorizontalAlignment = HorizontalAlignment.Right };
         line.Bind(Border.BackgroundProperty, this.GetResourceObservable("LineBrush"));
         _total.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("SecondaryBrush"));
@@ -47,10 +39,11 @@ public sealed class TimelineView : UserControl
         DockPanel.SetDock(head, Dock.Top);
         DockPanel.SetDock(_legend, Dock.Top);
         right.Children.AddRange(new Control[] { head, _legend, _graph });
-        var columns = new Grid { ColumnDefinitions = new ColumnDefinitions($"{ListWidth},*") };
+        _columns.ColumnDefinitions = new ColumnDefinitions($"{ListWidth},*");
         Grid.SetColumn(right, 1);
-        columns.Children.AddRange(new Control[] { _list, line, right });
-        Content = new Panel { Children = { columns, _cards } };
+        _columns.Children.AddRange(new Control[] { _list, line, right, Handle() });
+        _columns.SizeChanged += (_, _) => FitList();
+        Content = new Panel { Children = { _columns, _cards } };
 
         _graph.HoverChanged += ShowCard;
         _graph.Pressed += i => Pin(i is { } at && _graph.Slots[at].Count > 0 ? _graph.Slots[at].Start : null);
@@ -58,12 +51,62 @@ public sealed class TimelineView : UserControl
         ActualThemeVariantChanged += (_, _) =>
         {
             FillLegend();
-            foreach (var day in _days) day.Refresh();
             _graph.InvalidateVisual();
             _shown = null;
             ShowCard();
         };
         FillLegend();
+    }
+
+    // ---------- 日付の一覧の幅 ----------
+    /// <summary>日付の一覧とグラフの間のつまみ。ドラッグで幅を変え、ダブルクリックで元に戻す。</summary>
+    private WidthHandle Handle()
+    {
+        var handle = new WidthHandle { Width = 12, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, -6, 0), ZIndex = 1 };
+        AutomationProperties.SetName(handle, "日付の一覧の幅");
+        ToolTip.SetTip(handle, "ドラッグで幅を変更、ダブルクリックで元の幅に戻す");
+        handle.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed) return;
+            if (e.ClickCount == 2)
+            {
+                _grab = null;
+                AppSettings.SetDayListWidth(0);
+                FitList();
+                return;
+            }
+            _grab = e.GetPosition(_columns).X - _columns.ColumnDefinitions[0].Width.Value;
+            e.Pointer.Capture(handle);
+        };
+        handle.PointerMoved += (_, e) =>
+        {
+            if (_grab is { } grab) SetList(e.GetPosition(_columns).X - grab);
+        };
+        void End()
+        {
+            if (_grab == null) return;
+            _grab = null;
+            var width = _columns.ColumnDefinitions[0].Width.Value;
+            if (AppSettings.DayListWidth > 0 || Math.Abs(width - ListWidth) > 0.5) AppSettings.SetDayListWidth(width);
+        }
+        handle.PointerReleased += (_, _) => End();
+        handle.PointerCaptureLost += (_, _) => End();
+        handle.Stepped += step =>
+        {
+            SetList(_columns.ColumnDefinitions[0].Width.Value - step / 2);
+            AppSettings.SetDayListWidth(_columns.ColumnDefinitions[0].Width.Value);
+        };
+        return handle;
+    }
+
+    private void FitList() => SetList(AppSettings.DayListWidth > 0 ? AppSettings.DayListWidth : ListWidth);
+
+    /// <summary>グラフが狭くなりすぎない所で止める。</summary>
+    private void SetList(double width)
+    {
+        var most = Math.Max(140, Math.Min(360, _columns.Bounds.Width - 240));
+        var next = new GridLength(Math.Round(Math.Clamp(width, 140, most)));
+        if (_columns.ColumnDefinitions[0].Width != next) _columns.ColumnDefinitions[0].Width = next;
     }
 
     public event Action<DateTime>? DayChosen;
@@ -72,33 +115,7 @@ public sealed class TimelineView : UserControl
 
     public void Show(IReadOnlyList<DayCount> days, IReadOnlyList<TimeSlot> slots, DateTime day)
     {
-        var most = Math.Max(1, days.Count == 0 ? 0 : days.Max(d => d.Count));
-        if (!_days.Select(d => d.Day).SequenceEqual(days.Select(d => d.Day)))
-        {
-            var known = _days.ToDictionary(d => d.Day);
-            _days = days.Select((d, i) => known.TryGetValue(d.Day, out var old) ? old : new DayItem(d.Day)).ToList();
-            _filling = true;
-            _list.ItemsSource = _days;
-            _filling = false;
-        }
-        for (var i = 0; i < days.Count; i++)
-        {
-            var month = i == 0 || days[i - 1].Day.Month != days[i].Day.Month || days[i - 1].Day.Year != days[i].Day.Year;
-            _days[i].Set(days[i].Count, (double)days[i].Count / most, days[i].Day == day.Date, month, i == 0);
-        }
-        var chosen = _days.FirstOrDefault(d => d.IsShown);
-        if (!Equals(_list.SelectedItem, chosen))
-        {
-            _filling = true;
-            _list.SelectedItem = chosen;
-            _filling = false;
-            // 並べ終わってから、選んだ日付が見える所まで送る
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (_list.SelectedItem is DayItem item) _list.ScrollIntoView(item);
-            }, DispatcherPriority.Background);
-        }
-
+        _list.Show(days, day);
         var moved = _graph.Day != day.Date;
         _title.Text = $"{day.ToString("M/d", CultureInfo.InvariantCulture)}（{DayRow.Weekday(day)}）";
         var total = slots.Sum(s => s.Count);
@@ -524,7 +541,7 @@ internal sealed class SlotCard : Decorator
 
     public SlotCard(TimeSlot slot, bool pinned, double room, Action close, Action tree)
     {
-        var limit = Math.Max(3, Math.Min(14, (int)((room - 170) / 26)));
+        var limit = Peek(slot, room);
         var body = new DockPanel();
         void Top(Control control)
         {
@@ -610,6 +627,24 @@ internal sealed class SlotCard : Decorator
             Child = body, Padding = new Thickness(13, 11), CornerRadius = new CornerRadius(12), Background = Palette.Get("PanelBrush"),
             BorderBrush = Palette.Get("PanelEdgeBrush"), BorderThickness = new Thickness(1), BoxShadow = BoxShadows.Parse("0 4 18 0 #48000000")
         };
+    }
+
+    /// <summary>なぞっている間に並べる件数。アプリの見出しも場所を取るので、行と一緒に数える。</summary>
+    private static int Peek(TimeSlot slot, double room)
+    {
+        var left = Math.Max(110, room - 170);
+        var count = 0;
+        foreach (var (_, events) in slot.Apps)
+        {
+            left -= 30;
+            for (var i = 0; i < events.Count; i++)
+            {
+                left -= 25;
+                if (left < 0 || count == 14) return Math.Max(1, count);
+                count++;
+            }
+        }
+        return count;
     }
 
     private static Control Row(Line line)

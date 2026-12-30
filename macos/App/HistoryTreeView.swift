@@ -274,7 +274,7 @@ private struct GuideLines: Shape {
 }
 
 /// 1件の操作。小さな画像と文を最初から並べ、画像は押すと大きくなる。
-private struct MemberView: View {
+struct MemberView: View {
     nonisolated static let small = CGSize(width: 72, height: 46)
 
     let event: HistoryEvent

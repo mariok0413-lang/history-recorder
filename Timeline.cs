@@ -1,5 +1,8 @@
 namespace HistoryRecorder;
 
+/// <summary>記録の一覧の見せ方。並び順は、上の切り替えの順番と同じ</summary>
+public enum HistoryLook { Tree, Timeline, Cards }
+
 /// <summary>タイムラインの棒1本分（10分間）の記録。新しい順に並ぶ。</summary>
 public sealed class TimeSlot
 {

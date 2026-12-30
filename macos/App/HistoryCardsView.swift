@@ -1,0 +1,201 @@
+import SwiftUI
+
+/// 上のタブで日付を選び、その日の操作をカードで見る。
+struct HistoryCardsView: View {
+    let model: HistoryModel
+    @State private var opened: Set<Int> = []
+
+    var body: some View {
+        VStack(spacing: 0) {
+            DayTabs(model: model)
+            Divider().opacity(0.5)
+            if model.cards.isEmpty {
+                if model.isLoaded { NoRecords(model: model).frame(maxHeight: .infinity) } else { Spacer() }
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: 9, alignment: .top)], spacing: 9) {
+                        ForEach(model.cards) { card in
+                            CardView(card: card, isOpen: opened.contains(card.id), imageURL: model.imageURL) {
+                                withAnimation(HistoryModel.spring) { opened.formSymmetricDifference([card.id]) }
+                            }
+                        }
+                    }
+                    .padding(12)
+                }
+                .id(model.dayID) // 日付を変えたら、一番上から見せる
+            }
+        }
+        .onChange(of: model.dayID) { opened = [] }
+    }
+}
+
+// MARK: - 日付のタブ
+
+private struct DayTabs: View {
+    let model: HistoryModel
+    @State private var wheel = SidewaysWheel()
+
+    var body: some View {
+        ScrollViewReader { scroll in
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 4) {
+                    ForEach(model.days) { day in
+                        DayTab(day: day, isSelected: day.id == model.dayID) { model.go(to: day.day) }.id(day.id)
+                    }
+                }
+                .padding(.horizontal, 12)
+            }
+            .scrollIndicators(.hidden)
+            .frame(height: 58)
+            .onChange(of: model.dayID, initial: true) { withAnimation(HistoryModel.spring) { scroll.scrollTo(model.dayID, anchor: .center) } }
+            .onChange(of: model.days.isEmpty) { scroll.scrollTo(model.dayID, anchor: .center) }
+        }
+        .onHover { wheel.isOn = $0 }
+        .onDisappear { wheel.isOn = false }
+        .accessibilityLabel("日付")
+    }
+}
+
+/// 普通のマウスのホイール（縦だけ）でも、横に並んだタブを送れるようにする。
+@MainActor
+private final class SidewaysWheel {
+    private var monitor: Any?
+
+    var isOn = false {
+        didSet {
+            guard isOn != oldValue else { return }
+            if isOn {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+                    guard !event.hasPreciseScrollingDeltas, event.scrollingDeltaX == 0, let copy = event.cgEvent?.copy() else { return event }
+                    for (vertical, sideways) in [(CGEventField.scrollWheelEventDeltaAxis1, CGEventField.scrollWheelEventDeltaAxis2),
+                                                 (.scrollWheelEventPointDeltaAxis1, .scrollWheelEventPointDeltaAxis2),
+                                                 (.scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis2)] {
+                        copy.setIntegerValueField(sideways, value: copy.getIntegerValueField(vertical))
+                        copy.setIntegerValueField(vertical, value: 0)
+                    }
+                    return NSEvent(cgEvent: copy) ?? event
+                }
+            } else if let monitor {
+                NSEvent.removeMonitor(monitor)
+                self.monitor = nil
+            }
+        }
+    }
+}
+
+private struct DayTab: View {
+    let day: DayCount
+    let isSelected: Bool
+    let choose: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: choose) {
+            VStack(spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(Timestamp.format(day.day, "M/d")).fontWeight(.semibold)
+                    Text(day.day.weekday).font(.caption)
+                }
+                Text(day.count == 0 ? "−" : "\(day.count)件").font(.caption).foregroundStyle(isSelected ? .primary : .secondary)
+            }
+            .monospacedDigit().fixedSize()
+            .padding(.horizontal, 9).padding(.vertical, 5)
+            .frame(minWidth: 62)
+            .background(isSelected ? AnyShapeStyle(.tint.opacity(0.2)) : AnyShapeStyle(.primary.opacity(hovering ? 0.06 : 0)), in: .rect(cornerRadius: 10))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in withAnimation(.smooth(duration: 0.15)) { hovering = inside } }
+        .accessibilityLabel("\(Timestamp.format(day.day, "M月d日"))、\(day.count == 0 ? "記録なし" : "\(day.count)件")")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+// MARK: - カード
+
+private struct CardView: View {
+    let card: HistoryCard
+    let isOpen: Bool
+    let imageURL: (String) -> URL?
+    let toggle: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if card.kind == .appSwitch {
+                header
+            } else {
+                Button(action: toggle) { header.contentShape(.rect) }
+                    .buttonStyle(.plain)
+                    .help(isOpen ? "詳細を閉じる" : "詳細を表示")
+                    .accessibilityValue(isOpen ? "開いています" : "閉じています")
+            }
+            if !card.text.isEmpty { Text(card.text).font(.system(size: 15, weight: .semibold)).lineLimit(3).help(card.text) }
+            HStack(spacing: 6) {
+                SpotView(spot: card.from)
+                if !card.to.isEmpty {
+                    Image(systemName: "arrow.right").font(.system(size: 17, weight: .medium)).foregroundStyle(card.kind.color).accessibilityLabel("から")
+                    let places = card.to, shown = places.count > 4 && !isOpen ? 3 : places.count
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(places.prefix(shown), id: \.self) { SpotView(spot: $0) }
+                        if shown < places.count { Text("ほか\(places.count - shown)か所").font(.callout).foregroundStyle(.secondary).padding(.leading, 9) }
+                    }
+                }
+            }
+            if isOpen {
+                Divider()
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(card.events.enumerated()), id: \.offset) { _, event in
+                        MemberView(event: event, showsKind: true, window: event.windowTitle, imageURL: event.imageFile.flatMap(imageURL))
+                    }
+                }
+                .font(.callout)
+                .transition(.opacity)
+            }
+        }
+        .padding(.horizontal, 13).padding(.vertical, 11)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.primary.opacity(0.055), in: .rect(cornerRadius: 14))
+        .clipShape(.rect(cornerRadius: 14))
+    }
+
+    private var header: some View {
+        HStack(spacing: 6) {
+            Image(systemName: card.kind.symbol).foregroundStyle(card.kind.color)
+            Text(card.label).fontWeight(.semibold).foregroundStyle(card.kind.color).lineLimit(1)
+            if !card.isCarried, card.events.count > 1 { Text("\(card.events.count)件").foregroundStyle(.secondary) }
+            Spacer(minLength: 4)
+            Text(card.time).foregroundStyle(.secondary).fixedSize()
+            if card.kind != .appSwitch {
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+            }
+        }
+        .monospacedDigit()
+    }
+}
+
+/// 元のアプリや先のアプリ
+private struct SpotView: View {
+    let spot: HistoryCard.Spot
+
+    private static let tints: [Color] = [.blue, .orange, .teal, .indigo, .pink, .green]
+
+    var body: some View {
+        let tint = Self.tints[Cards.tint(spot.app)]
+        HStack(spacing: 9) {
+            Text(spot.app.prefix(1).uppercased()).font(.system(size: 15, weight: .bold)).foregroundStyle(tint)
+                .frame(width: 30, height: 30).background(tint.opacity(0.17), in: .rect(cornerRadius: 8))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(spot.app).fontWeight(.semibold)
+                if !spot.detail.isEmpty { Text(spot.detail).font(.callout).foregroundStyle(.secondary) }
+            }
+            .lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 9).padding(.vertical, 7)
+        .background(Color(nsColor: .windowBackgroundColor).opacity(0.75), in: .rect(cornerRadius: 10))
+        .help(spot.detail.isEmpty ? spot.app : "\(spot.app)　\(spot.detail)")
+        .accessibilityElement(children: .combine)
+    }
+}

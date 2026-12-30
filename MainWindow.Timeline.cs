@@ -2,7 +2,7 @@ using Avalonia.Controls;
 
 namespace HistoryRecorder;
 
-/// <summary>ツリーとタイムラインの切り替えと、タイムラインに出す物の用意。</summary>
+/// <summary>ツリー・タイムライン・カードの切り替えと、タイムラインとカードに出す物の用意。</summary>
 public partial class MainWindow
 {
     /// <summary>日付の一覧のための集計。タイムラインを初めて出した時に読み、後は記録のたびに足す</summary>
@@ -14,14 +14,22 @@ public partial class MainWindow
 
     private void InitTimeline()
     {
-        (AppSettings.ShowTimeline ? TimelineLookButtonEl : TreeLookButtonEl).IsChecked = true;
-        _look.Jump(AppSettings.ShowTimeline ? 1 : 0);
-        TimelineLookButtonEl.IsCheckedChanged += (_, _) => SetLook(TimelineLookButtonEl.IsChecked == true);
-        TimelineEl.DayChosen += day =>
+        var buttons = new[] { TreeLookButtonEl, TimelineLookButtonEl, this.FindControl<RadioButton>("CardsLookButton")! };
+        _lookFrom = (int)AppSettings.Look;
+        buttons[_lookFrom].IsChecked = true;
+        _look.Jump(_lookFrom);
+        for (var i = 0; i < buttons.Length; i++)
+        {
+            var (button, look) = (buttons[i], (HistoryLook)i);
+            button.IsCheckedChanged += (_, _) => { if (button.IsChecked == true) SetLook(look); };
+        }
+        void Choose(DateTime day)
         {
             _shownDay = day;
             Reload();
-        };
+        }
+        TimelineEl.DayChosen += Choose;
+        CardsEl.DayChosen += Choose;
         TimelineEl.TreeAsked += ev =>
         {
             // 詳細に出ていた記録だけを、全部開いて見せる
@@ -53,7 +61,7 @@ public partial class MainWindow
             this.FindControl<TextBlock>("FocusText")!.Text =
                 $"{new TimeSlot { Start = focus.Start }.Label} の{_dayEvents.Count(options.Accepts)}件を表示中";
         }
-        bar.IsOpen = _focus != null && AppSettings.ShowTimeline == false;
+        bar.IsOpen = _focus != null && AppSettings.Look == HistoryLook.Tree;
     }
 
     /// <summary>10分間だけの表示をやめて、その日の全部に戻る。見ていた時刻が見える所まで送る。</summary>
@@ -67,19 +75,20 @@ public partial class MainWindow
         if (newest is { } time) HistoryTreeEl.Reveal(TreeBuilder.Heading(time, AppSettings.GroupMinutes).Key);
     }
 
-    private void SetLook(bool timeline)
+    private void SetLook(HistoryLook look)
     {
-        if (AppSettings.ShowTimeline == timeline) return;
-        AppSettings.SetShowTimeline(timeline);
+        if (AppSettings.Look == look) return;
+        _lookFrom = (int)AppSettings.Look;
+        AppSettings.SetLook(look);
         TimelineEl.Unpin();
-        if (timeline && _focus != null)
+        if (look != HistoryLook.Tree && _focus != null)
         {
             _focus = null;
             ApplyFilter();
         }
         ShowFocusBar();
         ShowTimeline();
-        _look.To(timeline ? 1 : 0, Spring.Standard);
+        _look.To((int)look, Spring.Standard);
         AdjustWidth();
     }
 
@@ -94,7 +103,7 @@ public partial class MainWindow
     {
         _tally = null;
         _tallyTurn++;
-        if (AppSettings.ShowTimeline) _ = LoadDaysAsync();
+        if (AppSettings.Look != HistoryLook.Tree) _ = LoadDaysAsync();
     }
 
     private async Task LoadDaysAsync()
@@ -119,7 +128,7 @@ public partial class MainWindow
 
     private void ShowTimeline()
     {
-        if (!AppSettings.ShowTimeline) return;
+        if (AppSettings.Look == HistoryLook.Tree) return;
         if (_tally == null)
         {
             _ = LoadDaysAsync();
@@ -130,7 +139,9 @@ public partial class MainWindow
         var days = _tally.Days(filter);
         foreach (var day in new[] { DateTime.Today, _shownDay.Date })
             if (days.All(d => d.Day != day)) days.Add(new DayCount(day, 0));
-        TimelineEl.Show(days.OrderByDescending(d => d.Day).ToList(),
-            Timeline.Slots(_dayEvents, filter, _tally.Hours ?? (9, 18)), _shownDay);
+        days = days.OrderByDescending(d => d.Day).ToList();
+        if (AppSettings.Look == HistoryLook.Cards)
+            CardsEl.Show(days, Cards.Build(_dayEvents, filter), _shownDay, FilterIsActive ? "該当する記録はありません" : "この日の記録はありません");
+        else TimelineEl.Show(days, Timeline.Slots(_dayEvents, filter, _tally.Hours ?? (9, 18)), _shownDay);
     }
 }

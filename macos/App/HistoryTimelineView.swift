@@ -5,11 +5,54 @@ struct HistoryTimelineView: View {
     let model: HistoryModel
 
     var body: some View {
-        HStack(spacing: 0) {
-            DayList(model: model).frame(width: 148)
-            Divider().opacity(0.5)
-            DayGraph(model: model)
+        GeometryReader { area in
+            let width = Self.listWidth(chosen, in: area.size.width)
+            HStack(spacing: 0) {
+                DayList(model: model).frame(width: width)
+                Divider().opacity(0.5)
+                DayGraph(model: model, listWidth: width)
+            }
+            .overlay(alignment: .topLeading) {
+                ColumnHandle(width: width) { chosen = $0.map { Self.listWidth($0, in: area.size.width) } ?? 0 }
+                    .offset(x: width - 6)
+            }
         }
+    }
+
+    /// 日付の一覧の幅。0は最初の幅。グラフが狭くなりすぎない所で止める
+    @AppStorage("dayListWidth") private var chosen = 0.0
+
+    private static func listWidth(_ chosen: CGFloat, in total: CGFloat) -> CGFloat {
+        chosen == 0 ? 148 : min(max(chosen, 140), max(140, min(360, total - 240)))
+    }
+}
+
+/// 日付の一覧とグラフの間。ドラッグで幅を変え、ダブルクリックで元に戻す
+private struct ColumnHandle: View {
+    let width: CGFloat
+    let set: (CGFloat?) -> Void
+    @State private var start: CGFloat?
+    @State private var isActive = false
+
+    var body: some View {
+        Color.clear
+            .frame(width: 12)
+            .overlay { Capsule().fill(.tint).frame(width: 4, height: 56).opacity(isActive || start != nil ? 0.9 : 0) }
+            .contentShape(.rect)
+            .onHover { inside in withAnimation(.smooth(duration: 0.18)) { isActive = inside } }
+            .pointerStyle(.columnResize)
+            .gesture(TapGesture(count: 2).onEnded { set(nil) })
+            .simultaneousGesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
+                .onChanged {
+                    if start == nil { start = width }
+                    set(start! + $0.translation.width)
+                }
+                .onEnded { _ in start = nil })
+            .help("ドラッグで幅を変更、ダブルクリックで元の幅に戻す")
+            .accessibilityElement()
+            .accessibilityLabel("日付の一覧の幅")
+            .accessibilityValue("\(Int(width))")
+            .accessibilityAdjustableAction { set(width + ($0 == .increment ? 20 : -20)) }
     }
 }
 
@@ -77,7 +120,7 @@ private struct DayRow: View {
     }
 }
 
-private extension Date {
+extension Date {
     /// 和暦や英語の設定でも、いつも同じ1文字にする
     var weekday: String { ["日", "月", "火", "水", "木", "金", "土"][Calendar(identifier: .gregorian).component(.weekday, from: self) - 1] }
 }
@@ -86,6 +129,7 @@ private extension Date {
 
 private struct DayGraph: View {
     let model: HistoryModel
+    let listWidth: CGFloat
     /// なぞっている棒
     @State private var hovered: Int?
     @FocusState private var isFocused: Bool
@@ -157,7 +201,7 @@ private struct DayGraph: View {
         .overlay(alignment: .topLeading) {
             if let shown {
                 // 棒を隠さないよう、左側の日付の一覧にかかる位置に出す
-                let width = max(250, size.width - reach + 148 + Self.gap - 24)
+                let width = max(250, size.width - reach + listWidth + Self.gap - 24)
                 CardPlacement(target: (CGFloat(shown) + 0.5) * step, trailing: size.width - reach - 18, width: width) {
                     SlotCard(model: model, slot: slots[shown], isPinned: model.pinnedSlot != nil, room: size.height)
                     Pointer()
@@ -286,7 +330,19 @@ private struct SlotCard: View {
         .shadow(color: .black.opacity(0.28), radius: 12, y: 4)
     }
 
-    private var limit: Int { max(3, min(Self.peek, Int((room - 170) / 24))) }
+    private var limit: Int {
+        // アプリの見出しも場所を取るので、行と一緒に数える
+        var left = max(110, room - 170), count = 0
+        for app in slot.apps {
+            left -= 30
+            for _ in app.events {
+                left -= 24
+                if left < 0 || count == Self.peek { return max(1, count) }
+                count += 1
+            }
+        }
+        return count
+    }
 
     private func lines(_ most: Int) -> some View {
         VStack(alignment: .leading, spacing: 5) { rows(most) }.frame(maxWidth: .infinity, alignment: .leading)
@@ -316,9 +372,9 @@ private struct SlotCard: View {
             if let route = event.route {
                 // 行を増やさずに「どこから → どこへ」を添える。場所を空けるため、操作の名前は絵だけにする
                 Image(systemName: event.kind.symbol).foregroundStyle(event.kind.color).accessibilityLabel(event.kind.label)
-                Text(text.firstLine).lineLimit(1).truncationMode(.middle).frame(minWidth: 60, alignment: .leading)
+                Text(text.firstLine).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
-                Text(route).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+                Text(route).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             } else {
                 Label(event.kind.label, systemImage: event.kind.symbol).labelStyle(Tight()).foregroundStyle(event.kind.color).fixedSize()
                 Text(text.trimmingCharacters(in: .whitespacesAndNewlines).firstLine).lineLimit(1).truncationMode(.tail)

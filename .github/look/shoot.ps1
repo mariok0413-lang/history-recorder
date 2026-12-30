@@ -24,7 +24,7 @@ public static class Look {
   public static void Drag(int x, int y, int to) { Move(x, y); Thread.Sleep(80); mouse_event(2, 0, 0, 0, IntPtr.Zero); for (var i = 1; i <= 12; i++) { Move(x + (to - x) * i / 12, y); Thread.Sleep(15); } mouse_event(4, 0, 0, 0, IntPtr.Zero); }
   public static void Wheel(int d) { mouse_event(0x800, 0, 0, d, IntPtr.Zero); }
   public static void Keys(params byte[] ks) { foreach (var k in ks) keybd_event(k, 0, 0, IntPtr.Zero); Array.Reverse(ks); foreach (var k in ks) keybd_event(k, 0, 2, IntPtr.Zero); }
-  static Bitmap Grab() { var s = Screen; var w = Math.Min(s.Width, 760); var b = new Bitmap(w, s.Height, PixelFormat.Format24bppRgb); using (var g = Graphics.FromImage(b)) g.CopyFromScreen(s.Right - w, 0, 0, 0, b.Size); return b; }
+  static Bitmap Grab() { var s = Screen; var w = Math.Min(s.Width, 1000); var b = new Bitmap(w, s.Height, PixelFormat.Format24bppRgb); using (var g = Graphics.FromImage(b)) g.CopyFromScreen(s.Right - w, 0, 0, 0, b.Size); return b; }
   public static void Shot(string path) { using (var b = Grab()) b.Save(path, ImageFormat.Png); }
   // 動きの途中を続けて写し、横に並べた1枚にする
   public static void Film(string path, int count, int every) {
@@ -193,6 +193,22 @@ $r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 71
 "700にした幅 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
 $r = Find-Part 'パネルの幅'; [Look]::Click([int]($r.X + 6), 400); [Look]::Click([int]($r.X + 6), 400); Start-Sleep 1
 "ダブルクリックの後 $(Wide)" | Tee-Object "$Out\log-c.txt" -Append
+# 日付の一覧とグラフの間
+Set-Dark $false; Press 'タイムライン'; Start-Sleep 1
+function Split { [int]((Find-Part '日付の一覧の幅').X + 6 - (Find-Part 'パネルの幅').X) }
+"一覧の幅 $(Split)" | Tee-Object "$Out\log-c.txt" -Append
+$r = Find-Part '日付の一覧の幅'; [Look]::Drag([int]($r.X + 6), 400, [int]($r.X + 56)); Start-Sleep 1; [Look]::Shot("$Out\64-split.png")
+"50広げた後 $(Split)" | Tee-Object "$Out\log-c.txt" -Append
+$r = Find-Part '日付の一覧の幅'; [Look]::Click([int]($r.X + 6), 400); [Look]::Click([int]($r.X + 6), 400); Start-Sleep 1
+"ダブルクリックの後 $(Split)" | Tee-Object "$Out\log-c.txt" -Append
+# カード
+Press 'ツリー'; Start-Sleep 1; Press 'カード'; [Look]::Film("$Out\70-to-cards.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\71-cards.png")
+Press $name; Start-Sleep 1; [Look]::Shot("$Out\72-cards-day.png")
+Press 'コピー → 貼り付け*閉じています'; [Look]::Film("$Out\73-open-card.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\74-opened-card.png")
+[Look]::Move($right - 250, 500); 1..40 | % { [Look]::Wheel(-600); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\75-cards-scrolled.png")
+[Look]::Move($right - 250, 160); 1..5 | % { [Look]::Wheel(-240); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\76-tabs-scrolled.png")
+$r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 962); Start-Sleep 1; Set-Dark $true; Start-Sleep 1; [Look]::Shot("$Out\77-cards-wide-dark.png")
+[Look]::Keys(0x1B); Start-Sleep 1; Panel-Open; Start-Sleep 2; [Look]::Shot("$Out\78-cards-reopen.png")
 }
 "生きている：$(-not $app.HasExited)　メモリ：$([int]((Get-Process -Id $app.Id).WorkingSet64 / 1MB))MB" | Tee-Object "$Out\log.txt" -Append
 if ($app.HasExited) { throw '途中で落ちた' }

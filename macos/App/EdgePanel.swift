@@ -223,7 +223,7 @@ final class EdgePanelController {
 
     private func fittedWidth(on screen: NSScreen) -> CGFloat {
         if let chosenWidth { return EdgeGeometry.fittedWidth(content: chosenWidth, visible: screen.visibleFrame) }
-        return EdgeGeometry.fittedWidth(content: model.look == .timeline ? 0 : rowWidths.widest(model.rows, day: model.dayID), visible: screen.visibleFrame)
+        return EdgeGeometry.fittedWidth(content: model.look != .tree ? 0 : rowWidths.widest(model.rows, day: model.dayID), visible: screen.visibleFrame)
     }
 
     /// 縁をドラッグしている間の幅。土台のウィンドウを先にいちばん広くしておき、見えている部分だけを動かす
@@ -365,14 +365,12 @@ private struct EdgePanelView: View {
             ZStack {
                 if model.look == .timeline {
                     HistoryTimelineView(model: model).transition(.opacity)
+                } else if model.look == .cards {
+                    HistoryCardsView(model: model).transition(.opacity)
                 } else if !model.rows.isEmpty {
                     HistoryTreeView(model: model).id("\(model.dayID)/\(model.focus ?? -1)").transition(.opacity)
                 } else if model.isLoaded {
-                    if model.filter.isActive || model.appliedTimes.isActive, !model.dayApps.isEmpty {
-                        ContentUnavailableView("該当する記録はありません", systemImage: "line.3.horizontal.decrease.circle")
-                    } else {
-                        ContentUnavailableView("この日の記録はありません", systemImage: "clock.arrow.circlepath")
-                    }
+                    NoRecords(model: model)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -426,6 +424,19 @@ private struct EdgePanelView: View {
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .padding(.bottom, 2)
+    }
+}
+
+/// 出す記録がない時の案内
+struct NoRecords: View {
+    let model: HistoryModel
+
+    var body: some View {
+        if model.filter.isActive || model.appliedTimes.isActive, !model.dayApps.isEmpty {
+            ContentUnavailableView("該当する記録はありません", systemImage: "line.3.horizontal.decrease.circle")
+        } else {
+            ContentUnavailableView("この日の記録はありません", systemImage: "clock.arrow.circlepath")
+        }
     }
 }
 

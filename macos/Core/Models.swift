@@ -59,6 +59,21 @@ struct HistoryEvent: Hashable, Sendable {
 }
 
 extension HistoryEvent {
+    /// 操作した所。アプリと、その中の場所（ウィンドウの題名など）
+    struct Spot: Hashable, Sendable {
+        var app: String
+        var detail: String
+
+        init(app: String, detail: String) { (self.app, self.detail) = (app, detail) }
+
+        /// 「Finder「書類」」の形の文から
+        init(_ place: String) {
+            let line = place.firstLine.trimmingCharacters(in: .whitespaces)
+            guard let open = line.firstIndex(of: "「"), line.hasSuffix("」") else { self.init(app: line, detail: ""); return }
+            self.init(app: line[..<open].trimmingCharacters(in: .whitespaces), detail: String(line[line.index(after: open)...].dropLast()))
+        }
+    }
+
     struct Drag: Equatable {
         var item: String
         /// 運んだ物の全部（ファイルの場所や、文字の全文）
@@ -128,12 +143,8 @@ extension HistoryEvent {
     /// 狭い所に添える「どこから → どこへ」。同じアプリの中で動かした時は、アプリ名の代わりに場所を出す
     var route: String? {
         guard let drag else { return nil }
-        func parts(_ place: String) -> (app: String, spot: String) {
-            let cut = place.firstLine.components(separatedBy: "　")
-            return (cut[0].trimmingCharacters(in: .whitespaces), cut.dropFirst().joined(separator: "　"))
-        }
-        let from = parts(drag.from), to = parts(drag.to)
-        if from.app == to.app, !from.spot.isEmpty, !to.spot.isEmpty, from.spot != to.spot { return "\(from.spot) → \(to.spot)" }
+        let from = Spot(drag.from), to = Spot(drag.to)
+        if from.app == to.app, !from.detail.isEmpty, !to.detail.isEmpty, from.detail != to.detail { return "\(from.detail) → \(to.detail)" }
         return "\(from.app) → \(to.app)"
     }
 
