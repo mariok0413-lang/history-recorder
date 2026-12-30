@@ -26,7 +26,7 @@ public partial class MainWindow : Window
     private bool _errorTheme;
     private DispatcherTimer? _progressTimer;
 
-    public MainWindow(bool uninstallMode)
+    public MainWindow(bool uninstallMode, bool updateMode = false)
     {
         InitializeComponent();
         TitleText.Text = Strings.SetupTitle;
@@ -36,6 +36,14 @@ public partial class MainWindow : Window
         MinButton.Click += (_, _) => WindowState = WindowState.Minimized;
         TitleBar.PointerPressed += TitleBar_PointerPressed;
         Opened += (_, _) => FadeSlideIn(uninstallMode ? PageUninstall : Page1);
+
+        if (updateMode && !uninstallMode)
+        {
+            // アップデートの時は、確認の画面を挟まずに入れ替えて、
+            // 終わったらアプリを開き直す。今の自動起動の選び方は変えない
+            Page1.IsVisible = false;
+            Opened += async (_, _) => await RunUpdateInstallAsync();
+        }
 
         if (uninstallMode)
         {
@@ -271,6 +279,62 @@ public partial class MainWindow : Window
             AddLog($"{Strings.Failed}: {ex.Message}", error: true);
             StatusText.Text = Strings.ErrorStatus;
         }
+    }
+
+    private async Task RunUpdateInstallAsync()
+    {
+        Page1.IsVisible = false;
+        Page2.IsVisible = true;
+        FadeSlideIn(Page2);
+        StatusText.Text = Strings.InstallingStatus;
+
+        var progress = new Progress<(double Fraction, string? Log)>(async update =>
+        {
+            SetProgress(update.Fraction);
+            if (update.Log is not null) AddLog(update.Log);
+            await Task.Delay(120);
+        });
+
+        // 今の自動起動の選び方をそのまま引き継ぐ
+        var autoStart = false;
+        try
+        {
+            using var run = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Paths.RunKeyPath, writable: false);
+            autoStart = run?.GetValue(Paths.RunValueName) != null;
+        }
+        catch { }
+
+        try
+        {
+            await Installer.InstallAsync(autoStart, true, progress);
+            LaunchApp();
+            Close();
+        }
+        catch (Exception ex)
+        {
+            ApplyErrorTheme();
+            AddLog($"{Strings.Failed}: {ex.Message}", error: true);
+            StatusText.Text = Strings.ErrorStatus;
+            // 入れ替えに失敗しても、今の版が開けるようにする。
+            // 本体が無くなっていたら、退かしておいた物を戻してから開く
+            try
+            {
+                if (!File.Exists(Paths.AppExe) && File.Exists(Paths.AppExe + ".old"))
+                    File.Move(Paths.AppExe + ".old", Paths.AppExe);
+            }
+            catch { }
+            LaunchApp();
+        }
+    }
+
+    private void LaunchApp()
+    {
+        try
+        {
+            if (File.Exists(Paths.AppExe))
+                Process.Start(new ProcessStartInfo(Paths.AppExe) { UseShellExecute = true });
+        }
+        catch { /* launching is best-effort */ }
     }
 
     private void DoneButton_Click(object? sender, RoutedEventArgs e)

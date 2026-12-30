@@ -39,7 +39,7 @@ public partial class App : Application
             var settingsItem = new NativeMenuItem("設定");
             settingsItem.Click += (_, _) => _window?.ShowSettings();
 
-            _toggleRecordItem = new NativeMenuItem("記録を止める");
+            _toggleRecordItem = new NativeMenuItem("記録を停止");
             _toggleRecordItem.Click += (_, _) => _window?.ToggleRecording();
 
             var quitItem = new NativeMenuItem("終了");
@@ -130,7 +130,7 @@ public partial class App : Application
         _tray.Icon = recording ? _iconRecording : _iconStopped;
         _tray.ToolTipText = recording ? "History Recorder（記録中）" : "History Recorder（停止中）";
         if (_toggleRecordItem != null)
-            _toggleRecordItem.Header = recording ? "記録を止める" : "記録を再開する";
+            _toggleRecordItem.Header = recording ? "記録を停止" : "記録を開始";
     }
 
     private void Quit(IClassicDesktopStyleApplicationLifetime desktop)

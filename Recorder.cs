@@ -64,6 +64,9 @@ public sealed class Recorder : IDisposable
     private static readonly HashSet<string> DraggableTypes = new() { "ListItem", "DataItem", "TreeItem" };
     private string _lastAppKey = "";
     private string _lastCopiedSummary = "";
+    /// <summary>最後にコピー／切り取りした物の詳細の全文。貼り付けの記録の
+    /// 詳細には、要約ではなくこちらを使う（Mac版と共通）。</summary>
+    private string _lastCopiedDetail = "";
     private DateTime _lastClickShot = DateTime.MinValue;
 
     public bool IsRecording { get; private set; }
@@ -113,6 +116,10 @@ public sealed class Recorder : IDisposable
         if (IsRecording) return;
         IsRecording = true;
         _lastFg = null;
+        // 停止中にコピーした物が、再開後の貼り付けに付かないようにする
+        // （Mac版で見つかった弱点と同じ形にならないよう、控えを空にする）
+        _lastCopiedSummary = "";
+        _lastCopiedDetail = "";
         _lastClipSeq = Native.GetClipboardSequenceNumber();
 
         _mouseProc = MouseHookCallback;
@@ -147,6 +154,8 @@ public sealed class Recorder : IDisposable
     {
         if (!IsRecording) return;
         IsRecording = false;
+        _lastCopiedSummary = "";
+        _lastCopiedDetail = "";
         _clipTimer?.Stop();
         _appTimer?.Stop();
         if (_mouseHook != IntPtr.Zero) Native.UnhookWindowsHookEx(_mouseHook);
@@ -195,7 +204,7 @@ public sealed class Recorder : IDisposable
             {
                 // 記録しなかったコピーは、貼り付けの時に前のコピーの内容が
                 // 付かないよう、控えを空にする
-                _lastCopiedSummary = "";
+                _lastCopiedSummary = ""; _lastCopiedDetail = "";
                 return;
             }
 
@@ -207,7 +216,7 @@ public sealed class Recorder : IDisposable
             {
                 if (formats.Contains("ExcludeClipboardContentFromMonitorProcessing"))
                 {
-                    _lastCopiedSummary = "";
+                    _lastCopiedSummary = ""; _lastCopiedDetail = "";
                     return;
                 }
                 if (formats.Contains("CanIncludeInClipboardHistory"))
@@ -216,7 +225,7 @@ public sealed class Recorder : IDisposable
                     // 印があるのに中身が読めなかった時も、迷ったら記録しない側にする
                     if (raw is not { Length: >= 4 } || BitConverter.ToUInt32(raw, 0) == 0)
                     {
-                        _lastCopiedSummary = "";
+                        _lastCopiedSummary = ""; _lastCopiedDetail = "";
                         return;
                     }
                 }
@@ -239,8 +248,8 @@ public sealed class Recorder : IDisposable
                 _cutPendingUntil = DateTime.MinValue;
                 _cutPendingApp = "";
             }
-            if (clipKind == EventKind.Copy && !AppSettings.RecordCopy) { _lastCopiedSummary = ""; return; }
-            if (clipKind == EventKind.Cut && !AppSettings.RecordCut) { _lastCopiedSummary = ""; return; }
+            if (clipKind == EventKind.Copy && !AppSettings.RecordCopy) { _lastCopiedSummary = ""; _lastCopiedDetail = ""; return; }
+            if (clipKind == EventKind.Cut && !AppSettings.RecordCut) { _lastCopiedSummary = ""; _lastCopiedDetail = ""; return; }
 
             var text = await _clipboard.GetTextAsync();
             if (!string.IsNullOrEmpty(text))
@@ -248,6 +257,7 @@ public sealed class Recorder : IDisposable
                 var firstLine = text.Replace("\r\n", "\n").Split('\n')[0];
                 var summary = firstLine.Length > 60 ? firstLine[..60] + "…" : firstLine;
                 _lastCopiedSummary = summary;
+                _lastCopiedDetail = text.Length > 4000 ? text[..4000] + "\n…（以下省略）" : text;
                 Emit(new HistoryEvent
                 {
                     Time = DateTime.Now,
@@ -266,6 +276,7 @@ public sealed class Recorder : IDisposable
                 if (paths.Count > 0)
                 {
                     _lastCopiedSummary = string.Join(", ", paths.Select(Path.GetFileName));
+                    _lastCopiedDetail = string.Join("\n", paths);
                     Emit(new HistoryEvent
                     {
                         Time = DateTime.Now,
@@ -352,8 +363,9 @@ public sealed class Recorder : IDisposable
                         // 選んだ時は、クリックに加えてその操作も残す（Mac版と共通）。
                         // メニューの名前は打った文字ではないので、題名を残さない
                         // アプリ（メモ帳など）でも、名前を空にする前に見分ける
-                        var menuPaste = type == "MenuItem" && MenuNameMatches(rawName, "貼り付け", "ペースト", "Paste");
-                        var menuCut = type == "MenuItem" && MenuNameMatches(rawName, "切り取り", "カット", "Cut");
+                        var isMenu = IsMenuCommand(element, owner);
+                        var menuPaste = isMenu && MenuNameMatches(rawName, "貼り付け", "ペースト", "Paste");
+                        var menuCut = isMenu && MenuNameMatches(rawName, "切り取り", "カット", "Cut");
                         // メニューの「切り取り」の印は、画像を写す前に付ける。
                         // 番号は押した瞬間の物を使う（切り取りが済んだ後の番号
                         // だと、直後のクリップボードの変化を見分けられない）
@@ -368,7 +380,7 @@ public sealed class Recorder : IDisposable
                         // 部品の名前（タブの題名など）を残さない。
                         // メニューの項目名は打った文字ではないので、そのまま使う
                         var name = type is "Edit" or "Document" ? ""
-                            : type == "MenuItem" ? rawName
+                            : isMenu ? rawName
                             : Native.IsTitleHiddenProcess(owner) ? "" : rawName;
                         // タスクバーや切り替え画面（持ち主は explorer など）の
                         // ボタンの名前は、窓の題名そのもの。メモ帳などの題名
@@ -406,16 +418,19 @@ public sealed class Recorder : IDisposable
                                 Summary = string.IsNullOrEmpty(_lastCopiedSummary)
                                     ? "貼り付け"
                                     : $"貼り付け：{_lastCopiedSummary}",
-                                Detail = _lastCopiedSummary
+                                Detail = _lastCopiedDetail
                             };
                             Dispatcher.UIThread.Post(() => Emit(pasteEv));
                         }
                     });
                 }
-                else if ((AppSettings.RecordPaste || AppSettings.RecordCut) && !IsExcluded(fg))
+                else if ((AppSettings.RecordPaste || AppSettings.RecordCut || AppSettings.RecordCopy) && !IsExcluded(fg))
                 {
                     // クリックの記録が切でも、メニューの「貼り付け」「切り取り」は
-                    // 残す（Mac版と共通）。クリック自体は残さない
+                    // 残す（Mac版と共通）。クリック自体は残さない。
+                    // コピーの記録だけが入の時もこの分岐に入るのは、メニューの
+                    // 「切り取り」の印を付けるため。印が無いと、切り取りが
+                    // 「コピー」として残ってしまう
                     var menuCtx = ctx;
                     Task.Run(() =>
                     {
@@ -426,8 +441,10 @@ public sealed class Recorder : IDisposable
                             waited += 15;
                         }
                         var element = menuCtx.Element;
-                        if (element == null || element.ControlType != "MenuItem") return;
+                        if (element == null) return;
                         var owner = element.ProcessName ?? "";
+                        if (string.IsNullOrEmpty(owner)) owner = Native.WindowOwnerProcessName(menuCtx.Pt);
+                        if (!IsMenuCommand(element, owner)) return;
                         if (!string.IsNullOrEmpty(owner)
                             && (IsPasswordManager(owner)
                                 || AppSettings.IsUserExcluded(owner)
@@ -436,8 +453,11 @@ public sealed class Recorder : IDisposable
                             return;
                         }
                         var rawName = element.Name ?? "";
-                        if (AppSettings.RecordCut && MenuNameMatches(rawName, "切り取り", "カット", "Cut"))
+                        if (MenuNameMatches(rawName, "切り取り", "カット", "Cut"))
                         {
+                            // 印は、切り取りの記録が切でも付ける（付けないと
+                            // コピーとして残るため）。記録するかどうかは、
+                            // クリップボード側の判定で決まる
                             _cutPendingApp = fg.ProcessName;
                             _cutBaseSeq = pressSeq;
                             _cutPendingUntil = DateTime.Now.AddSeconds(2);
@@ -453,7 +473,7 @@ public sealed class Recorder : IDisposable
                                 Summary = string.IsNullOrEmpty(_lastCopiedSummary)
                                     ? "貼り付け"
                                     : $"貼り付け：{_lastCopiedSummary}",
-                                Detail = _lastCopiedSummary
+                                Detail = _lastCopiedDetail
                             };
                             Dispatcher.UIThread.Post(() => Emit(pasteEv));
                         }
@@ -567,6 +587,16 @@ public sealed class Recorder : IDisposable
         var fromPart = string.IsNullOrEmpty(fromPlace) ? startOwner : $"{startOwner}「{fromPlace}」";
         var toPart = string.IsNullOrEmpty(toPlace) ? dropOwner : $"{dropOwner}「{toPlace}」";
         var detail = $"{startEl.Name}\n\nどこから：{fromPart}\nどこへ：{toPart}";
+        // 動かした後の場所（「移した先：」の行）。エクスプローラー同士の
+        // 移動の時だけ、行き先のフォルダにその名前のファイル／フォルダが
+        // 実際にできたかで確かめる。確かめられない時は行を付けない
+        // （取れないなら無理に足さない、が Mac版との約束）。
+        if (string.Equals(startOwner, "explorer", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(dropOwner, "explorer", StringComparison.OrdinalIgnoreCase))
+        {
+            var arrived = ArrivedPath(end, dropEl, startEl.Name, toPlace);
+            if (!string.IsNullOrEmpty(arrived)) detail += $"\n移した先：{arrived}";
+        }
         var ev = new HistoryEvent
         {
             Time = DateTime.Now,
@@ -578,6 +608,59 @@ public sealed class Recorder : IDisposable
             ElementName = startEl.Name
         };
         Dispatcher.UIThread.Post(() => Emit(ev));
+    }
+
+    /// <summary>右クリックメニューの項目かどうか。昔のメニューの項目は
+    /// MenuItem で返るが、Windows 11 の新しいメニューの項目は Button で
+    /// 返る（持ち主は explorer）。どのアプリの Button でも認めると、
+    /// 別の意味の「貼り付け」ボタンまで拾ってしまうため、Button は
+    /// 持ち主が explorer の時だけメニューとして扱う。</summary>
+    private static bool IsMenuCommand(ElementInfo? element, string owner) =>
+        element != null
+        && (element.ControlType == "MenuItem"
+            || (element.ControlType == "Button"
+                && string.Equals(owner, "explorer", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>ドラッグ&ドロップで動かした物が、行き先に実際にできたか。
+    /// 行き先のフォルダ（離した場所の窓が開いているフォルダ。フォルダの
+    /// 項目の上に離した時は、そのフォルダの中。デスクトップの時は
+    /// デスクトップのフォルダ）の中に、同じ名前の物があるかを見る。
+    /// 移動が終わるまで少し待つ。無ければ空（＝分からなかった）。</summary>
+    private static string ArrivedPath(Point end, ElementInfo? dropEl, string itemName, string toPlace)
+    {
+        try
+        {
+            string dir;
+            var (_, endCls) = Native.WindowInfoAtPoint(end);
+            if (endCls is "Progman" or "WorkerW")
+            {
+                dir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            }
+            else
+            {
+                dir = Native.ExplorerFolderPathAtPoint(end);
+                // フォルダの項目の上に離した時は、そのフォルダの中が行き先
+                if (dir.Length > 0 && dropEl != null
+                    && DraggableTypes.Contains(dropEl.ControlType)
+                    && !string.IsNullOrWhiteSpace(dropEl.Name)
+                    && string.Equals(dropEl.Name, toPlace, StringComparison.Ordinal)
+                    && !string.Equals(dropEl.Name, itemName, StringComparison.OrdinalIgnoreCase))
+                {
+                    var sub = Path.Combine(dir, dropEl.Name);
+                    if (Directory.Exists(sub)) dir = sub;
+                }
+            }
+            if (dir.Length == 0) return "";
+            var candidate = Path.Combine(dir, itemName);
+            // 移動が済むまで少し待ってから確かめる（最大で約1.2秒）
+            for (var i = 0; i < 6; i++)
+            {
+                if (File.Exists(candidate) || Directory.Exists(candidate)) return candidate;
+                Thread.Sleep(200);
+            }
+        }
+        catch { }
+        return "";
     }
 
     /// <summary>メニューの項目名が、目的の操作かどうかを見る。
@@ -651,7 +734,7 @@ public sealed class Recorder : IDisposable
                             Summary = string.IsNullOrEmpty(_lastCopiedSummary)
                                 ? "貼り付け"
                                 : $"貼り付け：{_lastCopiedSummary}",
-                            Detail = _lastCopiedSummary
+                            Detail = _lastCopiedDetail
                         });
                     }
                 }

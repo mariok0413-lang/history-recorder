@@ -37,13 +37,21 @@ public partial class MainWindow : Window
     private bool _settingsOpen;
 
     // ツリーと絞り込み
-    private List<TreeNode> _roots = new();
+    private List<HistoryEvent> _dayEvents = new();
     private List<TreeNode> _displayRoots = new();
     private readonly HashSet<string> _expandedKeys = new();
     private readonly HashSet<string> _filterApps = new();
     private readonly HashSet<EventKind> _filterOps = new();
+    private int? _filterFromMinutes;
+    private int? _filterUntilMinutes;
     private string _filterListMode = ""; // "" / "app" / "op"
     private DateTime _lastCleanupDate = DateTime.MinValue;
+
+    // アップデート
+    private UpdateInfo? _availableUpdate;
+    private string _updateDismissedTag = "";
+    private bool _updateCheckRunning;
+    private DispatcherTimer? _updateRetryTimer;
 
     // 端から出す・マウスが離れたらしまう（自分のフック）
     private Native.HookProc? _uiMouseProc;
@@ -70,9 +78,16 @@ public partial class MainWindow : Window
     private Control SettingsViewEl => this.FindControl<Control>("SettingsView")!;
     private Button FilterAppButtonEl => this.FindControl<Button>("FilterAppButton")!;
     private Button FilterOpButtonEl => this.FindControl<Button>("FilterOpButton")!;
+    private Button FilterTimeButtonEl => this.FindControl<Button>("FilterTimeButton")!;
     private Button FilterClearButtonEl => this.FindControl<Button>("FilterClearButton")!;
     private Control FilterListPanelEl => this.FindControl<Control>("FilterListPanel")!;
     private WrapPanel FilterListItemsEl => this.FindControl<WrapPanel>("FilterListItems")!;
+    private Control FilterTimePanelEl => this.FindControl<Control>("FilterTimePanel")!;
+    private TextBox FilterFromTextEl => this.FindControl<TextBox>("FilterFromText")!;
+    private TextBox FilterUntilTextEl => this.FindControl<TextBox>("FilterUntilText")!;
+    private TextBlock FilterTimeHintEl => this.FindControl<TextBlock>("FilterTimeHint")!;
+    private Control UpdateBannerEl => this.FindControl<Control>("UpdateBanner")!;
+    private TextBlock UpdateBannerTextEl => this.FindControl<TextBlock>("UpdateBannerText")!;
     private TextBlock RecordIconEl => this.FindControl<TextBlock>("RecordIcon")!;
     private TextBlock RecordStateTextEl => this.FindControl<TextBlock>("RecordStateText")!;
     private TextBlock PinIconEl => this.FindControl<TextBlock>("PinIcon")!;
@@ -88,7 +103,7 @@ public partial class MainWindow : Window
         PinButtonEl.Click += (_, _) =>
         {
             _pinned = !_pinned;
-            ToolTip.SetTip(PinButtonEl, _pinned ? "固定中" : "固定する");
+            ToolTip.SetTip(PinButtonEl, _pinned ? "固定を解除" : "固定");
             // 固定中は Windows の強調色。赤は「記録中」だけに使う
             PinIconEl.Foreground = _pinned ? AccentBrush() : Brushes.Black;
             PinIconEl.Opacity = _pinned ? 1.0 : 0.55;
@@ -97,13 +112,43 @@ public partial class MainWindow : Window
         this.FindControl<Button>("SettingsBackButton")!.Click += (_, _) => CloseSettings();
         FilterAppButtonEl.Click += (_, _) => ToggleFilterList("app");
         FilterOpButtonEl.Click += (_, _) => ToggleFilterList("op");
+        FilterTimeButtonEl.Click += (_, _) =>
+        {
+            var open = !FilterTimePanelEl.IsVisible;
+            FilterListPanelEl.IsVisible = false;
+            _filterListMode = "";
+            FilterTimePanelEl.IsVisible = open;
+        };
+        this.FindControl<Button>("FilterTimeApplyButton")!.Click += (_, _) => ApplyTimeFilter();
+        this.FindControl<Button>("FilterTimeClearButton")!.Click += (_, _) =>
+        {
+            _filterFromMinutes = null;
+            _filterUntilMinutes = null;
+            FilterFromTextEl.Text = "";
+            FilterUntilTextEl.Text = "";
+            FilterTimeHintEl.Text = "その日の中の時間帯で絞ります（例：9:00 〜 12:00）";
+            FilterTimeHintEl.Foreground = new SolidColorBrush(Color.Parse("#666666"));
+            ApplyFilter();
+        };
         FilterClearButtonEl.Click += (_, _) =>
         {
             _filterApps.Clear();
             _filterOps.Clear();
+            _filterFromMinutes = null;
+            _filterUntilMinutes = null;
+            FilterFromTextEl.Text = "";
+            FilterUntilTextEl.Text = "";
             _filterListMode = "";
             FilterListPanelEl.IsVisible = false;
+            FilterTimePanelEl.IsVisible = false;
             ApplyFilter();
+        };
+        this.FindControl<Button>("UpdateNowButton")!.Click += async (_, _) => await InstallUpdateAsync();
+        this.FindControl<Button>("UpdateLaterButton")!.Click += (_, _) =>
+        {
+            // 「あとで」は、次に確認するまで知らせを隠す
+            if (_availableUpdate != null) _updateDismissedTag = _availableUpdate.Tag;
+            UpdateBannerEl.IsVisible = false;
         };
         HistoryTreeEl.PointerReleased += (_, _) =>
         {
@@ -177,6 +222,7 @@ public partial class MainWindow : Window
         _recorder.Start();
         Reload();
         RecordingStateChanged?.Invoke();
+        MaybeAutoUpdateCheck();
         return _recorder.IsRecording;
     }
 
@@ -347,65 +393,76 @@ public partial class MainWindow : Window
         CaptureExpandedKeys();
         DateLabelEl.Text = $"{_shownDay:yyyy/MM/dd}";
         NextDayEl.IsEnabled = _shownDay.Date < DateTime.Today; // 未来の日付には進めない
-        var events = Store.LoadDay(_shownDay);
-        _roots = TreeBuilder.Build(events);
+        _dayEvents = Store.LoadDay(_shownDay);
         ApplyFilter();
         MaybeCleanupOldRecords();
     }
 
+    private TreeBuildOptions CurrentBuildOptions() => new()
+    {
+        GroupMinutes = AppSettings.GroupMinutes,
+        FilterApps = _filterApps,
+        FilterKinds = _filterOps,
+        FromMinutes = _filterFromMinutes,
+        UntilMinutes = _filterUntilMinutes
+    };
+
+    private bool FilterIsActive => _filterApps.Count > 0 || _filterOps.Count > 0
+        || _filterFromMinutes != null || _filterUntilMinutes != null;
+
     private void ApplyFilter()
     {
-        _displayRoots = FilterRoots(_roots);
+        _displayRoots = TreeBuilder.Build(_dayEvents, CurrentBuildOptions());
         HistoryTreeEl.ItemsSource = _displayRoots;
-        FilterEmptyLabelEl.IsVisible = (_filterApps.Count > 0 || _filterOps.Count > 0)
-            && _displayRoots.Count == 0;
+        FilterEmptyLabelEl.IsVisible = FilterIsActive && _displayRoots.Count == 0;
         UpdateFilterButtons();
         RestoreExpandedKeys();
         AdjustWidth();
     }
 
-    private List<TreeNode> FilterRoots(List<TreeNode> roots)
+    /// <summary>日時の絞り込みを適用する。時刻は「9:00」の形で読む。
+    /// 片方だけでもよい。読めない時は知らせて、適用しない。</summary>
+    private void ApplyTimeFilter()
     {
-        if (_filterApps.Count == 0 && _filterOps.Count == 0) return roots;
-        var result = new List<TreeNode>();
-        foreach (var minute in roots)
+        int? from = null, until = null;
+        var fromText = (FilterFromTextEl.Text ?? "").Trim();
+        var untilText = (FilterUntilTextEl.Text ?? "").Trim();
+        if (fromText.Length > 0)
         {
-            var apps = new List<TreeNode>();
-            foreach (var app in minute.Children)
-            {
-                if (app is not AppNode appNode) continue;
-                if (_filterApps.Count > 0 && !_filterApps.Contains(appNode.AppName)) continue;
-                if (_filterOps.Count == 0)
-                {
-                    // アプリだけで絞った時は、切り替わっただけの枝も残す
-                    apps.Add(appNode);
-                }
-                else
-                {
-                    var kept = appNode.Children
-                        .Where(c => c is EventNode en && _filterOps.Contains(en.Event.Kind))
-                        .ToList();
-                    if (kept.Count == 0) continue;
-                    apps.Add(new AppNode
-                    {
-                        Label = appNode.Label,
-                        AppName = appNode.AppName,
-                        DisplayLabel = appNode.DisplayLabel,
-                        Items = kept,
-                        Key = appNode.Key
-                    });
-                }
-            }
-            if (apps.Count == 0) continue;
-            result.Add(new MinuteNode
-            {
-                Label = ((MinuteNode)minute).Label,
-                Items = apps,
-                Key = minute.Key
-            });
+            if (!TryParseClock(fromText, out var f)) { ShowTimeFilterError(); return; }
+            from = f;
         }
-        return result;
+        if (untilText.Length > 0)
+        {
+            if (!TryParseClock(untilText, out var u)) { ShowTimeFilterError(); return; }
+            until = u;
+        }
+        if (from is int ff && until is int uu && uu < ff) { ShowTimeFilterError(); return; }
+        _filterFromMinutes = from;
+        _filterUntilMinutes = until;
+        FilterTimeHintEl.Text = "その日の中の時間帯で絞ります（例：9:00 〜 12:00）";
+        FilterTimeHintEl.Foreground = new SolidColorBrush(Color.Parse("#666666"));
+        ApplyFilter();
     }
+
+    private void ShowTimeFilterError()
+    {
+        FilterTimeHintEl.Text = "時刻は「9:00」の形で入れてください。終わりは、始めより後にしてください";
+        FilterTimeHintEl.Foreground = new SolidColorBrush(Color.Parse("#C42B1C"));
+    }
+
+    private static bool TryParseClock(string text, out int minutes)
+    {
+        minutes = 0;
+        var parts = text.Split(':');
+        if (parts.Length != 2) return false;
+        if (!int.TryParse(parts[0], out var h) || !int.TryParse(parts[1], out var m)) return false;
+        if (h < 0 || h > 23 || m < 0 || m > 59) return false;
+        minutes = h * 60 + m;
+        return true;
+    }
+
+    private static string ClockText(int minutes) => $"{minutes / 60}:{minutes % 60:00}";
 
     private void UpdateFilterButtons()
     {
@@ -415,10 +472,15 @@ public partial class MainWindow : Window
         FilterOpButtonEl.Content = _filterOps.Count == 0
             ? "操作：すべて ▾"
             : $"操作：{string.Join("・", _filterOps.Select(OpLabel).Take(2))}{(_filterOps.Count > 2 ? " ほか" : "")} ▾";
+        FilterTimeButtonEl.Content = _filterFromMinutes == null && _filterUntilMinutes == null
+            ? "日時：すべて ▾"
+            : $"日時：{(_filterFromMinutes is int f ? ClockText(f) : "")}〜{(_filterUntilMinutes is int u ? ClockText(u) : "")} ▾";
         var inactive = new SolidColorBrush(Color.Parse("#E9E9EE"));
         FilterAppButtonEl.Background = _filterApps.Count > 0 ? AccentTintBrush() : inactive;
         FilterOpButtonEl.Background = _filterOps.Count > 0 ? AccentTintBrush() : inactive;
-        FilterClearButtonEl.IsVisible = _filterApps.Count > 0 || _filterOps.Count > 0;
+        FilterTimeButtonEl.Background = _filterFromMinutes != null || _filterUntilMinutes != null
+            ? AccentTintBrush() : inactive;
+        FilterClearButtonEl.IsVisible = FilterIsActive;
     }
 
     private static string OpLabel(EventKind kind) => kind switch
@@ -428,6 +490,7 @@ public partial class MainWindow : Window
         EventKind.Cut => "切り取り",
         EventKind.Paste => "貼り付け",
         EventKind.DragDrop => "ドラッグ&ドロップ",
+        EventKind.AppSwitch => "アクティブ",
         _ => kind.ToString()
     };
 
@@ -440,14 +503,14 @@ public partial class MainWindow : Window
             return;
         }
         _filterListMode = mode;
+        FilterTimePanelEl.IsVisible = false;
         FilterListItemsEl.Children.Clear();
         if (mode == "app")
         {
             // その日に記録のあるアプリ名を出す。選んでいるアプリは、その日に
             // 記録がなくても一覧に残す（残さないと外せなくなるため）
-            var apps = _roots.OfType<MinuteNode>()
-                .SelectMany(m => m.Children.OfType<AppNode>())
-                .Select(a => a.AppName)
+            var apps = _dayEvents.Select(e => e.AppName)
+                .Where(a => a.Length > 0)
                 .Distinct()
                 .ToList();
             foreach (var selected in _filterApps)
@@ -472,7 +535,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            foreach (var kind in new[] { EventKind.Click, EventKind.Copy, EventKind.Cut, EventKind.Paste, EventKind.DragDrop })
+            foreach (var kind in new[] { EventKind.Click, EventKind.Copy, EventKind.Cut, EventKind.Paste, EventKind.DragDrop, EventKind.AppSwitch })
             {
                 var cb = new CheckBox { Content = OpLabel(kind), IsChecked = _filterOps.Contains(kind) };
                 cb.IsCheckedChanged += (_, _) =>
@@ -580,12 +643,43 @@ public partial class MainWindow : Window
                     + TextMeasure.Width(evNode.TimeText, 14, FontWeight.Normal) + 8 + 13 + 8
                     + TextMeasure.Width(evNode.OpName, 14, FontWeight.SemiBold) + 8
                     + TextMeasure.Width(evNode.ContentText, 14, FontWeight.Normal) + 28;
+                if (evNode.HasWindow)
+                    w = Math.Max(w, depth * 20.0 + TextMeasure.Width(evNode.WindowLine, 12, FontWeight.Normal) + 28);
+            }
+            else if (node is RunNode runNode)
+            {
+                w = depth * 20.0
+                    + TextMeasure.Width(runNode.TimeText, 14, FontWeight.Normal) + 8 + 13 + 8
+                    + TextMeasure.Width(runNode.OpName, 14, FontWeight.SemiBold) + 8
+                    + TextMeasure.Width(runNode.CountText, 14, FontWeight.Normal) + 28;
+            }
+            else if (node is MemberNode memberNode)
+            {
+                w = depth * 20.0
+                    + TextMeasure.Width(memberNode.TimeText, 14, FontWeight.Normal) + 8 + 13 + 8
+                    + TextMeasure.Width(memberNode.OpName, 14, FontWeight.SemiBold) + 8
+                    + TextMeasure.Width(memberNode.ContentText, 14, FontWeight.Normal) + 28;
+                // 全文は折り返して出すので、1行の長さでは測らず上限で見る
+                if (memberNode.HasDetailText) w = Math.Min(w, depth * 20.0 + 560);
+                if (memberNode.HasWindow)
+                    w = Math.Max(w, depth * 20.0 + TextMeasure.Width(memberNode.WindowLine, 12, FontWeight.Normal) + 28);
+            }
+            else if (node is TextNode textNode)
+            {
+                var longest = textNode.Text.Replace("\r\n", "\n").Split('\n')
+                    .Select(l => TextMeasure.Width(l, 14, FontWeight.Normal)).DefaultIfEmpty(0).Max();
+                w = Math.Min(depth * 20.0 + longest + 28, depth * 20.0 + 560);
+            }
+            else if (node is AppNode appNode)
+            {
+                w = depth * 20.0
+                    + TextMeasure.Width(appNode.DisplayLabel + appNode.CountText, 14, FontWeight.SemiBold) + 28;
             }
             else
             {
-                var text = node is AppNode app ? app.DisplayLabel : node.Title;
+                var text = node.Title;
                 w = depth * 20.0 + TextMeasure.Width(text, 14,
-                    node is MinuteNode ? FontWeight.Bold : node is AppNode ? FontWeight.SemiBold : FontWeight.Normal) + 28;
+                    node is MinuteNode ? FontWeight.Bold : FontWeight.Normal) + 28;
             }
             if (node is EventDetailNode { HasImage: true }) w = Math.Max(w, depth * 20.0 + 480);
             max = Math.Max(max, w);
@@ -714,6 +808,33 @@ public partial class MainWindow : Window
     private ComboBox AutoDeleteComboEl => this.FindControl<ComboBox>("AutoDeleteCombo")!;
     private Control AutoDeleteConfirmPanelEl => this.FindControl<Control>("AutoDeleteConfirmPanel")!;
     private TextBlock AutoDeleteConfirmTextEl => this.FindControl<TextBlock>("AutoDeleteConfirmText")!;
+    private ComboBox GroupComboEl => this.FindControl<ComboBox>("GroupCombo")!;
+    private Control ErasePanelEl => this.FindControl<Control>("ErasePanel")!;
+    private WrapPanel EraseAppItemsEl => this.FindControl<WrapPanel>("EraseAppItems")!;
+    private WrapPanel EraseOpItemsEl => this.FindControl<WrapPanel>("EraseOpItems")!;
+    private ComboBox ErasePeriodComboEl => this.FindControl<ComboBox>("ErasePeriodCombo")!;
+    private Control EraseCustomPanelEl => this.FindControl<Control>("EraseCustomPanel")!;
+    private DatePicker EraseStartDateEl => this.FindControl<DatePicker>("EraseStartDate")!;
+    private DatePicker EraseEndDateEl => this.FindControl<DatePicker>("EraseEndDate")!;
+    private TextBox EraseStartTimeEl => this.FindControl<TextBox>("EraseStartTime")!;
+    private TextBox EraseEndTimeEl => this.FindControl<TextBox>("EraseEndTime")!;
+    private TextBlock EraseCustomHintEl => this.FindControl<TextBlock>("EraseCustomHint")!;
+    private TextBlock EraseCountTextEl => this.FindControl<TextBlock>("EraseCountText")!;
+    private Control EraseConfirmPanelEl => this.FindControl<Control>("EraseConfirmPanel")!;
+    private TextBlock EraseConfirmTextEl => this.FindControl<TextBlock>("EraseConfirmText")!;
+    private TextBlock EraseResultTextEl => this.FindControl<TextBlock>("EraseResultText")!;
+    private Button EraseGoButtonEl => this.FindControl<Button>("EraseGoButton")!;
+    private TextBlock UpdateCurrentTextEl => this.FindControl<TextBlock>("UpdateCurrentText")!;
+    private ToggleSwitch UpdateAutoSwitchEl => this.FindControl<ToggleSwitch>("UpdateAutoSwitch")!;
+    private TextBlock UpdateStatusTextEl => this.FindControl<TextBlock>("UpdateStatusText")!;
+
+    // まとめて削除の作業中の状態
+    private readonly HashSet<string> _eraseApps = new();
+    private readonly HashSet<EventKind> _eraseKinds = new();
+    private List<HistoryEvent> _eraseAll = new();
+    private DateTime _eraseNow = DateTime.Now;
+    private DateTime _eraseCutoff = DateTime.MaxValue;
+    private (DateTime? From, DateTime? Until) _eraseSpan;
 
     private void InitSettingsControls()
     {
@@ -745,7 +866,7 @@ public partial class MainWindow : Window
         HotkeyComboEl.SelectionChanged += (_, _) =>
         {
             if (_loadingSettings) return;
-            // 0〜3 はキーの文字（H / F / D / Q）、4 は「使わない」
+            // 0〜3 はキーの文字（H / F / D / Q）、4 は「なし」
             if (HotkeyComboEl.SelectedIndex is >= 0 and <= 3)
             {
                 AppSettings.SetUseHotkey(true);
@@ -755,7 +876,21 @@ public partial class MainWindow : Window
             {
                 AppSettings.SetUseHotkey(false);
             }
-            HotkeyWarnTextEl.IsVisible = Hotkey.Conflict;
+            // 競合の知らせは、登録が済んでから少し待って確かめる
+            // （変えた直後は、まだ前の結果のままのことがあるため）
+            var warnTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            warnTimer.Tick += (_, _) =>
+            {
+                warnTimer.Stop();
+                HotkeyWarnTextEl.IsVisible = Hotkey.Conflict;
+            };
+            warnTimer.Start();
+        };
+        GroupComboEl.SelectionChanged += (_, _) =>
+        {
+            if (_loadingSettings) return;
+            var minutes = GroupComboEl.SelectedIndex switch { 0 => 1, 1 => 5, 2 => 10, 3 => 30, _ => 10 };
+            AppSettings.SetGroupMinutes(minutes);
         };
         this.FindControl<Button>("ExcludedPickButton")!.Click += (_, _) =>
         {
@@ -787,8 +922,8 @@ public partial class MainWindow : Window
             }
             _pendingAutoDeleteDays = days;
             AutoDeleteConfirmTextEl.Text = days >= 365
-                ? "1年より前の記録を消します。元に戻せません。"
-                : $"{days}日より前の記録を消します。元に戻せません。";
+                ? "1年より前の記録を削除します。元に戻せません。"
+                : $"{days}日より前の記録を削除します。元に戻せません。";
             AutoDeleteConfirmPanelEl.IsVisible = true;
         };
         this.FindControl<Button>("AutoDeleteConfirmButton")!.Click += (_, _) =>
@@ -815,6 +950,286 @@ public partial class MainWindow : Window
         {
             try { Process.Start(new ProcessStartInfo("explorer.exe", Store.RootDir) { UseShellExecute = true }); } catch { }
         };
+        InitEraseControls();
+        UpdateAutoSwitchEl.IsCheckedChanged += (_, _) =>
+        { if (!_loadingSettings) AppSettings.SetAutoUpdateCheck(UpdateAutoSwitchEl.IsChecked == true); };
+        this.FindControl<Button>("UpdateCheckButton")!.Click += async (_, _) =>
+            await RunUpdateCheckAsync(manual: true);
+    }
+
+    // ---------- アップデート ----------
+    /// <summary>起動時の自動確認。1日1回だけ。失敗したら黙って
+    /// 1時間後にやり直す（知らせるのは手動の確認の時だけ）。</summary>
+    private void MaybeAutoUpdateCheck()
+    {
+        if (!AppSettings.AutoUpdateCheck) return;
+        if (DateTime.UtcNow - AppSettings.LastUpdateCheckUtc < TimeSpan.FromDays(1)) return;
+        _ = RunUpdateCheckAsync(manual: false);
+    }
+
+    private async Task RunUpdateCheckAsync(bool manual)
+    {
+        if (_updateCheckRunning) return;
+        _updateCheckRunning = true;
+        if (manual) UpdateStatusTextEl.Text = "アップデートを確認中…";
+        try
+        {
+            var info = await Updater.CheckAsync();
+            AppSettings.SetLastUpdateCheckUtc(DateTime.UtcNow);
+            _updateRetryTimer?.Stop();
+            if (info != null)
+            {
+                _availableUpdate = info;
+                UpdateStatusTextEl.Text = $"アップデートが入手可能：{info.Version.Major}.{info.Version.Minor}.{info.Version.Build}";
+                if (_updateDismissedTag != info.Tag)
+                {
+                    UpdateBannerTextEl.Text = $"アップデートが入手可能：{info.Version.Major}.{info.Version.Minor}.{info.Version.Build}";
+                    UpdateBannerEl.IsVisible = true;
+                }
+            }
+            else
+            {
+                _availableUpdate = null;
+                UpdateBannerEl.IsVisible = false;
+                if (manual) UpdateStatusTextEl.Text = "最新です";
+                else UpdateStatusTextEl.Text = "";
+            }
+        }
+        catch
+        {
+            if (manual)
+            {
+                UpdateStatusTextEl.Text = "アップデートを確認できませんでした。あとでやり直してください";
+            }
+            else
+            {
+                _updateRetryTimer?.Stop();
+                _updateRetryTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+                _updateRetryTimer.Tick += (_, _) =>
+                {
+                    _updateRetryTimer?.Stop();
+                    _ = RunUpdateCheckAsync(manual: false);
+                };
+                _updateRetryTimer.Start();
+            }
+        }
+        finally { _updateCheckRunning = false; }
+    }
+
+    private async Task InstallUpdateAsync()
+    {
+        if (_availableUpdate == null) return;
+        var info = _availableUpdate;
+        UpdateBannerTextEl.Text = "アップデート中…（完了後に自動で再起動します）";
+        var ok = await Updater.DownloadVerifyAndLaunchAsync(info);
+        if (ok)
+        {
+            Shutdown();
+            if (Avalonia.Application.Current?.ApplicationLifetime
+                is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+            {
+                desktop.Shutdown();
+            }
+        }
+        else
+        {
+            UpdateBannerTextEl.Text = "アップデートできませんでした。あとでやり直してください";
+        }
+    }
+
+    // ---------- 履歴をまとめて削除 ----------
+    private void InitEraseControls()
+    {
+        this.FindControl<Button>("EraseOpenButton")!.Click += async (_, _) =>
+        {
+            if (ErasePanelEl.IsVisible)
+            {
+                ErasePanelEl.IsVisible = false;
+                return;
+            }
+            _eraseApps.Clear();
+            _eraseKinds.Clear();
+            _eraseNow = DateTime.Now;
+            _eraseCutoff = DateTime.MaxValue;
+            EraseConfirmPanelEl.IsVisible = false;
+            EraseResultTextEl.IsVisible = false;
+            ErasePanelEl.IsVisible = true;
+            EraseCountTextEl.Text = "集計中…";
+            _loadingSettings = true;
+            ErasePeriodComboEl.SelectedIndex = 0;
+            EraseCustomPanelEl.IsVisible = false;
+            EraseStartDateEl.SelectedDate = new DateTimeOffset(DateTime.Today);
+            EraseEndDateEl.SelectedDate = new DateTimeOffset(DateTime.Today);
+            EraseStartTimeEl.Text = "0:00";
+            EraseEndTimeEl.Text = "23:59";
+            _loadingSettings = false;
+            _eraseAll = await Task.Run(() => Store.LoadAll());
+            BuildErasePickers();
+            UpdateEraseCount();
+        };
+        ErasePeriodComboEl.SelectionChanged += (_, _) =>
+        {
+            if (_loadingSettings) return;
+            _eraseNow = DateTime.Now;
+            EraseCustomPanelEl.IsVisible = ErasePeriodComboEl.SelectedIndex == 3;
+            UpdateEraseCount();
+        };
+        EraseStartDateEl.SelectedDateChanged += (_, _) => UpdateEraseCount();
+        EraseEndDateEl.SelectedDateChanged += (_, _) => UpdateEraseCount();
+        EraseStartTimeEl.TextChanged += (_, _) => UpdateEraseCount();
+        EraseEndTimeEl.TextChanged += (_, _) => UpdateEraseCount();
+        this.FindControl<Button>("EraseCancelButton")!.Click += (_, _) =>
+        {
+            ErasePanelEl.IsVisible = false;
+            EraseConfirmPanelEl.IsVisible = false;
+        };
+        EraseGoButtonEl.Click += (_, _) =>
+        {
+            // 押した時点で数え直してから、確認を出す。
+            // この時刻より後に増えた記録は消さない
+            _eraseNow = DateTime.Now;
+            _eraseCutoff = DateTime.Now;
+            var count = EraseCount(_eraseCutoff);
+            if (count == 0) return;
+            EraseConfirmTextEl.Text =
+                $"{EraseSpanText()}の、{EraseTargetText()}の記録 {count} 件を削除します。この操作は元に戻せません。";
+            EraseConfirmPanelEl.IsVisible = true;
+        };
+        this.FindControl<Button>("EraseBackButton")!.Click += (_, _) =>
+        {
+            EraseConfirmPanelEl.IsVisible = false;
+        };
+        this.FindControl<Button>("EraseExecuteButton")!.Click += async (_, _) =>
+        {
+            EraseConfirmPanelEl.IsVisible = false;
+            EraseCountTextEl.Text = "削除中…";
+            var (from, until) = _eraseSpan;
+            var apps = new HashSet<string>(_eraseApps);
+            var kinds = new HashSet<EventKind>(_eraseKinds);
+            var cutoff = _eraseCutoff;
+            var erased = await Task.Run(() => Store.Erase(apps, kinds, from, until, cutoff));
+            EraseResultTextEl.Text = $"{erased} 件を削除しました";
+            EraseResultTextEl.IsVisible = true;
+            _eraseAll = await Task.Run(() => Store.LoadAll());
+            BuildErasePickers();
+            UpdateEraseCount();
+            Reload();
+        };
+    }
+
+    private void BuildErasePickers()
+    {
+        EraseAppItemsEl.Children.Clear();
+        var apps = _eraseAll.Select(e => e.AppName)
+            .Where(a => a.Length > 0).Distinct()
+            .OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var selected in _eraseApps)
+        {
+            if (!apps.Contains(selected)) apps.Add(selected);
+        }
+        if (apps.Count == 0)
+            EraseAppItemsEl.Children.Add(new TextBlock { Text = "記録がありません" });
+        foreach (var app in apps)
+        {
+            var cb = new CheckBox
+            {
+                Content = app,
+                IsChecked = _eraseApps.Contains(app),
+                Margin = new Thickness(0, 0, 14, 4)
+            };
+            cb.IsCheckedChanged += (_, _) =>
+            {
+                if (cb.IsChecked == true) _eraseApps.Add(app);
+                else _eraseApps.Remove(app);
+                UpdateEraseCount();
+            };
+            EraseAppItemsEl.Children.Add(cb);
+        }
+        EraseOpItemsEl.Children.Clear();
+        foreach (var kind in new[] { EventKind.Click, EventKind.Copy, EventKind.Cut, EventKind.Paste, EventKind.DragDrop, EventKind.AppSwitch })
+        {
+            var cb = new CheckBox
+            {
+                Content = OpLabel(kind),
+                IsChecked = _eraseKinds.Contains(kind),
+                Margin = new Thickness(0, 0, 14, 4)
+            };
+            cb.IsCheckedChanged += (_, _) =>
+            {
+                if (cb.IsChecked == true) _eraseKinds.Add(kind);
+                else _eraseKinds.Remove(kind);
+                UpdateEraseCount();
+            };
+            EraseOpItemsEl.Children.Add(cb);
+        }
+    }
+
+    /// <summary>選んでいる期間（from から until の手前まで）。</summary>
+    private (DateTime? From, DateTime? Until) ComputeEraseSpan()
+    {
+        switch (ErasePeriodComboEl.SelectedIndex)
+        {
+            case 1: return (_eraseNow.AddHours(-1), null);
+            case 2: return (_eraseNow.Date, null);
+            case 3:
+                var sd = EraseStartDateEl.SelectedDate?.DateTime.Date ?? DateTime.Today;
+                var ed = EraseEndDateEl.SelectedDate?.DateTime.Date ?? DateTime.Today;
+                var fromOk = TryParseClock((EraseStartTimeEl.Text ?? "").Trim(), out var fm);
+                var untilOk = TryParseClock((EraseEndTimeEl.Text ?? "").Trim(), out var um);
+                var from = sd.AddMinutes(fromOk ? fm : 0);
+                // 画面に出るのは分までなので、終わりの1分は丸ごと入れる
+                var until = ed.AddMinutes((untilOk ? um : 23 * 60 + 59) + 1);
+                return (from, until);
+            default: return (null, null);
+        }
+    }
+
+    private bool EraseCustomReversed =>
+        ErasePeriodComboEl.SelectedIndex == 3
+        && ComputeEraseSpan() is var (f, u) && f != null && u != null && u.Value <= f.Value;
+
+    private int EraseCount(DateTime cutoff)
+    {
+        _eraseSpan = ComputeEraseSpan();
+        return _eraseAll.Count(ev => Store.EraseFilterAccepts(
+            ev, _eraseApps, _eraseKinds, _eraseSpan.From, _eraseSpan.Until, cutoff));
+    }
+
+    private void UpdateEraseCount()
+    {
+        if (!ErasePanelEl.IsVisible) return;
+        var reversed = EraseCustomReversed;
+        EraseCustomHintEl.IsVisible = reversed;
+        var count = reversed ? 0 : EraseCount(DateTime.MaxValue);
+        EraseCountTextEl.Text = $"{count} 件";
+        EraseGoButtonEl.IsEnabled = count > 0;
+    }
+
+    private string EraseSpanText()
+    {
+        switch (ErasePeriodComboEl.SelectedIndex)
+        {
+            case 1: return "過去1時間";
+            case 2: return "今日";
+            case 3:
+                var (f, u) = _eraseSpan;
+                return f is DateTime ff && u is DateTime uu
+                    ? $"{ff:yyyy/MM/dd HH:mm} 〜 {uu.AddMinutes(-1):yyyy/MM/dd HH:mm}"
+                    : "日時を指定";
+            default: return "全期間";
+        }
+    }
+
+    private string EraseTargetText()
+    {
+        var apps = _eraseApps.Count == 0
+            ? "すべてのアプリ"
+            : string.Join("", _eraseApps.OrderBy(a => a, StringComparer.OrdinalIgnoreCase).Select(a => $"「{a}」"));
+        var kinds = _eraseKinds.Count == 0
+            ? "すべての操作"
+            : string.Join("・", new[] { EventKind.Click, EventKind.Copy, EventKind.Cut, EventKind.Paste, EventKind.DragDrop, EventKind.AppSwitch }
+                .Where(_eraseKinds.Contains).Select(OpLabel));
+        return $"{apps}の{kinds}";
     }
 
     private void LoadSettingsControls()
@@ -833,9 +1248,17 @@ public partial class MainWindow : Window
         RecordPasteSwitchEl.IsChecked = AppSettings.RecordPaste;
         RecordClickSwitchEl.IsChecked = AppSettings.RecordClick;
         RecordAllClicksSwitchEl.IsChecked = AppSettings.RecordAllClicks;
+        GroupComboEl.SelectedIndex = AppSettings.GroupMinutes switch { 1 => 0, 5 => 1, 10 => 2, 30 => 3, _ => 2 };
         AutoDeleteComboEl.SelectedIndex = AppSettings.AutoDeleteDays switch { 0 => 0, 30 => 1, 90 => 2, 365 => 3, _ => 0 };
         AutoDeleteConfirmPanelEl.IsVisible = false;
         ExcludedPickerPanelEl.IsVisible = false;
+        ErasePanelEl.IsVisible = false;
+        EraseConfirmPanelEl.IsVisible = false;
+        UpdateCurrentTextEl.Text = Updater.CurrentVersionText;
+        UpdateAutoSwitchEl.IsChecked = AppSettings.AutoUpdateCheck;
+        UpdateStatusTextEl.Text = _availableUpdate != null
+            ? $"アップデートが入手可能：{_availableUpdate.Version.Major}.{_availableUpdate.Version.Minor}.{_availableUpdate.Version.Build}"
+            : "";
         _pendingAutoDeleteDays = -1;
         _loadingSettings = false;
         UpdateExcludedCurrentText();
@@ -893,7 +1316,7 @@ public partial class MainWindow : Window
     private void UpdateExcludedCurrentText()
     {
         ExcludedCurrentTextEl.Text = AppSettings.ExcludedApps.Count == 0
-            ? "記録しないアプリ：なし"
-            : $"記録しないアプリ：{string.Join("、", AppSettings.ExcludedApps)}";
+            ? "除外するアプリ：なし"
+            : $"除外するアプリ：{string.Join("、", AppSettings.ExcludedApps)}";
     }
 }

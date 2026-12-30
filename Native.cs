@@ -152,6 +152,37 @@ public static class Native
         catch { return ("", ""); }
     }
 
+    /// <summary>その場所にあるエクスプローラーの窓が開いているフォルダの
+    /// パス。Windows のシェルの窓一覧から、場所の窓と一致する物を探す。
+    /// フォルダの中身は読まない。取れない時は空。</summary>
+    public static string ExplorerFolderPathAtPoint(Point pt)
+    {
+        try
+        {
+            var h = WindowFromPoint(pt);
+            if (h == IntPtr.Zero) return "";
+            var root = GetAncestor(h, GA_ROOT);
+            if (root == IntPtr.Zero) root = h;
+            var shellType = Type.GetTypeFromProgID("Shell.Application");
+            if (shellType == null) return "";
+            dynamic shell = Activator.CreateInstance(shellType)!;
+            foreach (dynamic w in shell.Windows())
+            {
+                try
+                {
+                    if ((long)w.HWND != root.ToInt64()) continue;
+                    string url = w.LocationURL ?? "";
+                    if (url.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+                        return new Uri(url).LocalPath;
+                    return "";
+                }
+                catch { }
+            }
+        }
+        catch { }
+        return "";
+    }
+
     // ---------- クリップボード ----------
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
 

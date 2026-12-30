@@ -23,6 +23,15 @@ public static class AppSettings
     /// <summary>開くキーの文字（H / F / D / Q）。Ctrl+Alt と組み合わせる。
     /// 片手で押しやすい組み合わせを選べるようにしたもの。</summary>
     public static string HotkeyLetter { get; private set; } = "H";
+    /// <summary>一覧の時刻の見出しを何分ごとにまとめるか（1 / 5 / 10 / 30）。
+    /// 最初の値は10分（Mac版と共通）。</summary>
+    public static int GroupMinutes { get; private set; } = 10;
+
+    // アップデート
+    /// <summary>新しいバージョンを自動で確認する（最初の値は入）。</summary>
+    public static bool AutoUpdateCheck { get; private set; } = true;
+    /// <summary>最後にアップデートを確認した時刻（UTC）。1日1回の判定に使う。</summary>
+    public static DateTime LastUpdateCheckUtc { get; private set; } = DateTime.MinValue;
 
     // 記録する物
     public static bool RecordCopy { get; private set; } = true;
@@ -53,6 +62,13 @@ public static class AppSettings
             UseHotkey = Bool(root, "UseHotkey", true);
             if (root["HotkeyLetter"]?.GetValue<string>() is { Length: 1 } hl
                 && hl[0] is 'H' or 'F' or 'D' or 'Q') HotkeyLetter = hl;
+            var gm = Int(root, "GroupMinutes", 10);
+            if (gm is 1 or 5 or 10 or 30) GroupMinutes = gm;
+            AutoUpdateCheck = Bool(root, "AutoUpdateCheck", true);
+            if (root["LastUpdateCheckUtc"]?.GetValue<string>() is string luc
+                && DateTime.TryParse(luc, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.RoundtripKind, out var lucDt))
+                LastUpdateCheckUtc = lucDt;
             RecordCopy = Bool(root, "RecordCopy", true);
             RecordCut = Bool(root, "RecordCut", true);
             RecordDragDrop = Bool(root, "RecordDragDrop", true);
@@ -86,6 +102,9 @@ public static class AppSettings
                 ["EdgeDelayMs"] = EdgeDelayMs,
                 ["UseHotkey"] = UseHotkey,
                 ["HotkeyLetter"] = HotkeyLetter,
+                ["GroupMinutes"] = GroupMinutes,
+                ["AutoUpdateCheck"] = AutoUpdateCheck,
+                ["LastUpdateCheckUtc"] = LastUpdateCheckUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
                 ["RecordCopy"] = RecordCopy,
                 ["RecordCut"] = RecordCut,
                 ["RecordDragDrop"] = RecordDragDrop,
@@ -110,6 +129,9 @@ public static class AppSettings
     public static void SetEdgeDelayMs(int v) { EdgeDelayMs = v; Save(); }
     public static void SetUseHotkey(bool v) { UseHotkey = v; Save(); }
     public static void SetHotkeyLetter(string v) { HotkeyLetter = v; Save(); }
+    public static void SetGroupMinutes(int v) { GroupMinutes = v; Save(); }
+    public static void SetAutoUpdateCheck(bool v) { AutoUpdateCheck = v; Save(); }
+    public static void SetLastUpdateCheckUtc(DateTime v) { LastUpdateCheckUtc = v; Save(); }
     public static void SetRecordCopy(bool v) { RecordCopy = v; Save(); }
     public static void SetRecordCut(bool v) { RecordCut = v; Save(); }
     public static void SetRecordDragDrop(bool v) { RecordDragDrop = v; Save(); }

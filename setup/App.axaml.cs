@@ -20,7 +20,9 @@ public partial class App : Application
             var uninstall = args.Any(a =>
                 string.Equals(a, "/uninstall", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(a, "--uninstall", StringComparison.OrdinalIgnoreCase));
-            desktop.MainWindow = new MainWindow(uninstall);
+            var update = args.Any(a =>
+                string.Equals(a, "/update", StringComparison.OrdinalIgnoreCase));
+            desktop.MainWindow = new MainWindow(uninstall, update);
         }
         base.OnFrameworkInitializationCompleted();
     }
