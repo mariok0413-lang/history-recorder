@@ -15,7 +15,8 @@ function Press($process, $names) {
     if ($names -contains $e.Current.Name -and @([Windows.Automation.ControlType]::Button, [Windows.Automation.ControlType]::RadioButton) -contains $e.Current.ControlType -and $e.Current.IsEnabled -and -not $e.Current.IsOffscreen) { $script:hit = $e; return $true } } }; $false }
   if (-not $script:hit) { Say "NG ボタンが見つからない：$names"; Shot 'missing-button'; throw 'ボタンが見つからない' }
   if ($script:hit.Current.ControlType -eq [Windows.Automation.ControlType]::RadioButton) { $script:hit.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select() }
-  else { $script:hit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+  # 押した瞬間に画面が閉じると、押せていても返事が取れずにエラーになる。押せたかどうかは、この後の確認で見る
+  else { try { $script:hit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { Say "（押した時の返事なし：$names）" } }
   $script:hit = $null
 }
 $dir = "$env:LOCALAPPDATA\Programs\HistoryRecorder"; $exe = "$dir\HistoryRecorder.exe"; $data = "$env:APPDATA\HistoryRecorder"
