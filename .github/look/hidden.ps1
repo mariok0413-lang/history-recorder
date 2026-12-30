@@ -23,7 +23,7 @@ $source = @'
 using System; using System.Drawing; using System.Windows.Forms;
 class Win : Form {
   bool glass; public Win(string[] a) { glass = a[5] == "glass"; Text = "sample"; StartPosition = FormStartPosition.Manual; Bounds = new Rectangle(int.Parse(a[1]), int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4])); BackColor = ColorTranslator.FromHtml(a[0]);
-    TopMost = a[5] != "back"; if (glass) { FormBorderStyle = FormBorderStyle.None; Opacity = 0.5; } if (a[5] == "main") Controls.Add(new Button { Text = "", Left = 20, Top = 100, Width = 120, Height = 40, BackColor = Color.White }); }
+    TopMost = a[5] != "low"; if (glass) { FormBorderStyle = FormBorderStyle.None; Opacity = 0.5; } if (a[5] == "main" || a[5] == "low") Controls.Add(new Button { Text = "", Left = 20, Top = 100, Width = 120, Height = 40, BackColor = Color.White }); }
   protected override CreateParams CreateParams { get { var p = base.CreateParams; if (glass) p.ExStyle |= 0x20; return p; } }
   [STAThread] static void Main(string[] a) { Application.Run(new Win(a)); }
 }
@@ -66,15 +66,16 @@ function Pin-Panel {
   Say 'ピン留めが見つからない'
 }
 $main = 'OpenApp', '#FFFFFF 300 200 300 300 main'
+$low = 'OpenApp', '#FFFFFF 300 200 300 300 low' # 押しても、ほかの物の後ろのまま
 Start-App ''
 Try-Case '1-除外なし' @(@('SecretApp', '#FF00FF 560 200 300 300 top'), $main) { param($s, $g, $w) $s -gt 5000 -and $g -eq 0 }
-Try-Case '2-パスワード管理' @($main, @('SampleKeePass', '#FF00FF 480 220 300 300 top')) { param($s, $g, $w) $s -eq 0 -and $g -gt 5000 -and $w -gt 5000 }
+Try-Case '2-パスワード管理' @($low, @('SampleKeePass', '#FF00FF 480 220 300 300 top')) { param($s, $g, $w) $s -eq 0 -and $g -gt 45000 -and $w -gt 5000 }
 Stop-Process -Id $app.Id; Start-Sleep 1
 Start-App '"SecretApp"'
 Try-Case '3-隣' @(@('SecretApp', '#FF00FF 560 200 300 300 top'), $main) { param($s, $g, $w) $s -eq 0 -and $g -gt 5000 -and $w -gt 5000 }
-Try-Case '4-手前に重なる' @($main, @('SecretApp', '#FF00FF 480 220 300 300 top')) { param($s, $g, $w) $s -eq 0 -and $g -gt 5000 -and $w -gt 5000 }
+Try-Case '4-手前に重なる' @($low, @('SecretApp', '#FF00FF 480 220 300 300 top')) { param($s, $g, $w) $s -eq 0 -and $g -gt 45000 -and $w -gt 5000 }
 Try-Case '5-完全に後ろ' @(@('SecretApp', '#FF00FF 340 230 200 200 top'), $main) { param($s, $g, $w) $s -eq 0 -and $g -lt 20 -and $w -gt 20000 }
-Try-Case '6-透けた物の後ろ' @($main, @('SecretApp', '#FF00FF 480 220 300 300 top'), @('GlassApp', '#FFFFFF 470 210 320 320 glass')) { param($s, $g, $w) $s -eq 0 -and $g -gt 5000 }
+Try-Case '6-透けた物の後ろ' @($low, @('SecretApp', '#FF00FF 480 220 300 300 top'), @('GlassApp', '#FFFFFF 470 210 320 320 glass')) { param($s, $g, $w) $s -eq 0 -and $g -gt 45000 }
 Try-Case '7-パネルの近く' @(,$main) { param($s, $g, $w) $s -eq 0 -and $g -gt 5000 -and $w -gt 20000 } -Panel
 Say "生きている：$(-not $app.HasExited)　失敗：$failed"
 if ($app.HasExited) { $failed++ } else { Stop-Process -Id $app.Id }
