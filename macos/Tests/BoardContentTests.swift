@@ -41,20 +41,19 @@ struct BoardContentTests {
         #expect(long.hasSuffix("…（デスクトップ → 書類）"))
     }
 
-    /// 「ドラッグ」の下には元の場所、「ドロップ」の下には動かした後の場所を出す。文字はどちらも全文
+    /// ドラッグの前の場所と、ドロップした後の場所を、開かなくても全部出す。文字は全文
     @Test(arguments: [
-        ("文字", "メモ\n", "", [], []),
-        ("文字", "1行目\n2行目", "", ["1行目\n2行目"], ["1行目\n2行目"]),
-        ("ファイル：写真.png", "/元/写真.png", "\n移した先：/先/写真 2.png", ["/元/写真.png"], ["/先/写真 2.png"]),
-        ("ファイル：写真.png", "/元/写真.png", "", ["/元/写真.png"], []),
-        ("ファイル 2 件", "/元/a\n/元/b", "\n移した先：/先/a\n移した先：/先/b", ["/元/a\n/元/b"], ["/先/a\n/先/b"]),
+        ("文字", "メモ\n", "", "メモ", "A → B"),
+        ("文字", "1行目\n2行目", "", "1行目\n2行目", "A → B"),
+        ("ファイル：写真.png", "/元/写真.png", "\n移した先：/先/写真 2.png", "写真.png", "A → B\nドラッグ：/元/写真.png\nドロップ：/先/写真 2.png"),
+        ("ファイル：写真.png", "/元/写真.png", "", "写真.png", "A → B\nドラッグ：/元/写真.png"),
+        ("ファイル 2 件", "/元/a\n/元/b", "\n移した先：/先/a\n移した先：/先/b", "ファイル 2 件", "A → B\nドラッグ：/元/a\n/元/b\nドロップ：/先/a\n/先/b"),
     ])
-    func branchesShowTheirOwnPlace(summary: String, payload: String, arrived: String, drag: [String], drop: [String]) throws {
+    func dragShowsBothPlaces(summary: String, payload: String, arrived: String, title: String, note: String) throws {
         let event = HistoryEvent(time: .now, kind: .drag, summary: summary, detail: payload + "\n\nどこから：A\nどこへ：B" + arrived)
         let node = try #require(TreeBuilder.build([event]).first?.children.first?.children.first)
-        #expect(node.children.map { $0.children.map(\.content) }.last == [.item(name: try #require(event.drag).item, place: "B")])
-        let shown = node.children.map { $0.children[0].children.map { if case .detail(let e) = $0.content { e.detail } else { "" } } }
-        #expect(shown == [drag, drop])
+        guard case .event(let shown) = node.content else { Issue.record("1件だけの形になっていない"); return }
+        #expect([shown.listed.title, shown.listed.note] == [title, note])
     }
 
     @Test func followsMovedFiles() async throws {
@@ -109,24 +108,17 @@ struct BoardContentTests {
         #expect(await found.map { $0.replacing(root.path(percentEncoded: false), with: "") } == ["/先/a 2.txt", "/先/箱"])
     }
 
-    @Test func dragOpensIntoTwoBranches() throws {
+    @Test func dragReadsBothRecords() throws {
         let photo = BoardContent(short: "写真.png", summary: "ファイル：写真.png", detail: "/例/写真.png")
         let moved = photo.moving(from: .init(app: "Finder", title: "デスクトップ", isFolder: true),
                                  to: .init(app: "メール", title: "新規", isFolder: false))
         let event = HistoryEvent(time: .now, kind: .drag, appName: "メール", summary: moved.summary, detail: moved.detail)
-        let roots = TreeBuilder.build([event])
-        let node = try #require(roots.first?.children.first?.children.first)
-        #expect(node.children.map(\.content) == [.step("ドラッグ"), .step("ドロップ")])
-        #expect(node.children[0].children[0].content == .item(name: "写真.png", place: "Finder「デスクトップ」"))
-        #expect(node.children[1].children[0].content == .item(name: "写真.png", place: "メール「新規」"))
-        // ファイルの場所は、もう一段開くと見られる
-        #expect(node.children[0].children[0].children.count == 1)
-        // 1回押すだけで、中の2つも開く
-        #expect(TreeBuilder.opening(node.id, in: roots) == ["e0", "f0", "t0"])
+        #expect(event.listed.title == "写真.png")
+        #expect(event.listed.note.hasPrefix("Finder「デスクトップ」 → メール「新規」\nドラッグ：/例/写真.png"))
 
-        // 場所を残していない古い記録は、今まで通りの詳細で出す
+        // 場所を残していない古い記録は、名前とパスだけ出す
         let old = HistoryEvent(time: .now, kind: .drag, summary: "ファイル：a.png", detail: "/例/a.png")
-        #expect(TreeBuilder.build([old])[0].children[0].children[0].children.map(\.content) == [.detail(old)])
+        #expect([old.listed.title, old.listed.note] == ["ファイル：a.png", "/例/a.png"])
         // Windows 版の記録（場所ではなく名前だけ）
         let windows = HistoryEvent(time: .now, kind: .drag, summary: "ファイル：a.png（書類 → chrome）",
                                    detail: "a.png\n\nどこから：explorer「書類」\nどこへ：chrome")

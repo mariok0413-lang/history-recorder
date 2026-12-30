@@ -1,6 +1,6 @@
 import Foundation
 
-/// ツリーの1項目。時刻 → アプリ → 操作 → 詳細 の4段。
+/// ツリーの1項目。時刻 → アプリ → 操作 の順で、続けてした同じ操作は1つにまとめる。
 struct TreeNode: Identifiable, Sendable {
     enum Content: Hashable, Sendable {
         case minute(String)
@@ -10,16 +10,12 @@ struct TreeNode: Identifiable, Sendable {
         case active
         /// 「アクティブ」の中の1件。切り替えた時刻と、その時のアプリ
         case switched(time: Date, name: String, title: String)
+        /// 1件だけの操作。開かなくても全部読めるように並べる
         case event(HistoryEvent)
-        /// 同じ操作をまとめる枝。時刻は一番新しい操作の物
+        /// 続けてした同じ操作をまとめる枝。時刻は一番新しい操作の物
         case run(EventKind, time: Date, count: Int)
         /// まとめた枝の中の1件
         case member(HistoryEvent)
-        case detail(HistoryEvent)
-        /// ドラッグ&ドロップの中の「ドラッグ」「ドロップ」
-        case step(String)
-        /// 運んだ物と、その場所
-        case item(name: String, place: String)
     }
 
     let id: String
@@ -100,7 +96,7 @@ enum GroupInterval: Int, CaseIterable, Sendable {
 }
 
 enum TreeBuilder {
-    /// 同じ操作がこの回数以上あれば、1行にまとめる
+    /// 同じ操作がこの回数以上続いたら、1行にまとめる
     static let runLength = 2
 
     /// 「時刻 → アプリ → 操作」に新しい順で組み立てる。
@@ -122,18 +118,11 @@ enum TreeBuilder {
         }
         for minute in chunks(sorted, by: { start($0.element.time) }) {
             let heading = interval.heading(minute.items[0].element.time)
-            // 行き来した順ではなく、アプリごとに1つにまとめる。並びは、最後に使った物が上
-            let apps = groups(minute.items, by: \.element.appName)
-            var nodes: [(time: Date, node: TreeNode)] = []
-            var switchedOnly: Set<String> = []
-            for (name, items) in apps {
-                if let last = items.first(where: { $0.element.kind != .appSwitch }) {
-                    nodes.append((last.element.time, app(name, items)))
-                } else {
-                    switchedOnly.insert(name)
-                }
-            }
-            let switches = minute.items.filter { switchedOnly.contains($0.element.appName) }
+            // 使った順のまま、同じアプリの操作が続く所を1つにまとめる。切り替えただけのアプリは、間に入っても分けない
+            let operations = minute.items.filter { $0.element.kind != .appSwitch }
+            var nodes = chunks(operations, by: \.element.appName).map { (time: $0.items[0].element.time, node: app($0.key, $0.items)) }
+            let operated = Set(operations.map(\.element.appName))
+            let switches = minute.items.filter { !operated.contains($0.element.appName) }
             if let newest = switches.first {
                 nodes.append((newest.element.time, TreeNode(id: "s\(heading.text)", content: .active, children: switched(switches))))
             }
@@ -144,23 +133,17 @@ enum TreeBuilder {
     }
 
     /// 操作のあるアプリの枝。切り替えは枝ができること自体で分かるので、行を出さない（記録には残る）
-    private static func app(_ name: String, _ all: [Item]) -> TreeNode {
-        let items = all.filter { $0.element.kind != .appSwitch }
+    private static func app(_ name: String, _ items: [Item]) -> TreeNode {
         let titles = Set(items.map(\.element.windowTitle))
+        func window(_ event: HistoryEvent) -> String { titles.count > 1 ? event.windowTitle : "" }
         return TreeNode(
-            id: "a\(all.last!.offset)",
+            id: "a\(items.last!.offset)",
             content: .app(name: name, title: titles.count == 1 ? titles.first! : "", count: items.count),
-            children: groups(items, by: \.element.kind).flatMap { run in
+            children: chunks(items, by: \.element.kind).flatMap { run in
                 let isLong = run.items.count >= runLength
                 let nodes = run.items.map { item in
                     let event = item.element.tidied
-                    return TreeNode(
-                        id: "e\(item.offset)",
-                        content: isLong ? .member(event) : .event(event),
-                        window: titles.count > 1 ? event.windowTitle : "",
-                        // まとめた枝は、開いた時に中身まで全部並べるので、もう一段は作らない
-                        children: isLong ? [] : inside(event, offset: item.offset)
-                    )
+                    return TreeNode(id: "e\(item.offset)", content: isLong ? .member(event) : .event(event), window: window(event))
                 }
                 guard isLong else { return nodes }
                 return [TreeNode(
@@ -180,49 +163,9 @@ enum TreeBuilder {
         }
     }
 
-    /// 操作を開いた時の中身。ドラッグ&ドロップは「ドラッグ」と「ドロップ」の枝に分ける。
-    private static func inside(_ event: HistoryEvent, offset: Int) -> [TreeNode] {
-        guard let drag = event.drag else {
-            return event.hasDetail ? [TreeNode(id: "d\(offset)", content: .detail(event))] : []
-        }
-        // 名前だけでは分からない時（ファイルの場所や長い文字）は、もう一段開くと全部見られる
-        func more(_ text: String, id: String) -> [TreeNode] {
-            var whole = event
-            whole.detail = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !whole.detail.isEmpty, whole.detail != drag.item.trimmingCharacters(in: .whitespacesAndNewlines) else { return [] }
-            return [TreeNode(id: id, content: .detail(whole))]
-        }
-        return [
-            TreeNode(id: "f\(offset)", content: .step("ドラッグ"), children: [
-                TreeNode(id: "fi\(offset)", content: .item(name: drag.item, place: drag.from), children: more(drag.payload, id: "d\(offset)")),
-            ]),
-            TreeNode(id: "t\(offset)", content: .step("ドロップ"), children: [
-                TreeNode(id: "ti\(offset)", content: .item(name: drag.item, place: drag.to), children: more(drag.arrived, id: "td\(offset)")),
-            ]),
-        ]
-    }
-
-    /// 開く時に一緒に開く枝。「ドラッグ」「ドロップ」は、1回押せば中身まで見えるようにする。
+    /// 押した時に一緒に開く枝。時刻の見出しを開いたら、アプリの中まで見えるようにする。
     static func opening(_ id: String, in roots: [TreeNode]) -> Set<String> {
-        for node in roots {
-            if node.id == id {
-                return Set(node.children.filter { if case .step = $0.content { true } else { false } }.map(\.id)).union([id])
-            }
-            let found = opening(id, in: node.children)
-            if !found.isEmpty { return found }
-        }
-        return []
-    }
-
-    /// 新しくまとまった枝のうち、さっきまで開いていた操作が入る枝。見ている途中の詳細が、急に隠れないように開いておく。
-    static func newRuns(in roots: [TreeNode], since previous: [TreeNode], holding expanded: Set<String>) -> Set<String> {
-        func runs(_ roots: [TreeNode]) -> [TreeNode] {
-            roots.flatMap(\.children).flatMap(\.children).filter { if case .run = $0.content { true } else { false } }
-        }
-        let known = Set(runs(previous).map(\.id))
-        return Set(runs(roots).filter { run in
-            !known.contains(run.id) && run.children.contains { expanded.contains($0.id) }
-        }.map(\.id))
+        Set(roots.first { $0.id == id }?.children.map(\.id) ?? []).union([id])
     }
 
     static func rows(_ roots: [TreeNode], expanded: Set<String>) -> [TreeRow] {
@@ -246,21 +189,6 @@ enum TreeBuilder {
     }
 
     private typealias Item = EnumeratedSequence<[HistoryEvent]>.Element
-
-    /// 離れていても、同じ物を1つに集める。並びは、先に出てきた順
-    private static func groups<K: Hashable>(_ items: [Item], by key: (Item) -> K) -> [(key: K, items: [Item])] {
-        var places: [K: Int] = [:], result: [(key: K, items: [Item])] = []
-        for item in items {
-            let k = key(item)
-            if let place = places[k] {
-                result[place].items.append(item)
-            } else {
-                places[k] = result.count
-                result.append((k, [item]))
-            }
-        }
-        return result
-    }
 
     private static func chunks<T, K: Equatable>(_ items: [T], by key: (T) -> K) -> [(key: K, items: [T])] {
         var result: [(key: K, items: [T])] = []

@@ -124,7 +124,7 @@ struct TreeTests {
         #expect(new[0].children.last?.id == old[0].children[0].id)
     }
 
-    /// 切り替えただけのアプリは「アクティブ」の中に入り、操作が増えたら同じ id のまま外へ出る
+    /// 切り替えただけのアプリは「アクティブ」の中に入り、操作が増えたら外へ出る
     @Test func appSwitchIsTheBranchItself() {
         let start = HistoryEvent(time: Timestamp.date(from: "2026-12-27T10:00:01")!, kind: .appSwitch, appName: "A")
         let old = TreeBuilder.build([start])
@@ -132,8 +132,8 @@ struct TreeTests {
         #expect(old[0].children[0].children.map(\.content) == [.switched(time: start.time, name: "A", title: "")])
         #expect(TreeBuilder.rows(old, expanded: ["m2026/12/27 10:00", "s2026/12/27 10:00"]).map(\.isExpandable) == [true, true, false])
         let new = TreeBuilder.build([start, event("10:00:02", "A")])
+        #expect(new[0].children.map(\.id) == ["a1"])
         #expect(new[0].children.map(\.children.count) == [1])
-        #expect(new[0].children[0].id == old[0].children[0].children[0].id)
     }
 
     /// 裏で動く部品へ移っただけの記録は出さない。そこでした操作は出す
@@ -155,31 +155,46 @@ struct TreeTests {
         }
         let events = [active("10:00:01", "A"), active("10:00:02", "B"), active("10:00:03", "C"), event("10:00:04", "C"), active("10:00:05", "D"), active("10:00:06", "A")]
         let apps = TreeBuilder.build(events)[0].children
-        #expect(apps.map(\.id) == ["s2026/12/27 10:00", "a2"])
+        #expect(apps.map(\.id) == ["s2026/12/27 10:00", "a3"])
         #expect(apps.map(\.children).map { $0.map(\.id) } == [["a5", "a4", "a1", "a0"], ["e3"]])
     }
 
-    /// 同じアプリと同じ操作は、間に別の物が入っても1つに集めて、件数を出す
-    @Test func gathersSameAppAndOperation() {
+    /// 同じアプリも同じ操作も、続いた時だけ1つにまとめる。間に別の物が入ったら分ける
+    @Test func gathersOnlyWhatContinues() {
         func made(_ second: Int, _ kind: EventKind, _ app: String, _ title: String) -> HistoryEvent {
             HistoryEvent(time: Timestamp.date(from: "2026-12-27T10:00:0\(second)")!, kind: kind, appName: app, windowTitle: title)
         }
         let events = [made(1, .click, "Safari", "天気"), made(2, .click, "Finder", "書類"), made(3, .copy, "Safari", "ニュース"),
-                      made(4, .click, "Safari", "ニュース"), made(5, .click, "Finder", "書類")]
+                      made(4, .click, "Safari", "ニュース"), made(5, .click, "Safari", "天気"), made(6, .copy, "Safari", "天気")]
         let apps = TreeBuilder.build(events)[0].children
-        #expect(apps.map(\.content) == [.app(name: "Finder", title: "書類", count: 2), .app(name: "Safari", title: "", count: 3)])
-        #expect(apps[0].children[0].children.map(\.window) == ["", ""]) // 題名が同じなら、枝に出るので行には出さない
-        let safari = apps[1].children
-        #expect(safari.map(\.id) == ["r0", "e2"])
-        #expect(safari[0].content == .run(.click, time: events[3].time, count: 2))
-        #expect(safari[0].children.map(\.id) == ["e3", "e0"])
-        #expect(safari[0].children.map(\.window) == ["ニュース", "天気"])
-        #expect(safari[0].children.map(\.children.count) == [0, 0]) // 中身まで並べるので、もう一段は開かない
-        #expect(TreeBuilder.build([events[0]])[0].children[0].children.map(\.id) == ["e0"]) // 1件だけなら、まとめない
-        #expect(TreeBuilder.build(events + [made(6, .click, "Safari", "天気")])[0].children[0].children[0].id == "r0") // 増えても同じ枝
+        #expect(apps.map(\.id) == ["a2", "a1", "a0"])
+        #expect(apps.map(\.content) == [.app(name: "Safari", title: "", count: 4), .app(name: "Finder", title: "書類", count: 1), .app(name: "Safari", title: "天気", count: 1)])
+        let safari = apps[0].children
+        #expect(safari.map(\.id) == ["e5", "r3", "e2"]) // コピーは、間にクリックが入ったので別々
+        #expect(safari[1].content == .run(.click, time: events[4].time, count: 2))
+        #expect(safari[1].children.map(\.id) == ["e4", "e3"])
+        #expect(safari[1].children.map(\.window) == ["天気", "ニュース"])
+        #expect(apps[1].children.map(\.window) == [""]) // 題名が同じなら、枝に出るので行には出さない
+        #expect((safari + apps[1].children).filter { !$0.children.isEmpty }.map(\.id) == ["r3"]) // 1件だけの操作は、開く物が無い
+        #expect(TreeBuilder.build(events + [made(7, .copy, "Safari", "天気")])[0].children[0].children[0].id == "r5") // 続いたら、まとまる
     }
 
-    /// まとめた枝では、開かなくても詳細まで読める文になる
+    /// 間に切り替えだけのアプリが入っても、操作が続いていれば分けない
+    @Test func switchingDoesNotSplit() {
+        let pass = HistoryEvent(time: Timestamp.date(from: "2026-12-27T10:00:02")!, kind: .appSwitch, appName: "B")
+        let apps = TreeBuilder.build([event("10:00:01", "A"), pass, event("10:00:03", "A")])[0].children
+        #expect(apps.map(\.id) == ["a0", "s2026/12/27 10:00"])
+        #expect(apps[0].children.map(\.id) == ["r0"])
+    }
+
+    /// 時刻の見出しを開くと、アプリの中まで見える。まとめた枝は、押した枝だけ開く
+    @Test func openingHeadingShowsOperations() {
+        let roots = TreeBuilder.build([event("10:00:01", "A"), event("10:00:02", "B"), event("10:00:03", "B")])
+        #expect(TreeBuilder.opening(roots[0].id, in: roots) == [roots[0].id, "a0", "a1"])
+        #expect(TreeBuilder.opening("r1", in: roots) == ["r1"])
+    }
+
+    /// 開かなくても詳細まで読める文になる
     @Test func listedTextHasEverything() {
         func listed(_ kind: EventKind, _ summary: String, _ detail: String) -> [String] {
             let text = HistoryEvent(time: .now, kind: kind, appName: "A", summary: summary, detail: detail).listed
@@ -205,17 +220,7 @@ struct TreeTests {
         #expect(place(.copy, "/usr/bin", "/usr/bin") == "アプリ：Finder　書類") // パスの形をした、ただの文字
         #expect(place(.paste, "貼り付け：/usr/bin", "/usr/bin") == "アプリ：Finder　書類")
         #expect(place(.cut, "文", "文", title: "") == "アプリ：Finder")
-        #expect(HistoryEvent(time: .now, kind: .paste, appName: "Finder", summary: "貼り付け").hasDetail)
         for kind in [EventKind.click, .drag, .appSwitch] { #expect(place(kind) == nil) }
-    }
-
-    /// 開いて見ている操作がまとまる時は、まとめた枝も開いておく。自分で閉じた枝は開け直さない
-    @Test func newRunKeepsOpenDetailsVisible() {
-        let one = [event("10:00:01", "A", detail: "x")]
-        let old = TreeBuilder.build(one), new = TreeBuilder.build(one + [event("10:00:02", "A")])
-        #expect(TreeBuilder.newRuns(in: new, since: old, holding: ["e0"]) == ["r0"])
-        #expect(TreeBuilder.newRuns(in: new, since: old, holding: []) == [])
-        #expect(TreeBuilder.newRuns(in: new, since: new, holding: ["e0"]) == [])
     }
 
     /// 10分ごとなら 02:20 から 02:29 までが1つの見出しに入る
@@ -266,8 +271,8 @@ struct TreeTests {
 
     @Test func rowsCarryGuideLines() {
         let roots = TreeBuilder.build([event("10:00:01", "A", detail: "x"), event("10:00:02", "B")])
-        let all = TreeBuilder.rows(roots, expanded: ["m2026/12/27 10:00", "a0", "a1", "e0"])
-        #expect(all.map(\.depth) == [0, 1, 2, 1, 2, 3])
+        let all = TreeBuilder.rows(roots, expanded: ["m2026/12/27 10:00", "a0", "a1"])
+        #expect(all.map(\.depth) == [0, 1, 2, 1, 2])
         #expect(all[2].passThrough == [true])  // B の下を、A へ続く線が通る
         #expect(all[4].passThrough == [false])
         #expect(TreeBuilder.rows(roots, expanded: []).count == 1)

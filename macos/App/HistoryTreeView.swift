@@ -20,9 +20,9 @@ struct HistoryTreeView: View {
 
     private func transition(for row: TreeRow) -> AnyTransition {
         if reduceMotion { return .opacity }
-        // 詳細は背が高いので、下の行が動くのに合わせて上から広げ、重なって見えないようにする
+        // 操作の行は背が高いので、下の行が動くのに合わせて上から広げ、重なって見えないようにする
         switch row.content {
-        case .detail, .member: return AnyTransition(Unroll())
+        case .event, .member: return AnyTransition(Unroll())
         default: break
         }
         return .asymmetric(
@@ -58,8 +58,6 @@ struct RowWidths {
     private static let body = NSFont.preferredFont(forTextStyle: .body)
     private static let bold = NSFont.systemFont(ofSize: body.pointSize, weight: .semibold)
     private static let heading = NSFont.boldSystemFont(ofSize: NSFont.preferredFont(forTextStyle: .title3).pointSize)
-    /// 開いた画像を見やすく出せる幅（Windows 版と同じ）
-    private static let detail: CGFloat = 480
     /// ウィンドウの題名はこの長さまで。長い題名1つのために、パネルが広がりすぎないようにする
     static let title: CGFloat = 320
 
@@ -81,7 +79,7 @@ struct RowWidths {
         case .minute(let text): text
         case .run(_, _, let count): "\(row.id)/\(count)"
         case .member: "\(row.id)/m/\(row.window)"
-        case .event: "\(row.id)/\(row.window)"
+        case .event: "\(row.id)/e/\(row.window)"
         case .app(_, let title, let count): "\(row.id)/\(title)/\(count)"
         case .switched: "\(row.id)/s"
         default: row.id
@@ -98,21 +96,18 @@ struct RowWidths {
         case .active: return base + 28 + size(EventKind.appSwitch.label, bold)
         case .switched(_, let name, let title):
             return base + size("00:00:00", body) + 8 + size(name, body) + (title.isEmpty ? 0 : 8 + min(size(title, body), Self.title))
-        case .event(let event): // 時刻、絵、種類、要約
-            return base + size("00:00:00", body) + 8 + 28 + size(event.kind.label, body) + 8 + size(event.rowText, body)
-                + (row.window.isEmpty ? 0 : 8 + min(size(row.window, body), Self.title))
         case .run(let kind, _, let count):
             return base + size("00:00:00", body) + 8 + 28 + size(kind.label, body) + 8 + size("\(count)件", body)
-        case .member(let event):
-            let text = event.listed
-            let widest = [text.title, window(event, row.window), event.place.map { $0.label + $0.text } ?? "", text.note].flatMap { $0.split(separator: "\n").prefix(8) }.map { size(String($0), body) }.max() ?? 0
-            return base + size("00:00:00", body) + 8 + (event.imageFile == nil ? 0 : MemberView.small.width + 8) + min(widest, title)
-        case .step(let text): return base + size(text, bold)
-        case .item(let name, let place): return base + size(name, body) + 8 + min(size(place, body), Self.title)
-        case .detail(let event):
-            guard event.imageFile == nil else { return base + detail }
-            return base + min(max(event.isFilePath ? 0 : size(event.detail, body), size(event.place.map { $0.label + $0.text } ?? "", body)), detail)
+        case .event(let event): // まとめた枝の中の1件に、絵と種類が付いた形
+            return listed(event, row.window, base + 28 + size(event.kind.label, body) + 8)
+        case .member(let event): return listed(event, row.window, base)
         }
+    }
+
+    private static func listed(_ event: HistoryEvent, _ title: String, _ base: CGFloat) -> CGFloat {
+        let text = event.listed
+        let widest = [text.title, window(event, title), event.place.map { $0.label + $0.text } ?? "", text.note].flatMap { $0.split(separator: "\n").prefix(8) }.map { size(String($0), body) }.max() ?? 0
+        return base + size("00:00:00", body) + 8 + (event.imageFile == nil ? 0 : MemberView.small.width + 8) + min(widest, Self.title)
     }
 
     /// 1行で書いた時の長さ
@@ -134,13 +129,8 @@ private struct TreeRowView: View {
 
     var body: some View {
         Group {
-            if case .detail(let event) = row.content {
-                DetailView(event: event, imageURL: event.imageFile.flatMap(imageURL))
-                    .padding(.leading, Metrics.x(row.depth) + 8)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else if case .member(let event) = row.content {
-                MemberView(event: event, window: row.window, imageURL: event.imageFile.flatMap(imageURL))
+            if let (event, showsKind) = operation {
+                MemberView(event: event, showsKind: showsKind, window: row.window, imageURL: event.imageFile.flatMap(imageURL))
                     .padding(.leading, CGFloat(row.depth) * Metrics.indent + Metrics.chevron + 6)
                     .padding(.vertical, 5)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -156,6 +146,14 @@ private struct TreeRowView: View {
             GuideLines(row: row)
                 .stroke(.tertiary, style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
                 .accessibilityHidden(true)
+        }
+    }
+
+    private var operation: (event: HistoryEvent, showsKind: Bool)? {
+        switch row.content {
+        case .event(let event): (event, true)
+        case .member(let event): (event, false)
+        default: nil
         }
     }
 
@@ -208,19 +206,6 @@ private struct TreeRowView: View {
                         .help(title)
                 }
             }
-        case .event(let event):
-            HStack(spacing: 8) {
-                Text(Timestamp.format(event.time, "HH:mm:ss")).monospacedDigit().foregroundStyle(.secondary)
-                Label(event.kind.label, systemImage: event.kind.symbol)
-                    .foregroundStyle(event.kind.color)
-                    .fixedSize()
-                Text(event.rowText)
-                if !row.window.isEmpty {
-                    Text(row.window).foregroundStyle(.secondary)
-                        .frame(maxWidth: min(RowWidths.title, RowWidths.length(row.window)), alignment: .leading)
-                        .help(row.window)
-                }
-            }
         case .run(let kind, let time, let count):
             HStack(spacing: 8) {
                 Text(Timestamp.format(time, "HH:mm:ss")).monospacedDigit().foregroundStyle(.secondary)
@@ -229,16 +214,7 @@ private struct TreeRowView: View {
                     .fixedSize()
                 Text("\(count)件").monospacedDigit()
             }
-        case .step(let text):
-            Text(text).fontWeight(.semibold).foregroundStyle(EventKind.drag.color)
-        case .item(let name, let place):
-            HStack(spacing: 8) {
-                Text(name).layoutPriority(1)
-                Text(place).foregroundStyle(.secondary)
-                    .frame(maxWidth: RowWidths.title, alignment: .leading)
-                    .help(place)
-            }
-        case .detail, .member:
+        case .event, .member:
             EmptyView()
         }
     }
@@ -252,8 +228,7 @@ private struct GuideLines: Shape {
         var path = Path()
         // 背の高い行では、線を1行目の高さに合わせる
         let middle: CGFloat = switch row.content {
-        case .detail: 16
-        case .member: 14
+        case .event, .member: 14
         default: rect.height / 2
         }
 
@@ -284,11 +259,13 @@ private struct GuideLines: Shape {
     }
 }
 
-/// まとめた枝の中の1件。小さな画像と文を最初から並べ、画像は押すと大きくなる。
+/// 1件の操作。小さな画像と文を最初から並べ、画像は押すと大きくなる。
 private struct MemberView: View {
     nonisolated static let small = CGSize(width: 72, height: 46)
 
     let event: HistoryEvent
+    /// まとめた枝の中では、種類は枝の方に出ている
+    let showsKind: Bool
     let window: String
     let imageURL: URL?
     @State private var showsLarge = false
@@ -303,6 +280,11 @@ private struct MemberView: View {
         let text = event.listed
         HStack(alignment: .top, spacing: 8) {
             Text(Timestamp.format(event.time, "HH:mm:ss")).monospacedDigit().foregroundStyle(.secondary)
+            if showsKind {
+                Label(event.kind.label, systemImage: event.kind.symbol)
+                    .foregroundStyle(event.kind.color)
+                    .fixedSize()
+            }
             PictureLayout(progress: showsLarge ? 1 : 0, hasPicture: imageURL != nil) {
                 if let imageURL {
                     Button { withAnimation(HistoryModel.spring) { showsLarge.toggle() } } label: {
@@ -443,25 +425,6 @@ private struct ClickImage: View {
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceThumbnailMaxPixelSize: size,
         ] as CFDictionary)
-    }
-}
-
-private struct DetailView: View {
-    let event: HistoryEvent
-    let imageURL: URL?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let imageURL { ClickImage(url: imageURL) }
-            if !event.detail.isEmpty, !event.isFilePath {
-                Text(event.detail)
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: 640, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let place = event.place { PlaceLine(label: place.label, text: place.text).frame(maxWidth: 640, alignment: .leading) }
-        }
     }
 }
 

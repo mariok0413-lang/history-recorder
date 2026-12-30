@@ -39,10 +39,6 @@ struct HistoryEvent: Hashable, Sendable {
     var imageFile: String?
     var elementName: String?
 
-    var hasDetail: Bool {
-        !detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || imageFile != nil || place != nil
-    }
-
     /// コピー・切り取り・貼り付けをした場所。ファイルならそのパス、パスの無い物なら「Safari　ニュース」のようにアプリと題名。
     var place: (label: String, text: String)? {
         guard [.copy, .cut, .paste].contains(kind) else { return nil }
@@ -128,7 +124,7 @@ extension HistoryEvent {
         return text.hasPrefix(prefix) ? String(text.dropFirst(prefix.count)) : text
     }
 
-    /// まとめた枝の中に並べる時の文。もう一段開かなくても全部読めるよう、詳細まで入れる。
+    /// 一覧に並べる時の文。開かなくても全部読めるよう、詳細まで入れる。
     var listed: (title: String, note: String) {
         let whole = detail.trimmingCharacters(in: .whitespacesAndNewlines)
         if let drag {
