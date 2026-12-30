@@ -58,7 +58,7 @@ internal sealed class RowView : Decorator
         var line = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
         var slot = new Panel { Width = RowWidths.ChevronWidth, Margin = new Thickness(0, 0, 6, 0) };
         if (_row.Expandable) slot.Children.Add(_chevron);
-        DockPanel.SetDock(slot, Dock.Left);
+        DockPanel.SetDock(slot, Avalonia.Controls.Dock.Left);
         line.Children.Add(slot);
         Fill(line);
         var height = _row.Depth == 0 ? 34 : 28;
