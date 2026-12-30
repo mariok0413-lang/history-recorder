@@ -9,7 +9,7 @@
         WindowStartupLocation="CenterScreen">
   <StackPanel Margin="20" Spacing="14">
     <TextBlock Text="記録を開始しました" FontSize="16" FontWeight="Bold" />
-    <TextBlock Text="右下のアイコンから、見返したり止めたりできます。" TextWrapping="Wrap" />
+    <TextBlock Text="画面右下のアイコンから、履歴の表示や記録の停止ができます。" TextWrapping="Wrap" />
     <Button x:Name="OkButton" Content="OK" HorizontalAlignment="Right" Padding="18,6" />
   </StackPanel>
 </Window>

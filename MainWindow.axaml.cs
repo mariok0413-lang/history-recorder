@@ -137,7 +137,7 @@ public partial class MainWindow : Window
             _filterUntilMinutes = null;
             FilterFromTextEl.Text = "";
             FilterUntilTextEl.Text = "";
-            FilterTimeHintEl.Text = "その日の中の時間帯で絞ります（例：9:00 〜 12:00）";
+            FilterTimeHintEl.Text = "時間帯を入力してください（例：9:00 〜 12:00）";
             FilterTimeHintEl.Foreground = Palette.Secondary;
             ApplyFilter();
         };
@@ -433,14 +433,14 @@ public partial class MainWindow : Window
         if (from is int ff && until is int uu && uu < ff) { ShowTimeFilterError(); return; }
         _filterFromMinutes = from;
         _filterUntilMinutes = until;
-        FilterTimeHintEl.Text = "その日の中の時間帯で絞ります（例：9:00 〜 12:00）";
+        FilterTimeHintEl.Text = "時間帯を入力してください（例：9:00 〜 12:00）";
         FilterTimeHintEl.Foreground = Palette.Secondary;
         ApplyFilter();
     }
 
     private void ShowTimeFilterError()
     {
-        FilterTimeHintEl.Text = "時刻は「9:00」の形で入れてください。終わりは、始めより後にしてください";
+        FilterTimeHintEl.Text = "時刻は「9:00」の形で入力してください。終了は、開始より後にしてください";
         FilterTimeHintEl.Foreground = Palette.Danger;
     }
 
@@ -820,8 +820,8 @@ public partial class MainWindow : Window
             }
             _pendingAutoDeleteDays = days;
             AutoDeleteConfirmTextEl.Text = days >= 365
-                ? "1年より前の記録を削除します。元に戻せません。"
-                : $"{days}日より前の記録を削除します。元に戻せません。";
+                ? "1年より前の記録を削除します。この操作は元に戻せません。"
+                : $"{days}日より前の記録を削除します。この操作は元に戻せません。";
             AutoDeleteConfirmPanelEl.IsOpen = true;
         };
         this.FindControl<Button>("AutoDeleteConfirmButton")!.Click += (_, _) =>
@@ -1213,8 +1213,7 @@ public partial class MainWindow : Window
 
     private void UpdateExcludedCurrentText()
     {
-        ExcludedCurrentTextEl.Text = AppSettings.ExcludedApps.Count == 0
-            ? "除外するアプリ：なし"
-            : $"除外するアプリ：{string.Join("、", AppSettings.ExcludedApps)}";
+        // すぐ上の行に「除外するアプリ」とあるので、名前だけを出す（無ければ何も出さない）
+        ExcludedCurrentTextEl.Text = string.Join("、", AppSettings.ExcludedApps);
     }
 }

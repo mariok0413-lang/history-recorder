@@ -91,7 +91,7 @@
                       <Button x:Name="FilterTimeApplyButton" Content="適用" CornerRadius="6" />
                       <Button x:Name="FilterTimeClearButton" Content="解除" CornerRadius="6" />
                     </StackPanel>
-                    <TextBlock x:Name="FilterTimeHint" Classes="note" Text="その日の中の時間帯で絞ります（例：9:00 〜 12:00）" />
+                    <TextBlock x:Name="FilterTimeHint" Classes="note" Text="時間帯を入力してください（例：9:00 〜 12:00）" />
                   </StackPanel>
                 </Border>
               </local:Fold>
@@ -295,7 +295,7 @@
                                  TextWrapping="Wrap" IsVisible="False"
                                  Text="終了は、開始より後にしてください" />
                     </StackPanel></local:Fold>
-                    <TextBlock Text="選ばなければ、すべてが対象です" Classes="note" />
+                    <TextBlock Text="選択していない項目は、すべてが対象になります" Classes="note" />
                     <DockPanel>
                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
                         <Button x:Name="EraseCancelButton" Content="キャンセル" CornerRadius="6" />

@@ -94,8 +94,8 @@ function Find-Part($name, $index = 0) {
   $c = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $app.Id
   $wins = [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $c)
   $hit = @(); foreach ($w in $wins) { foreach ($e in $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) { if ($e.Current.Name -like $name -and -not $e.Current.IsOffscreen) { $hit += $e } } }
-  if ($hit.Count -le $index) { "見つからない：$name" | Tee-Object "$Out\log.txt" -Append | Out-Host; return $null }
-  $hit[$index].Current.BoundingRectangle
+  if ($hit.Count -eq 0 -or $hit.Count -le $index) { "見つからない：$name" | Tee-Object "$Out\log.txt" -Append | Out-Host; return $null }
+  ($hit[$index]).Current.BoundingRectangle
 }
 function Press($name, $index = 0) {
   $r = Find-Part $name $index
@@ -109,7 +109,7 @@ Press '画像を縮小'; [Look]::Film("$Out\08-unzoom.png", 12, 40); Start-Sleep
 Press '*アプリ：すべて*'; Start-Sleep 1; [Look]::Shot("$Out\09-filter.png"); Press '*アプリ：すべて*'; Start-Sleep 1
 Press '設定'; [Look]::Film("$Out\10-to-settings.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\11-settings.png")
 [Look]::Move($right - 250, 500); 1..12 | % { [Look]::Wheel(-240); Start-Sleep -m 60 }; Start-Sleep 1; [Look]::Shot("$Out\12-settings-end.png")
-Press '選択'; Start-Sleep 2; [Look]::Shot("$Out\13-erase.png")
+Press '選択'; Start-Sleep 2; [Look]::Move($right - 250, 500); [Look]::Wheel(-600); Start-Sleep 1; [Look]::Shot("$Out\13-erase.png")
 Set-Dark $true
 [Look]::Keys(0x1B); [Look]::Film("$Out\14-slide-out.png", 12, 33); Start-Sleep 1
 Panel-Open; Start-Sleep 2; [Look]::Shot("$Out\15-dark.png")
@@ -122,7 +122,8 @@ Panel-Open; Start-Sleep 1
 1..5 | % { Panel-Open; Start-Sleep -m 120 }; Start-Sleep 1; [Look]::Shot("$Out\19-after-flips.png"); Panel-Open; Start-Sleep 1; [Look]::Shot("$Out\20-after-flips2.png")
 } else {
 Press "$($day.ToString('yyyy/MM/dd')) 00:00*" ; [Look]::Film("$Out\30-open-many.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\31-many.png")
-Press '*クリック 200件*'; Start-Sleep 1; [Look]::Shot("$Out\32-200.png")
+Press 'notepad' -1; Start-Sleep 1; Press '*コピー 2件*'; [Look]::Film("$Out\43-widen.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\44-widened.png"); Press '*コピー 2件*'; Start-Sleep 1
+Press 'chrome' -1; Start-Sleep 1; Press '*クリック 200件*'; Start-Sleep 1; [Look]::Shot("$Out\32-200.png")
 [Look]::Move($right - 250, 500); [Look]::Film("$Out\33-scroll.png", 1, 1); 1..40 | % { [Look]::Wheel(-360); Start-Sleep -m 30 }; Start-Sleep 1; [Look]::Shot("$Out\34-scrolled.png")
 1..60 | % { [Look]::Wheel(720); Start-Sleep -m 15 }; Start-Sleep 1; [Look]::Shot("$Out\35-top.png")
 Press '前の日'; Start-Sleep 1; [Look]::Shot("$Out\36-empty-day.png"); Press '次の日'; Start-Sleep 1
