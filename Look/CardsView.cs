@@ -169,8 +169,9 @@ internal sealed class DayTab : Decorator
         _day.Text = $"{_item.Day.Month}/{_item.Day.Day}";
         _week.Text = DayRow.Weekday(_item.Day);
         _count.Text = _item.Count == 0 ? "−" : $"{_item.Count:#,0}件";
-        _day.Foreground = _week.Foreground = Palette.Text;
-        _count.Foreground = _item.IsShown ? Palette.Text : Palette.Secondary;
+        _day.Foreground = _week.Foreground = _item.IsShown ? Palette.Get("ChosenTextBrush") : Palette.Text;
+        _back.CornerRadius = new CornerRadius(App.IsContrast ? 4 : 10);
+        _count.Foreground = _item.IsShown ? Palette.Get("ChosenTextBrush") : Palette.Secondary;
         for (Visual? v = this; v != null; v = Avalonia.VisualTree.VisualExtensions.GetVisualParent(v))
             if (v is ListBoxItem box) { AutomationProperties.SetName(box, _item.ToString()); break; }
         Paint();
@@ -231,9 +232,10 @@ internal sealed class CardView : Border
     public CardView(HistoryCard card, HashSet<int> opened, HashSet<string> zoomed, HashSet<string> whole)
     {
         Count = card.Events.Count;
-        CornerRadius = new CornerRadius(14);
-        Padding = new Thickness(13, 10, 13, 12);
-        Background = Palette.Get("ChipBrush");
+        CornerRadius = new CornerRadius(App.IsContrast ? 4 : 14);
+        Padding = new Thickness(12, 9, 12, 11);
+        Background = Palette.Get("RecordCardBrush");
+        (BorderBrush, BorderThickness) = (Palette.Get("RecordCardEdgeBrush"), new Thickness(1));
         ClipToBounds = true;
         var body = new StackPanel { Spacing = 7 };
         Child = body;
@@ -356,7 +358,7 @@ internal sealed class CardView : Border
         DockPanel.SetDock(letter, Dock.Left);
         var box = new Border
         {
-            CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 7), Background = Palette.Get("PanelBrush"), MinHeight = 46,
+            CornerRadius = new CornerRadius(App.IsContrast ? 4 : 10), Padding = new Thickness(8, 6), BorderThickness = new Thickness(1), BorderBrush = Palette.Get("SpotEdgeBrush"), Background = Palette.Get("PanelBrush"), MinHeight = 46,
             Child = new DockPanel { Children = { letter, words } }
         };
         ToolTip.SetTip(box, spot.Detail.Length == 0 ? spot.App : $"{spot.App}　{spot.Detail}");

@@ -6,7 +6,7 @@ namespace HistoryRecorder;
 public enum PanelPosition { Edge, Tray }
 
 /// <summary>パネルの見た目。名前・並び・最初の値は Mac 版と同じ。</summary>
-public enum AppTheme { System, Light, Dark }
+public enum AppTheme { System, Light, Dark, Contrast }
 
 /// <summary>
 /// アプリ側の設定。%AppData%\HistoryRecorder\settings.json に置く。

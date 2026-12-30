@@ -25,6 +25,7 @@ final class EdgePanelController {
         didSet {
             UserDefaults.standard.set(theme.rawValue, forKey: Self.themeKey)
             panel?.appearance = theme.appearance
+            Contrast.shared.isOn = theme == .contrast
         }
     }
     var delay: EdgeDelay {
@@ -61,7 +62,7 @@ final class EdgePanelController {
     static let slide = Animation.spring(duration: 0.5, bounce: 0.16)
     private static let key = "edgePanelSide"
     private static let positionKey = "panelPosition"
-    private static let themeKey = "theme"
+    static let themeKey = "theme"
     private static let delayKey = "edgePanelDelay"
     private static let widthKey = "panelWidth"
     private static let hotKeyKey = "panelHotKey"
@@ -370,7 +371,7 @@ extension AppTheme {
         switch self {
         case .system: nil
         case .light: NSAppearance(named: .aqua)
-        case .dark: NSAppearance(named: .darkAqua)
+        case .dark, .contrast: NSAppearance(named: .darkAqua)
         }
     }
 }
@@ -405,9 +406,10 @@ private struct EdgePanelView: View {
                     .transition(.opacity)
             }
         }
-        .background(.regularMaterial)
+        .themed()
+        .background(Contrast.shared.isOn ? AnyShapeStyle(.black) : AnyShapeStyle(.regularMaterial))
         .clipShape(.rect(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.14)) }
+        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(Contrast.shared.isOn ? 1 : 0.14)) }
         .overlay(alignment: controller.openSide == .left ? .trailing : .leading) { WidthHandle(controller: controller) }
         .shadow(color: .black.opacity(0.22), radius: 7, y: 2)
         .padding(EdgeGeometry.margin)
@@ -422,10 +424,7 @@ private struct EdgePanelView: View {
     private var history: some View {
         VStack(spacing: 0) {
             header
-            Picker("表示", selection: $model.look.animation(HistoryModel.spring)) {
-                ForEach(HistoryLook.allCases, id: \.self) { Text($0.label).tag($0) }
-            }
-            .pickerStyle(.segmented).labelsHidden()
+            LookPicker(look: $model.look.animation(HistoryModel.spring))
             .padding(.horizontal, 16).padding(.top, 8)
             FilterBar(filter: $model.filter, apps: model.appNames, history: model)
                 .padding(.horizontal, 16).padding(.vertical, 8)
@@ -467,7 +466,7 @@ private struct EdgePanelView: View {
     private var header: some View {
         HStack(spacing: 8) {
             Button("前の日", systemImage: "chevron.left") { model.moveDay(by: -1) }
-            Text(model.dayText).font(.headline).monospacedDigit().contentTransition(.numericText())
+            Text(model.dayText).font(.headline).title().monospacedDigit().contentTransition(.numericText())
             Button("次の日", systemImage: "chevron.right") { model.moveDay(by: 1) }
                 .disabled(!model.canGoForward)
             Spacer()
@@ -479,7 +478,7 @@ private struct EdgePanelView: View {
                 Label(model.isRecording ? "記録中" : "停止中",
                       systemImage: model.isRecording ? "record.circle.fill" : "pause.circle")
                     .labelStyle(.titleAndIcon)
-                    .foregroundStyle(model.isRecording ? .red : .secondary)
+                    .foregroundStyle(model.isRecording ? (Contrast.shared.isOn ? Contrast.recording : .red) : .secondary)
                     .contentTransition(.symbolEffect(.replace))
             }
             .help(model.isRecording ? "記録を停止" : "記録を開始")
@@ -494,7 +493,8 @@ private struct EdgePanelView: View {
         .buttonStyle(.borderless)
         .padding(.horizontal, 16)
         .padding(.top, 12)
-        .padding(.bottom, 2)
+        .padding(.bottom, Contrast.shared.isOn ? 11 : 2)
+        .band()
     }
 }
 

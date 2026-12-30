@@ -471,8 +471,9 @@ extension EventKind {
         }
     }
 
-    var color: Color {
-        switch self {
+    @MainActor var color: Color {
+        if Contrast.shared.isOn { return Contrast.color(self) }
+        return switch self {
         case .appSwitch: .indigo
         case .copy: .blue
         case .paste: .teal

@@ -224,7 +224,21 @@ Stop-Process $app -Force; Start-Sleep 1; $app = Start-Process $Exe -PassThru; St
 Is-Theme '起動し直してもダークのまま' $true
 Set-Dark $true; Start-Sleep 1; Press '設定'; Start-Sleep 1
 Choose-Theme 'ライト' $false
+# ハイコントラスト：真っ黒な画面（ダークは少し灰色なので、見分けられる）
+function Is-Black($what, $black) {
+  $r = Find-Part 'パネルの幅'; $b = New-Object Drawing.Bitmap 1, 1; $g = [Drawing.Graphics]::FromImage($b)
+  $g.CopyFromScreen([int]($r.X + 16), 300, 0, 0, $b.Size); $c = $b.GetPixel(0, 0); $g.Dispose(); $b.Dispose()
+  Check $what ((($c.R + $c.G + $c.B) -eq 0) -eq $black) "$c"
+}
+Choose-Theme 'ハイコントラスト' $true
+Is-Black 'ハイコントラストは真っ黒' $true
+foreach ($look in 'ツリー', 'タイムライン', 'カード') { if ($look -eq 'ツリー') { Press '戻る'; Start-Sleep 1 }; Press $look; Start-Sleep 1; [Look]::Shot("$Out\93-contrast-$look.png") }
+Press 'ピン留め'; Start-Sleep 1; Press 'アプリ：*'; Start-Sleep 1; [Look]::Shot("$Out\94-contrast-pin.png"); Press 'ピン留め'
+Stop-Process $app -Force; Start-Sleep 1; $app = Start-Process $Exe -PassThru; Start-Sleep 5
+Press '設定'; Start-Sleep 1
+Is-Black '起動し直してもハイコントラストのまま' $true
 Choose-Theme 'システムに合わせる' $true
+Is-Black '戻すとダークの色になる' $false
 Set-Dark $false; Start-Sleep 2; Is-Theme 'システムに合わせている時は、Windows と一緒に変わる' $false
 } elseif ($Part -eq 'a') {
 Press 'explorer*'; Start-Sleep 1; Press 'explorer*'; [Look]::Film("$Out\04-open-branch.png", 12, 40); Start-Sleep 1

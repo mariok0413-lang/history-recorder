@@ -32,7 +32,7 @@ struct FilterBar: View {
             if open == .date, let history {
                 dateFields(history)
                     .padding(10)
-                    .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 10))
+                    .surface(.quaternary.opacity(0.4), radius: 10)
                     .transition(.offset(y: -8).combined(with: .opacity))
             } else if let open {
                 ScrollView {
@@ -54,7 +54,7 @@ struct FilterBar: View {
                 }
                 .frame(maxHeight: 170)
                 .fixedSize(horizontal: false, vertical: true)
-                .background(.quaternary.opacity(0.4), in: .rect(cornerRadius: 10))
+                .surface(.quaternary.opacity(0.4), radius: 10)
                 .transition(.offset(y: -8).combined(with: .opacity))
             }
         }
@@ -112,8 +112,8 @@ struct FilterBar: View {
             }
             .padding(.horizontal, 10).padding(.vertical, 4)
             .foregroundStyle(chosen.isEmpty ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
-            .background(chosen.isEmpty ? AnyShapeStyle(.quaternary.opacity(0.6)) : AnyShapeStyle(.tint.opacity(0.18)), in: .capsule)
-            .contentShape(.capsule)
+            .surface(chosen.isEmpty ? AnyShapeStyle(.quaternary.opacity(0.6)) : AnyShapeStyle(.tint.opacity(0.18)), radius: 13, edge: chosen.isEmpty ? Contrast.thin : Contrast.yellow)
+            .contentShape(.rect(cornerRadius: Contrast.radius(13)))
         }
         .buttonStyle(.plain)
         .accessibilityValue(open == group ? "開いています" : "閉じています")

@@ -128,7 +128,16 @@ public static class OpVisuals
     {
         var dark = Avalonia.Application.Current?.ActualThemeVariant
             == Avalonia.Styling.ThemeVariant.Dark;
-        var hex = kind switch
+        // ハイコントラストでは、同じ系統のまま明るくする
+        var hex = App.IsContrast ? kind switch
+        {
+            EventKind.Click => "#FFAE42",
+            EventKind.Copy => "#5CB8FF",
+            EventKind.Cut => "#FF7390",
+            EventKind.Paste => "#2FE0D4",
+            EventKind.DragDrop => "#EA8BFF",
+            _ => "#B4B4B4"
+        } : kind switch
         {
             EventKind.Click => dark ? "#FF9230" : "#FF8D28",
             EventKind.Copy => dark ? "#0091FF" : "#0088FF",

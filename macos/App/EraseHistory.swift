@@ -37,9 +37,7 @@ struct EraseHistory: View {
             case .closed: EmptyView()
             case .choosing:
                 FilterBar(filter: $filter, apps: tally?.apps ?? [])
-                Picker("期間", selection: $period) {
-                    ForEach(Period.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
+                Choice("期間", selection: $period, options: Period.allCases, label: \.label)
                 .onChange(of: period) { now = .now }
                 if period == .custom {
                     Group {

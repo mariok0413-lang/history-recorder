@@ -25,6 +25,13 @@
           <SolidColorBrush x:Key="RecordingBrush" Color="#FF383C" />
           <SolidColorBrush x:Key="WarningBrush" Color="#C25A00" />
           <SolidColorBrush x:Key="DangerBrush" Color="#D70015" />
+          <SolidColorBrush x:Key="BandTextBrush" Color="#1D1D1F" />
+          <SolidColorBrush x:Key="BandButtonBrush" Color="#707076" />
+          <SolidColorBrush x:Key="SegmentTextBrush" Color="#1D1D1F" />
+          <SolidColorBrush x:Key="RecordCardBrush" Color="#EDEDEF" />
+          <SolidColorBrush x:Key="RecordCardEdgeBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="SpotEdgeBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="ChosenTextBrush" Color="#1D1D1F" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="PanelBrush" Color="#1E1E1F" />
@@ -43,6 +50,56 @@
           <SolidColorBrush x:Key="RecordingBrush" Color="#FF4245" />
           <SolidColorBrush x:Key="WarningBrush" Color="#FF9230" />
           <SolidColorBrush x:Key="DangerBrush" Color="#FF6961" />
+          <SolidColorBrush x:Key="BandTextBrush" Color="#F2F2F4" />
+          <SolidColorBrush x:Key="BandButtonBrush" Color="#A0A0A6" />
+          <SolidColorBrush x:Key="SegmentTextBrush" Color="#F2F2F4" />
+          <SolidColorBrush x:Key="RecordCardBrush" Color="#323235" />
+          <SolidColorBrush x:Key="RecordCardEdgeBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="SpotEdgeBrush" Color="Transparent" />
+          <SolidColorBrush x:Key="ChosenTextBrush" Color="#F2F2F4" />
+        </ResourceDictionary>
+        <!-- ハイコントラスト：黒い画面に白い枠線、見出しは黄色、選んだ所は水色。書いていない色は Dark から取る -->
+        <ResourceDictionary x:Key="{x:Static local:App.Contrast}">
+          <SolidColorBrush x:Key="PanelBrush" Color="#000000" />
+          <SolidColorBrush x:Key="PanelEdgeBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="FocusBrush" Color="#1F1F1F" />
+          <SolidColorBrush x:Key="CardBrush" Color="#000000" />
+          <SolidColorBrush x:Key="ChipBrush" Color="#000000" />
+          <SolidColorBrush x:Key="SegmentBrush" Color="#1AEBFF" />
+          <SolidColorBrush x:Key="ControlBrush" Color="#000000" />
+          <SolidColorBrush x:Key="HoverBrush" Color="#33FFFFFF" />
+          <SolidColorBrush x:Key="LineBrush" Color="#66FFFFFF" />
+          <SolidColorBrush x:Key="GuideBrush" Color="#868686" />
+          <SolidColorBrush x:Key="TextBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="SecondaryBrush" Color="#B4B4B4" />
+          <SolidColorBrush x:Key="ActiveBrush" Color="#AAA4FF" />
+          <SolidColorBrush x:Key="WarningBrush" Color="#FFAE42" />
+          <SolidColorBrush x:Key="DangerBrush" Color="#FF7370" />
+          <SolidColorBrush x:Key="BandTextBrush" Color="#FFFF01" />
+          <SolidColorBrush x:Key="BandButtonBrush" Color="#FFFF01" />
+          <SolidColorBrush x:Key="RecordingBrush" Color="#FF5B5B" />
+          <SolidColorBrush x:Key="SegmentTextBrush" Color="#000000" />
+          <SolidColorBrush x:Key="RecordCardBrush" Color="#000000" />
+          <SolidColorBrush x:Key="RecordCardEdgeBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="SpotEdgeBrush" Color="#868686" />
+          <SolidColorBrush x:Key="ChosenTextBrush" Color="#000000" />
+          <!-- 水色の面に乗る文字とつまみは、黒にする -->
+          <SolidColorBrush x:Key="AccentButtonForeground" Color="#000000" />
+          <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#000000" />
+          <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#000000" />
+          <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="#000000" />
+          <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPointerOver" Color="#000000" />
+          <SolidColorBrush x:Key="ToggleSwitchKnobFillOnPressed" Color="#000000" />
+          <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#000000" />
+          <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedUnfocused" Color="#000000" />
+          <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="#000000" />
+          <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" Color="#000000" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#000000" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#1AEBFF" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedUnfocused" Color="#1AEBFF" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#1AEBFF" />
+          <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="#1AEBFF" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#FFFFFF" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -129,6 +186,8 @@
       </Setter>
     </Style>
 
+    <Style Selector="RadioButton.segment:checked"><Setter Property="Foreground" Value="{DynamicResource SegmentTextBrush}" /></Style>
+
     <!-- 上の段の、枠のない小さなボタン -->
     <Style Selector="Button.plain">
       <Setter Property="Background" Value="Transparent" />
@@ -146,15 +205,22 @@
       </Setter>
     </Style>
     <Style Selector="Button.plain:pointerover"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
+    <!-- 一番上の段 -->
+    <Style Selector="Border.band TextBlock.title"><Setter Property="Foreground" Value="{DynamicResource BandTextBrush}" /></Style>
+    <Style Selector="Border.band Button.plain"><Setter Property="Foreground" Value="{DynamicResource BandButtonBrush}" /></Style>
+    <Style Selector="Border.band local|Chevron"><Setter Property="Brush" Value="{DynamicResource BandButtonBrush}" /></Style>
     <Style Selector="Button.plain:disabled"><Setter Property="Opacity" Value="0.35" /></Style>
 
     <!-- 絞り込みの、丸いボタン -->
     <Style Selector="Button.chip">
       <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="CornerRadius" Value="13" />
+      <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Background="{TemplateBinding Background}" CornerRadius="13" Height="26" Padding="11,0">
+          <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}" Height="26" Padding="11,0">
             <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
           </Border>
         </ControlTemplate>
@@ -218,6 +284,37 @@
       <Setter Property="OffContent" Value="{x:Null}" />
       <Setter Property="MinWidth" Value="0" />
       <Setter Property="Margin" Value="0,-4" />
+    </Style>
+
+    <!-- ここから下は、ハイコントラストの時だけ（MainWindow に contrast の印が付く） -->
+    <Style Selector="Window.contrast Border.band">
+      <Setter Property="BorderBrush" Value="{DynamicResource PanelEdgeBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <Style Selector="Window.contrast TextBlock.section"><Setter Property="Foreground" Value="{DynamicResource BandTextBrush}" /></Style>
+    <Style Selector="Window.contrast Border.card">
+      <Setter Property="BorderBrush" Value="{DynamicResource PanelEdgeBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Window.contrast Border.well">
+      <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource GuideBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Window.contrast Border.segments">
+      <Setter Property="BorderBrush" Value="{DynamicResource PanelEdgeBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Window.contrast Button.chip">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="BorderBrush" Value="{DynamicResource GuideBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Window.contrast Border.item Button, Window.contrast Border.well Button, Window.contrast ComboBox">
+      <Setter Property="BorderBrush" Value="{DynamicResource GuideBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
     </Style>
   </Application.Styles>
 </Application>

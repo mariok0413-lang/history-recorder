@@ -156,7 +156,7 @@ private struct DayTab: View {
             .monospacedDigit().fixedSize()
             .padding(.horizontal, 9).padding(.vertical, 5)
             .frame(minWidth: 62)
-            .background(isSelected ? AnyShapeStyle(.tint.opacity(0.2)) : AnyShapeStyle(.primary.opacity(hovering ? 0.06 : 0)), in: .rect(cornerRadius: 10))
+            .chosenDay(isSelected, hovering: hovering, radius: 10)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -209,8 +209,8 @@ private struct CardView: View {
         }
         .padding(.horizontal, 13).padding(.vertical, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.primary.opacity(0.055), in: .rect(cornerRadius: 14))
-        .clipShape(.rect(cornerRadius: 14))
+        .surface(.primary.opacity(0.055), radius: 14, edge: .white)
+        .clipShape(.rect(cornerRadius: Contrast.radius(14)))
     }
 
     private var header: some View {
@@ -249,7 +249,7 @@ private struct SpotView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 9).padding(.vertical, 7)
-        .background(Color(nsColor: .windowBackgroundColor).opacity(0.75), in: .rect(cornerRadius: 10))
+        .surface(Color(nsColor: .windowBackgroundColor).opacity(0.75), radius: 10)
         .help(spot.detail.isEmpty ? spot.app : "\(spot.app)　\(spot.detail)")
         .accessibilityElement(children: .combine)
     }

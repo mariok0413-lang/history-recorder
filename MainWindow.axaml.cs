@@ -122,8 +122,7 @@ public partial class MainWindow : Window
             ToolTip.SetTip(PinButtonEl, _pinned ? "ピン留めを外す" : "ピン留め");
             // 固定中は Windows の強調色。赤は「記録中」だけに使う
             PinIconEl.Text = _pinned ? "\uE841" : "\uE718";
-            if (_pinned) PinIconEl.Foreground = AccentBrush();
-            else PinIconEl.ClearValue(TextBlock.ForegroundProperty);
+            PaintBand();
         };
         this.FindControl<Button>("SettingsButton")!.Click += (_, _) => ShowSettings();
         this.FindControl<Button>("SettingsBackButton")!.Click += (_, _) => CloseSettings();
@@ -172,7 +171,14 @@ public partial class MainWindow : Window
         // 枝を開いて中身が横に長くなったら、パネルを広げる
         HistoryTreeEl.RowsChanged += AdjustWidth;
         // 明るい・暗いが切り替わったら、コードで付けた色も付け直す
-        ActualThemeVariantChanged += (_, _) => { ShowRecordingState(); UpdateFilterButtons(); };
+        ActualThemeVariantChanged += (_, _) =>
+        {
+            ShowRecordingState();
+            UpdateFilterButtons();
+            PaintBand();
+            FilterClearButtonEl.Foreground = AccentBrush();
+        };
+        PaintBand();
         InitSettingsControls();
         InstallUiHooks();
         FilterClearButtonEl.Foreground = AccentBrush();
@@ -267,6 +273,15 @@ public partial class MainWindow : Window
         }
         ShowRecordingState();
         RecordingStateChanged?.Invoke();
+    }
+
+    /// <summary>一番上の段の、テーマで変わる所（下の余白と、ピン留めの色）。</summary>
+    private void PaintBand()
+    {
+        Classes.Set("contrast", App.IsContrast);
+        this.FindControl<Control>("TopBand")!.Margin = new Thickness(10, 10, 10, App.IsContrast ? 10 : 2);
+        if (_pinned) PinIconEl.Foreground = AccentBrush();
+        else PinIconEl.ClearValue(TextBlock.ForegroundProperty);
     }
 
     private void ShowRecordingState()
@@ -507,11 +522,13 @@ public partial class MainWindow : Window
         {
             button.ClearValue(BackgroundProperty);
             button.ClearValue(ForegroundProperty);
+            button.ClearValue(BorderBrushProperty);
             arrow.ClearValue(Chevron.BrushProperty);
             return;
         }
-        button.Background = AccentTintBrush();
-        button.Foreground = arrow.Brush = AccentBrush();
+        // ハイコントラストでは、面は黒いままで、枠と文字を黄色にする
+        button.Background = App.IsContrast ? Palette.Get("ChipBrush") : AccentTintBrush();
+        button.BorderBrush = button.Foreground = arrow.Brush = AccentBrush();
     }
 
     /// <summary>開いている選択リストのボタンの矢印を、上向きにする。</summary>
@@ -594,6 +611,7 @@ public partial class MainWindow : Window
     // ---------- 強調色 ----------
     internal static IBrush AccentBrush()
     {
+        if (App.IsContrast) return new SolidColorBrush(App.Yellow);
         var argb = Native.TryGetAccentArgb();
         if (argb is uint u)
         {
@@ -605,6 +623,7 @@ public partial class MainWindow : Window
 
     internal static IBrush AccentTintBrush()
     {
+        if (App.IsContrast) return new SolidColorBrush(App.Cyan);
         var argb = Native.TryGetAccentArgb();
         if (argb is uint u)
         {

@@ -19,10 +19,11 @@ struct SettingsView: View {
                     withAnimation(HistoryModel.spring) { controller.showsSettings = false }
                 }
                 .labelStyle(.iconOnly).buttonStyle(.borderless).help("戻る")
-                Text("設定").font(.headline)
+                Text("設定").font(.headline).title()
                 Spacer()
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
+            .band()
             Divider().opacity(0.5)
             Form {
                 Section("起動") {
@@ -36,25 +37,15 @@ struct SettingsView: View {
                     if loginFailed { warning("設定できませんでした。「アプリケーション」に入れてからお試しください") }
                 }
                 Section("外観") {
-                    Picker("テーマ", selection: $controller.theme) {
-                        ForEach(AppTheme.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
+                    Choice("テーマ", selection: $controller.theme, options: AppTheme.allCases, label: \.label)
                 }
                 Section("パネル") {
-                    Picker("表示位置", selection: $controller.position) {
-                        ForEach(PanelPosition.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
+                    Choice("表示位置", selection: $controller.position, options: PanelPosition.allCases, label: \.label)
                     Toggle("画面の端にマウスを当てて表示", isOn: Binding(get: { controller.side != .off }, set: { controller.side = $0 ? .right : .off }))
-                    Picker("表示までの時間", selection: $controller.delay) {
-                        ForEach(EdgeDelay.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
+                    Choice("表示までの時間", selection: $controller.delay, options: EdgeDelay.allCases, label: \.label)
                     .disabled(controller.side == .off)
-                    Picker("グループ化の間隔", selection: $model.interval) {
-                        ForEach(GroupInterval.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
-                    Picker("ショートカットキー", selection: $controller.hotKey) {
-                        ForEach(HotKeyChoice.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
+                    Choice("グループ化の間隔", selection: $model.interval, options: GroupInterval.allCases, label: \.label)
+                    Choice("ショートカットキー", selection: $controller.hotKey, options: HotKeyChoice.allCases, label: \.label)
                     if controller.hotKeyFailed { warning("このキーはほかのアプリで使用中です") }
                 }
                 Section {
@@ -96,9 +87,7 @@ struct SettingsView: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Section("保存") {
-                    Picker("古い記録を自動で削除", selection: Binding(get: { asking ?? options.retention }, set: { choose($0) })) {
-                        ForEach(RecordingOptions.Retention.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
+                    Choice("古い記録を自動で削除", selection: Binding(get: { asking ?? options.retention }, set: { choose($0) }), options: RecordingOptions.Retention.allCases, label: \.label)
                     if let asking {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("\(asking.span)より前の記録を削除します。この操作は元に戻せません。")
@@ -118,7 +107,6 @@ struct SettingsView: View {
                 }
                 UpdateSettings(updater: model.updater)
             }
-            .formStyle(.grouped)
             .scrollContentBackground(.hidden)
             .animation(HistoryModel.spring, value: asking)
             .animation(HistoryModel.spring, value: model.options.excludedApps)

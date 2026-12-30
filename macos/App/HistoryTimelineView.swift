@@ -110,7 +110,7 @@ private struct DayRow: View {
             }
             .padding(.horizontal, 8).padding(.vertical, 6)
             .foregroundStyle(day.count == 0 && !isSelected ? .secondary : .primary)
-            .background(isSelected ? AnyShapeStyle(.tint.opacity(0.2)) : AnyShapeStyle(.primary.opacity(hovering ? 0.06 : 0)), in: .rect(cornerRadius: 9))
+            .chosenDay(isSelected, hovering: hovering, radius: 9)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -319,14 +319,14 @@ private struct SlotCard: View {
             }
             if isPinned {
                 Button { model.reveal(slot) } label: { Text("ツリーで表示").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
+                    .prominent()
             } else {
                 Text(slot.events.count > limit ? "ほか\(slot.events.count - limit)件　クリックですべて表示" : "クリックで固定").font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(14)
-        .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: 13))
-        .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(.primary.opacity(0.16)) }
+        .background(Contrast.raised, in: .rect(cornerRadius: Contrast.radius(13)))
+        .overlay { RoundedRectangle(cornerRadius: Contrast.radius(13)).strokeBorder(.primary.opacity(Contrast.shared.isOn ? 1 : 0.16)) }
         .shadow(color: .black.opacity(0.28), radius: 12, y: 4)
     }
 
@@ -394,8 +394,8 @@ private struct Tight: LabelStyle {
 
 private struct Pointer: View {
     var body: some View {
-        Triangle().fill(Color(nsColor: .windowBackgroundColor))
-            .overlay { Triangle().stroke(.primary.opacity(0.16)) }
+        Triangle().fill(Contrast.raised)
+            .overlay { Triangle().stroke(.primary.opacity(Contrast.shared.isOn ? 1 : 0.16)) }
             .frame(width: 7, height: 14)
     }
 

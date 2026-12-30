@@ -97,7 +97,7 @@ struct UpdateNotice: View {
                         Text("アップデート中…").foregroundStyle(.secondary)
                     } else {
                         Button("あとで") { withAnimation(HistoryModel.spring) { updater.showsNotice = false } }
-                        Button("今すぐアップデート") { Task { await updater.install() } }.buttonStyle(.borderedProminent)
+                        Button("今すぐアップデート") { Task { await updater.install() } }.prominent()
                     }
                 }
                 if case .failed(let message) = updater.phase {
@@ -106,7 +106,7 @@ struct UpdateNotice: View {
             }
             .font(.callout)
             .padding(10)
-            .background(.tint.opacity(0.12), in: .rect(cornerRadius: 10))
+            .surface(.tint.opacity(0.12), radius: 10, edge: Contrast.yellow)
             .padding(.horizontal, 14).padding(.vertical, 6)
             .transition(.opacity)
         }

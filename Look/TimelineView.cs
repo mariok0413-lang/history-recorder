@@ -289,9 +289,10 @@ internal sealed class DayRow : Decorator
         _day.Text = $"{_item.Day.Day}日";
         _week.Text = Weekday(_item.Day);
         _count.Text = _item.Count == 0 ? "−" : $"{_item.Count:#,0}件";
-        _day.Foreground = _week.Foreground = _item.Count == 0 && !_item.IsShown ? Palette.Secondary : Palette.Text;
-        _count.Foreground = _item.IsShown ? Palette.Text : Palette.Secondary;
-        _bar.Set(_item.Share);
+        _day.Foreground = _week.Foreground = _item.IsShown ? Palette.Get("ChosenTextBrush") : _item.Count == 0 ? Palette.Secondary : Palette.Text;
+        _back.CornerRadius = new CornerRadius(App.IsContrast ? 4 : 8);
+        _count.Foreground = _item.IsShown ? Palette.Get("ChosenTextBrush") : Palette.Secondary;
+        _bar.Set(_item.Share, _item.IsShown && App.IsContrast);
         Paint();
     }
 
@@ -302,8 +303,12 @@ internal sealed class DayRow : Decorator
         private readonly Motion _share;
         public ShareBar() => _share = new Motion(this, 0, _ => InvalidateVisual());
 
-        public void Set(double share)
+        private bool _dark;
+
+        /// <summary>dark は、水色の面に乗るので黒くする時</summary>
+        public void Set(double share, bool dark)
         {
+            _dark = dark;
             _share.To(share, Spring.Standard);
             InvalidateVisual();
         }
@@ -312,7 +317,7 @@ internal sealed class DayRow : Decorator
         {
             context.DrawRectangle(Palette.Get("LineBrush"), null, new RoundedRect(new Rect(Bounds.Size), 2));
             var width = Bounds.Width * Math.Clamp(_share.Value, 0, 1);
-            if (width > 0) context.DrawRectangle(MainWindow.AccentBrush(), null, new RoundedRect(new Rect(0, 0, Math.Max(3, width), Bounds.Height), 2));
+            if (width > 0) context.DrawRectangle(_dark ? Brushes.Black : MainWindow.AccentBrush(), null, new RoundedRect(new Rect(0, 0, Math.Max(3, width), Bounds.Height), 2));
         }
     }
 }
@@ -624,7 +629,7 @@ internal sealed class SlotCard : Decorator
 
         Child = new Border
         {
-            Child = body, Padding = new Thickness(13, 11), CornerRadius = new CornerRadius(12), Background = Palette.Get("PanelBrush"),
+            Child = body, Padding = new Thickness(13, 11), CornerRadius = new CornerRadius(App.IsContrast ? 4 : 12), Background = Palette.Get("PanelBrush"),
             BorderBrush = Palette.Get("PanelEdgeBrush"), BorderThickness = new Thickness(1), BoxShadow = BoxShadows.Parse("0 4 18 0 #48000000")
         };
     }
