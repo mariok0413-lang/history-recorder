@@ -22,6 +22,8 @@ public static class Look {
   public static void Told() { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 500, out r); }
   public static void Click(int x, int y) { Move(x, y); Thread.Sleep(60); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
   public static void Drag(int x, int y, int to) { Move(x, y); Thread.Sleep(80); mouse_event(2, 0, 0, 0, IntPtr.Zero); for (var i = 1; i <= 12; i++) { Move(x + (to - x) * i / 12, y); Thread.Sleep(15); } mouse_event(4, 0, 0, 0, IntPtr.Zero); }
+  // トラックパッドの2本指スワイプの代わり。細かい横の動きを続けて送り、最後は勢いが弱まる形にする（向きは右が正）
+  public static void Swipe(int way, int down) { foreach (var d in new[] { 6, 14, 24, 34, 38, 36, 30, 26, 22, 18, 15, 12, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1 }) { if (down != 0) mouse_event(0x800, 0, 0, -d * down, IntPtr.Zero); if (way != 0) mouse_event(0x1000, 0, 0, d * way / (down == 0 ? 1 : 4), IntPtr.Zero); Thread.Sleep(14); } }
   public static void Wheel(int d) { mouse_event(0x800, 0, 0, d, IntPtr.Zero); }
   public static void Keys(params byte[] ks) { foreach (var k in ks) keybd_event(k, 0, 0, IntPtr.Zero); Array.Reverse(ks); foreach (var k in ks) keybd_event(k, 0, 2, IntPtr.Zero); }
   static Bitmap Grab() { var s = Screen; var w = Math.Min(s.Width, 1000); var b = new Bitmap(w, s.Height, PixelFormat.Format24bppRgb); using (var g = Graphics.FromImage(b)) g.CopyFromScreen(s.Right - w, 0, 0, 0, b.Size); return b; }
@@ -258,9 +260,21 @@ Press 'クリック 00:*閉じています'; [Look]::Film("$Out\73-open-card.png
 Press $name; Start-Sleep 1; [Look]::Shot("$Out\72-cards-day.png")
 [Look]::Move($right - 250, 500); 1..40 | % { [Look]::Wheel(-600); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\75-cards-scrolled.png"); $all = Find-Part '*貼り付け 2*'; if ($all) { Press '*→ 貼り付け 2*閉じています'; Start-Sleep 1; [Look]::Shot("$Out\75b-carried.png") }
 $r = Find-Part $name; [Look]::Move($right - 250, [int]($r.Y + 20)); 1..60 | % { [Look]::Wheel(-240); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\76-tabs-scrolled.png")
+# カードの上の左右スワイプで、1日ずつ動くか。縦に送っている時は動かないか
+Press $name; Start-Sleep 1; [Look]::Move($right - 250, 500); Start-Sleep -m 400
+$script:swipeFailed = 0
+function Day-Is($back, $what) { $d = $day.AddDays(-$back).ToString('yyyy/MM/dd'); $ok = $null -ne (Find-Part $d); if (-not $ok) { $script:swipeFailed++ }; "$(if ($ok) { 'OK' } else { 'NG' }) スワイプ $what → $d" | Tee-Object "$Out\log-c.txt" -Append | Out-Host }
+Day-Is 1 '始め'
+[Look]::Swipe(1, 0); [Look]::Shot("$Out\79-swiping.png"); Start-Sleep 1; Day-Is 2 '左へ1回（前の日）'
+[Look]::Swipe(-1, 0); Start-Sleep 1; Day-Is 1 '右へ1回（新しい日）'
+[Look]::Swipe(1, 0); [Look]::Swipe(1, 0); Start-Sleep 1; Day-Is 4 '左へ間を空けずに2回'
+[Look]::Swipe(1, 1); Start-Sleep 1; Day-Is 4 '下へ送りながら少し横'
+[Look]::Swipe(-1, 0); [Look]::Swipe(1, 0); Start-Sleep 1; Day-Is 4 '右へ送ってすぐ左へ'
+1..4 | % { [Look]::Swipe(-1, 0); Start-Sleep -m 700 }; Day-Is 0 '右へ4回（今日で止まる）'
 $r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 962); Start-Sleep 1; Set-Dark $true; Start-Sleep 1; [Look]::Shot("$Out\77-cards-wide-dark.png")
 [Look]::Keys(0x1B); Start-Sleep 1; Panel-Open; Start-Sleep 2; [Look]::Shot("$Out\78-cards-reopen.png")
 }
 "生きている：$(-not $app.HasExited)　メモリ：$([int]((Get-Process -Id $app.Id).WorkingSet64 / 1MB))MB" | Tee-Object "$Out\log.txt" -Append
 if ($app.HasExited) { throw '途中で落ちた' }
+if ($script:swipeFailed) { throw 'スワイプの確認に失敗' }
 Stop-Process -Id $app.Id

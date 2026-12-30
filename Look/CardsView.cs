@@ -26,6 +26,10 @@ public sealed class CardsView : UserControl
     private List<HistoryCard> _cards = new();
     private int _shown = Batch;
     private DateTime? _day;
+    private readonly DaySwipe _swipe = new();
+    private readonly TranslateTransform _shift = new();
+    private readonly Motion _slide;
+    private int _side = 1;
 
     public CardsView()
     {
@@ -52,10 +56,25 @@ public sealed class CardsView : UserControl
             _shown += Batch;
             Fill();
         };
+        // 日付を変えた時は、選んだタブのある側から入ってくる（新しい日付は左、前の日付は右）
+        var cards = new Panel { Background = Brushes.Transparent, ClipToBounds = true, Children = { _scroll, _empty } };
+        _scroll.RenderTransform = _shift;
+        _slide = new Motion(this, 1, at =>
+        {
+            _shift.X = 60 * _side * (1 - at);
+            _scroll.Opacity = Math.Clamp(at, 0, 1);
+        });
+        // 2本指の左右スワイプでも、日付を切り替える。縦に送る動きには触らない
+        cards.AddHandler(PointerWheelChangedEvent, (_, e) =>
+        {
+            var step = _swipe.Move(e.Delta.X, e.Delta.Y, Environment.TickCount64);
+            if (step != 0 && _days.Beside(step) is { } day) DayChosen?.Invoke(day);
+            if (_swipe.IsSideways == true) e.Handled = true;
+        }, RoutingStrategies.Tunnel);
         var body = new DockPanel();
         DockPanel.SetDock(_days, Dock.Top);
         DockPanel.SetDock(line, Dock.Top);
-        body.Children.AddRange(new Control[] { _days, line, new Panel { Children = { _scroll, _empty } } });
+        body.Children.AddRange(new Control[] { _days, line, cards });
         Content = body;
         ActualThemeVariantChanged += (_, _) =>
         {
@@ -69,6 +88,7 @@ public sealed class CardsView : UserControl
     internal void Show(IReadOnlyList<DayCount> days, List<HistoryCard> cards, DateTime day, string empty)
     {
         _days.Show(days, day);
+        var before = _day;
         if (_day != day.Date)
         {
             _day = day.Date;
@@ -82,6 +102,10 @@ public sealed class CardsView : UserControl
         _empty.Text = empty;
         _empty.IsVisible = cards.Count == 0;
         Fill();
+        if (before is not { } old || old == day.Date) return;
+        _side = day.Date > old ? -1 : 1;
+        _slide.Jump(0);
+        _slide.To(1, Spring.Standard);
     }
 
     /// <summary>変わっていないカードは、作り直さずにそのまま使う。</summary>

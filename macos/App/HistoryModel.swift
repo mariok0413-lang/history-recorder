@@ -60,6 +60,8 @@ final class HistoryModel {
     private(set) var days: [DayCount] = []
     private(set) var slots: [TimeSlot] = []
     private(set) var cards: [HistoryCard] = []
+    /// 今出ているカードの日付。読み終わるまでは前の日付のまま
+    private(set) var cardsDay = ""
     /// 棒を押して、開いたままにしている時間
     var pinnedSlot: Int?
     /// ツリーで見せたい見出し
@@ -371,7 +373,10 @@ final class HistoryModel {
             if isLoaded {
                 let span = appliedTimes.span(on: day)
                 if look == .timeline { slots = Timeline.slots(events, filter: filter, in: span, hours: counted.hours) }
-                if look == .cards { cards = Cards.build(events, filter: filter, in: span) }
+                if look == .cards {
+                    cards = Cards.build(events, filter: filter, in: span)
+                    cardsDay = dayID
+                }
             }
         }
         if let pinnedSlot, slots.first(where: { $0.start == pinnedSlot })?.events.isEmpty != false { self.pinnedSlot = nil }

@@ -12,9 +12,11 @@ function Press($process, $names) {
   $script:hit = $null
   $c = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $process
   $null = Wait-For 20 { foreach ($w in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $c)) { foreach ($e in $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) {
-    if ($names -contains $e.Current.Name -and $e.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and $e.Current.IsEnabled -and -not $e.Current.IsOffscreen) { $script:hit = $e; return $true } } }; $false }
+    if ($names -contains $e.Current.Name -and @([Windows.Automation.ControlType]::Button, [Windows.Automation.ControlType]::RadioButton) -contains $e.Current.ControlType -and $e.Current.IsEnabled -and -not $e.Current.IsOffscreen) { $script:hit = $e; return $true } } }; $false }
   if (-not $script:hit) { Say "NG ボタンが見つからない：$names"; Shot 'missing-button'; throw 'ボタンが見つからない' }
-  $script:hit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); $script:hit = $null
+  if ($script:hit.Current.ControlType -eq [Windows.Automation.ControlType]::RadioButton) { $script:hit.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select() }
+  else { $script:hit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+  $script:hit = $null
 }
 $dir = "$env:LOCALAPPDATA\Programs\HistoryRecorder"; $exe = "$dir\HistoryRecorder.exe"; $data = "$env:APPDATA\HistoryRecorder"
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\HistoryRecorder'

@@ -46,4 +46,22 @@ struct CardsTests {
     }
 
     @Test func badgeColorIsStable() { #expect(Cards.tint("Safari") == Cards.tint("Safari") && (0..<6).contains(Cards.tint("メモ"))) }
+
+    @Test func oneSwipeMovesOneDay() {
+        var swipe = DaySwipe()
+        var steps = (0..<30).compactMap { _ in swipe.move(x: -12, y: 1) }
+        #expect(steps == [1]) // 左へ動かすと、右隣のタブ（前の日）。続けて動かしても1日だけ
+        swipe.begin()
+        steps = (0..<30).compactMap { _ in swipe.move(x: 12, y: -1) }
+        #expect(steps == [-1])
+    }
+
+    @Test func verticalScrollNeverChangesTheDay() {
+        var swipe = DaySwipe()
+        #expect(swipe.move(x: 1, y: -10) == nil)
+        #expect((0..<30).compactMap { _ in swipe.move(x: -12, y: -3) }.isEmpty)
+        #expect(swipe.isSideways == false)
+        swipe.begin()
+        #expect(swipe.move(x: -30, y: 0) == nil) // 少し動かしただけでは変わらない
+    }
 }

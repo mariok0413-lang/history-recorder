@@ -4,28 +4,83 @@ import SwiftUI
 struct HistoryCardsView: View {
     let model: HistoryModel
     @State private var opened: Set<Int> = []
+    @State private var swipe = SwipeWatcher()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
             DayTabs(model: model)
             Divider().opacity(0.5)
-            if model.cards.isEmpty {
-                if model.isLoaded { NoRecords(model: model).frame(maxHeight: .infinity) } else { Spacer() }
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: 9, alignment: .top)], spacing: 9) {
-                        ForEach(model.cards) { card in
-                            CardView(card: card, isOpen: opened.contains(card.id), imageURL: model.imageURL) {
-                                withAnimation(HistoryModel.spring) { opened.formSymmetricDifference([card.id]) }
+            ZStack {
+                Color.clear
+                if model.cards.isEmpty {
+                    if model.isLoaded { NoRecords(model: model) }
+                } else {
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: 9, alignment: .top)], spacing: 9) {
+                            ForEach(model.cards) { card in
+                                CardView(card: card, isOpen: opened.contains(card.id), imageURL: model.imageURL) {
+                                    withAnimation(HistoryModel.spring) { opened.formSymmetricDifference([card.id]) }
+                                }
                             }
                         }
+                        .padding(12)
                     }
-                    .padding(12)
+                    .id(model.cardsDay) // 日付を変えたら、一番上から見せる
+                    .transition(slide)
                 }
-                .id(model.dayID) // 日付を変えたら、一番上から見せる
             }
+            .clipped()
+            .contentShape(.rect)
+            .onHover { swipe.isOn = $0 }
+            .onDisappear { swipe.isOn = false }
         }
         .onChange(of: model.dayID) { opened = [] }
+        .onAppear {
+            swipe.onSwipe = { [model] step in
+                guard let now = model.days.firstIndex(where: { $0.id == model.dayID }), model.days.indices.contains(now + step) else { return }
+                model.go(to: model.days[now + step].day)
+            }
+        }
+    }
+
+    /// 選んだタブのある側から入ってくる（新しい日付は左、前の日付は右）
+    private var slide: AnyTransition {
+        if reduceMotion { return .opacity }
+        let side: CGFloat = model.movingForward ? -1 : 1
+        return .asymmetric(insertion: .offset(x: 60 * side).combined(with: .opacity), removal: .opacity)
+    }
+}
+
+/// カードの上での、2本指の左右スワイプを見る。縦に送る動きには触らない。
+@MainActor
+private final class SwipeWatcher {
+    var onSwipe: (Int) -> Void = { _ in }
+    private var monitor: Any?
+    private var swipe = DaySwipe()
+
+    var isOn = false {
+        didSet {
+            guard isOn != oldValue else { return }
+            if isOn {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                    MainActor.assumeIsolated { self?.take(event) == true } ? nil : event
+                }
+            } else if let monitor {
+                NSEvent.removeMonitor(monitor)
+                self.monitor = nil
+            }
+        }
+    }
+
+    /// 横のスワイプとして受け取ったら true
+    private func take(_ event: NSEvent) -> Bool {
+        guard event.hasPreciseScrollingDeltas else { return false }
+        if event.phase.contains(.began) || event.phase.contains(.mayBegin) { swipe.begin() }
+        // 指を離した後の勢いでは、日付を変えない
+        guard event.momentumPhase.isEmpty else { return swipe.isSideways == true }
+        if let step = swipe.move(x: event.scrollingDeltaX, y: event.scrollingDeltaY) { onSwipe(step) }
+        return swipe.isSideways == true
     }
 }
 

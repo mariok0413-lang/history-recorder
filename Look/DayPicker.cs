@@ -78,6 +78,13 @@ internal sealed class DayPicker : ListBox
         }, DispatcherPriority.Background);
     }
 
+    /// <summary>表示中の日付から、タブをいくつか進んだ所の日付。端なら null。</summary>
+    public DateTime? Beside(int step)
+    {
+        var at = _days.FindIndex(d => d.IsShown) + step;
+        return _days.Any(d => d.IsShown) && at >= 0 && at < _days.Count ? _days[at].Day : null;
+    }
+
     private void Fill()
     {
         var wanted = _days.Take(_limit).ToList();
