@@ -90,7 +90,11 @@ public sealed class TimelineView : UserControl
             _filling = true;
             _list.SelectedItem = chosen;
             _filling = false;
-            if (chosen != null) _list.ScrollIntoView(chosen);
+            // パネルを出す前（見えていない間）に送ると、ほかの日付が並ばないままになるので、並べ終わってから送る
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_list.IsEffectivelyVisible && _list.SelectedItem is DayItem item) _list.ScrollIntoView(item);
+            }, DispatcherPriority.Background);
         }
 
         var moved = _graph.Day != day.Date;
@@ -310,9 +314,10 @@ internal sealed class SlotGraph : Control
         _grow = new Motion(this, 1, _ => InvalidateVisual());
         _fade = new Motion(this, 0, _ => InvalidateVisual());
         FocusAdorner = null;
-        AutomationProperties.SetName(this, "タイムライン");
-        AutomationProperties.SetAccessibilityView(this, AccessibilityView.Content);
+        AutomationProperties.SetName(this, "時刻ごとの記録");
     }
+
+    protected override Avalonia.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new Avalonia.Automation.Peers.ControlAutomationPeer(this);
 
     public event Action? HoverChanged;
     public event Action<int?>? Pressed;
@@ -368,7 +373,7 @@ internal sealed class SlotGraph : Control
         if (index == _hover) return;
         _hover = index;
         Light();
-        AutomationProperties.SetName(this, ShownIndex is { } i ? $"タイムライン {Slots[i].Label}、{Slots[i].Count}件" : "タイムライン");
+        AutomationProperties.SetName(this, ShownIndex is { } i ? $"時刻ごとの記録 {Slots[i].Label}、{Slots[i].Count}件" : "時刻ごとの記録");
         HoverChanged?.Invoke();
     }
 

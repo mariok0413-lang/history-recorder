@@ -71,6 +71,8 @@
     <!-- ツリー／タイムラインの切り替え。選んだ所の面は MainWindow.Motion.cs が滑らせる -->
     <Style Selector="RadioButton.segment">
       <Setter Property="MinWidth" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
       <Setter Property="Template">
         <ControlTemplate>
