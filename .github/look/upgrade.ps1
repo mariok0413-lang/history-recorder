@@ -3,7 +3,6 @@ param([string]$Old, [string]$New, [string]$Version, [string]$Out)
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
-Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class K { [DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, IntPtr e); public static void Keys(params byte[] ks) { foreach (var k in ks) keybd_event(k, 0, 0, IntPtr.Zero); Array.Reverse(ks); foreach (var k in ks) keybd_event(k, 0, 2, IntPtr.Zero); } }'
 $script:failed = 0
 function Say($t) { $t | Tee-Object "$Out\log.txt" -Append | Out-Host }
 function Check($name, $ok) { if ($ok) { Say "OK $name" } else { Say "NG $name"; $script:failed++ } }
@@ -45,7 +44,7 @@ Check '更新の前に、前の版が動いている' ((Running).Count -eq 1)
 
 # 3. アプリの中から更新した時と同じ形で、新しいインストーラーを動かす
 $p = Start-Process $New -ArgumentList '/update' -PassThru
-Start-Sleep 2; Shot '1-updating'
+foreach ($i in 1..6) { Start-Sleep -m 800; Shot "1-updating-$i" }
 Check '更新が終わり、新しい版が開く' (Wait-For 60 { $p.HasExited -and (Running).Count -eq 1 })
 Start-Sleep 4; Say "更新した後：$(Installed)"
 Check '本体の版' ((Installed) -like "$Version*")
@@ -54,7 +53,7 @@ Check '記録がそのまま' ((Get-FileHash $log).Hash -eq $logHash)
 Check '画像がそのまま' ((Get-FileHash "$data\img\s1.png").Hash -eq $imgHash)
 Check '自動起動がそのまま（ログインした時にパネルは出さない）' ((Auto) -eq "`"$exe`" /autostart")
 Check '古い本体が残っていない' (-not (Test-Path "$exe.old"))
-[K]::Keys(0x11, 0x12, 0x48); Start-Sleep 3; Shot '2-updated-panel'
+Shot '2-updated-panel' # 更新した後は、パネルが自動で開く
 # タイムラインに切り替えて、設定が保存し直される時に前の設定が残るか
 Press (Running)[0].Id @('タイムライン'); Start-Sleep 2; Shot '3-updated-timeline'
 $s = Get-Content "$data\settings.json" -Raw -Encoding UTF8 | ConvertFrom-Json
