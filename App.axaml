@@ -13,6 +13,7 @@
           <SolidColorBrush x:Key="PanelEdgeBrush" Color="#24000000" />
           <SolidColorBrush x:Key="CardBrush" Color="#F6F6F7" />
           <SolidColorBrush x:Key="ChipBrush" Color="#EDEDEF" />
+          <SolidColorBrush x:Key="ControlBrush" Color="#14000000" />
           <SolidColorBrush x:Key="HoverBrush" Color="#0F000000" />
           <SolidColorBrush x:Key="LineBrush" Color="#16000000" />
           <SolidColorBrush x:Key="GuideBrush" Color="#BDBDC2" />
@@ -28,6 +29,7 @@
           <SolidColorBrush x:Key="PanelEdgeBrush" Color="#2EFFFFFF" />
           <SolidColorBrush x:Key="CardBrush" Color="#29292B" />
           <SolidColorBrush x:Key="ChipBrush" Color="#323235" />
+          <SolidColorBrush x:Key="ControlBrush" Color="#1FFFFFFF" />
           <SolidColorBrush x:Key="HoverBrush" Color="#14FFFFFF" />
           <SolidColorBrush x:Key="LineBrush" Color="#1CFFFFFF" />
           <SolidColorBrush x:Key="GuideBrush" Color="#5C5C61" />
@@ -151,6 +153,18 @@
       <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- 設定のボタンとプルダウンは、枠を付けず、薄い色の面だけにする -->
+    <Style Selector="Border.item Button, Border.well Button">
+      <Setter Property="Background" Value="{DynamicResource ControlBrush}" />
+      <Setter Property="Padding" Value="12,5" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="Background" Value="{DynamicResource ControlBrush}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Padding" Value="10,4,0,4" />
     </Style>
 
     <!-- 「オン／オフ」の文字は出さず、つまみだけにする -->

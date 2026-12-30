@@ -160,7 +160,7 @@ public static class OpVisuals
         EventKind.Copy => "\uE8C8",    // 重なった紙
         EventKind.Cut => "\uE8C6",     // はさみ
         EventKind.Paste => "\uE77F",   // クリップボード
-        EventKind.DragDrop => "\uE929", // 手
+        EventKind.DragDrop => "\uE7C9", // 指を伸ばした手（E929 は Windows 11 ではペンの絵になる）
         _ => ""
     };
 

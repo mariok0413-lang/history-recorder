@@ -311,12 +311,23 @@ public partial class MainWindow : Window
         var wasOpen = _isOpen;
         if (!wasOpen) ShowPanel(OpenMode.Manual);
         _settingsOpen = true;
-        if (wasOpen) _page.To(1, Spring.Standard);
-        else _page.Jump(1);
         LoadSettingsControls();
         // 開くキーの競合の知らせは、登録が終わってから確かめる
         // （起動直後は、まだ登録の途中かもしれないため）
         HotkeyWarnTextEl.IsVisible = Hotkey.Conflict;
+        if (!wasOpen)
+        {
+            _page.Jump(1);
+            return;
+        }
+        // 設定の部品は初めて出す時に作られるので、見えないまま先に並べておく（動きの頭が飛ばないように）
+        if (!SettingsViewEl.IsVisible)
+        {
+            SettingsViewEl.Opacity = 0;
+            SettingsViewEl.IsVisible = true;
+            UpdateLayout();
+        }
+        _page.To(1, Spring.Standard);
     }
 
     private void CloseSettings()

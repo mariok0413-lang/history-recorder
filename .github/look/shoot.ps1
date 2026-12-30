@@ -13,7 +13,9 @@ public static class Look {
   [DllImport("user32.dll")] static extern bool SystemParametersInfoW(uint a, uint p, IntPtr v, uint f);
   public static void Prepare() { SetProcessDPIAware(); SystemParametersInfoW(0x1043, 0, (IntPtr)1, 0); }
   public static Rectangle Screen { get { return System.Windows.Forms.Screen.PrimaryScreen.Bounds; } }
-  public static void Move(int x, int y) { SetCursorPos(x, y); mouse_event(1, 0, 0, 0, IntPtr.Zero); }
+  public static void Move(int x, int y) { SetCursorPos(x - 3, y); Thread.Sleep(20); mouse_event(1, 1, 0, 0, IntPtr.Zero); Thread.Sleep(20); mouse_event(1, 1, 0, 0, IntPtr.Zero); SetCursorPos(x, y); }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(IntPtr w, uint m, IntPtr p, string l, uint f, uint t, out IntPtr r);
+  public static void Told() { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 500, out r); }
   public static void Click(int x, int y) { Move(x, y); Thread.Sleep(60); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
   public static void Wheel(int d) { mouse_event(0x800, 0, 0, d, IntPtr.Zero); }
   public static void Keys(params byte[] ks) { foreach (var k in ks) keybd_event(k, 0, 0, IntPtr.Zero); Array.Reverse(ks); foreach (var k in ks) keybd_event(k, 0, 2, IntPtr.Zero); }
@@ -69,6 +71,7 @@ function Set-Dark($on) {
   $k = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
   if (-not (Test-Path $k)) { New-Item $k -Force | Out-Null }
   Set-ItemProperty $k AppsUseLightTheme ([int](-not $on)) -Type DWord
+  [Look]::Told()
 }
 $right = $screen.Right; $x = $right - 12
 function Panel-Open { [Look]::Keys(0x11, 0x12, 0x48) }
@@ -109,8 +112,11 @@ Set-Dark $true
 Panel-Open; Start-Sleep 2; [Look]::Shot("$Out\15-dark.png")
 Press '設定'; Start-Sleep 1; [Look]::Shot("$Out\16-dark-settings.png"); Press '戻る'; Start-Sleep 1
 [Look]::Keys(0x1B); Start-Sleep 1
-[Look]::Move($screen.Right - 1, 400); [Look]::Film("$Out\17-edge.png", 18, 60); Start-Sleep 1
+[Look]::Move(200, 400); Start-Sleep -m 400; [Look]::Move($screen.Right - 1, 400); [Look]::Film("$Out\17-edge.png", 18, 60); Start-Sleep 1
 [Look]::Move(100, 400); [Look]::Film("$Out\18-leave.png", 12, 60)
+Panel-Open; Start-Sleep 1
+# 途中で何度も切り替えても、最後の形に落ち着くか
+1..5 | % { Panel-Open; Start-Sleep -m 120 }; Start-Sleep 1; [Look]::Shot("$Out\19-after-flips.png"); Panel-Open; Start-Sleep 1; [Look]::Shot("$Out\20-after-flips2.png")
 "生きている：$(-not $app.HasExited)　メモリ：$([int]((Get-Process -Id $app.Id).WorkingSet64 / 1MB))MB" | Tee-Object "$Out\log.txt" -Append
 if ($app.HasExited) { throw '途中で落ちた' }
 Stop-Process -Id $app.Id
