@@ -307,6 +307,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource PanelEdgeBrush}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
+    <Style Selector="Window.contrast RadioButton.segment:checked"><Setter Property="FontWeight" Value="SemiBold" /></Style>
     <Style Selector="Window.contrast Button.chip">
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="BorderBrush" Value="{DynamicResource GuideBrush}" />
