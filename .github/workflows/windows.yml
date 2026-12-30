@@ -67,7 +67,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download v1.0.1 --pattern HistoryRecorder-Setup.exe --dir old
-          if ($LASTEXITCODE) { throw '前の版を取れない' }
+          if ($LASTEXITCODE) { throw 'download failed' }
           $v = ([xml](Get-Content HistoryRecorder.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
           .\.github\look\upgrade.ps1 -Old "$PWD\old\HistoryRecorder-Setup.exe" -New "$PWD\built\setup\HistoryRecorder-Setup.exe" -Version "$v" -Out "$PWD\shots"
       - name: 除外したアプリが写らないか確かめる
