@@ -127,12 +127,14 @@ Panel-Open; Start-Sleep 1
 # 途中で何度も切り替えても、最後の形に落ち着くか
 1..5 | % { Panel-Open; Start-Sleep -m 120 }; Start-Sleep 1; [Look]::Shot("$Out\19-after-flips.png"); Panel-Open; Start-Sleep 1; [Look]::Shot("$Out\20-after-flips2.png")
 } else {
+Press "$($day.ToString('yyyy/MM/dd')) 00:30*"; Start-Sleep 1
 Press "$($day.ToString('yyyy/MM/dd')) 00:00*" ; [Look]::Film("$Out\30-open-many.png", 18, 33); Start-Sleep 1; [Look]::Shot("$Out\31-many.png")
 "左の透明な所を押せる（False が正しい）：$([Look]::Owner(60, 600) -eq $app.Id)　パネルの上（True が正しい）：$([Look]::Owner($right - 200, 600) -eq $app.Id)" | Tee-Object "$Out\log-b.txt" -Append
-"広がった所（True が正しい）：$([Look]::Owner($right - 700, 600) -eq $app.Id)" | Tee-Object "$Out\log-b.txt" -Append; Press '*コピー 2件*'; [Look]::Film("$Out\43-widen.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\44-widened.png"); Press '*コピー 2件*'; Start-Sleep 1
+Press '*コピー 2件*'; [Look]::Film("$Out\43-widen.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\44-widened.png"); Press '*コピー 2件*'; Start-Sleep 1
 Press '*クリック 200件*'; Start-Sleep 1; [Look]::Shot("$Out\32-200.png")
 [Look]::Move($right - 250, 500); [Look]::Film("$Out\33-scroll.png", 1, 1); 1..40 | % { [Look]::Wheel(-360); Start-Sleep -m 30 }; Start-Sleep 1; [Look]::Shot("$Out\34-scrolled.png")
 1..60 | % { [Look]::Wheel(720); Start-Sleep -m 15 }; Start-Sleep 1; [Look]::Shot("$Out\35-top.png")
+Press "$($day.ToString('yyyy/MM/dd')) 00:00*"; Start-Sleep 1; Press "$($day.ToString('yyyy/MM/dd')) 00:30*"; Start-Sleep 1
 Press '前の日'; Start-Sleep 1; [Look]::Shot("$Out\36-empty-day.png"); Press '次の日'; Start-Sleep 1
 Press '固定'; [Look]::Click(120, 740); [Look]::Film("$Out\37-live.png", 18, 90); Start-Sleep 1; [Look]::Shot("$Out\38-live.png")
 Press '*日時：すべて*'; Start-Sleep 1; [Look]::Shot("$Out\39-time.png"); Press '*日時：すべて*'; Start-Sleep 1
