@@ -31,7 +31,7 @@
                       <TextBlock x:Name="RecordStateText" Text="記録中" Foreground="{DynamicResource RecordingBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
-                  <Button x:Name="PinButton" Classes="plain" ToolTip.Tip="固定" AutomationProperties.Name="固定">
+                  <Button x:Name="PinButton" Classes="plain" ToolTip.Tip="ピン留め" AutomationProperties.Name="ピン留め">
                     <TextBlock x:Name="PinIcon" Classes="icon" Text="&#xE718;" FontSize="15" />
                   </Button>
                   <Button x:Name="SettingsButton" Classes="plain" ToolTip.Tip="設定" AutomationProperties.Name="設定">
@@ -165,7 +165,7 @@
                         <ComboBoxItem Content="10分" />
                         <ComboBoxItem Content="30分" />
                       </ComboBox>
-                      <TextBlock Text="まとめる時間" />
+                      <TextBlock Text="グループ化の間隔" />
                     </DockPanel>
                   </Border>
                   <Border Classes="item">
@@ -212,7 +212,7 @@
                   <Border Classes="item">
                     <DockPanel>
                       <ToggleSwitch x:Name="RecordAllClicksSwitch" DockPanel.Dock="Right" />
-                      <TextBlock Text="ボタン以外のクリックも記録" />
+                      <TextBlock Text="すべてのクリックを記録" />
                     </DockPanel>
                   </Border>
                   <Border Classes="item">
@@ -262,7 +262,7 @@
                   <Border Classes="item">
                     <DockPanel>
                       <Button x:Name="EraseOpenButton" DockPanel.Dock="Right" Content="選択" CornerRadius="6" />
-                      <TextBlock Text="履歴をまとめて削除" />
+                      <TextBlock Text="履歴の一括削除" />
                     </DockPanel>
                   </Border>
                   <local:Fold x:Name="ErasePanel"><Border Classes="well" Margin="0,2,0,10">
@@ -340,7 +340,7 @@
                   <Border Classes="item">
                     <DockPanel>
                       <Button x:Name="UpdateCheckButton" DockPanel.Dock="Right" Content="アップデートを確認" CornerRadius="6" />
-                      <TextBlock Text="新しいバージョン" />
+                      <TextBlock Text="利用可能なアップデート" />
                     </DockPanel>
                   </Border>
                   <TextBlock x:Name="UpdateStatusText" Classes="note" IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0,0,0,10" />

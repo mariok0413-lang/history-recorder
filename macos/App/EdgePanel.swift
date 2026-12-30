@@ -342,10 +342,10 @@ private struct EdgePanelView: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .help(model.isRecording ? "記録を停止" : "記録を開始")
-            Button("固定", systemImage: controller.isPinned ? "pin.fill" : "pin") { controller.isPinned.toggle() }
+            Button("ピン留め", systemImage: controller.isPinned ? "pin.fill" : "pin") { controller.isPinned.toggle() }
                 .foregroundStyle(controller.isPinned ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .help(controller.isPinned ? "固定を解除" : "パネルを固定（外をクリックしても閉じない）")
-                .accessibilityValue(controller.isPinned ? "固定中" : "")
+                .help(controller.isPinned ? "ピン留めを外す" : "ピン留め")
+                .accessibilityValue(controller.isPinned ? "ピン留め中" : "")
             Button("設定", systemImage: "gearshape") { withAnimation(HistoryModel.spring) { controller.showsSettings = true } }
                 .help("設定")
         }

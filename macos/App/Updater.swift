@@ -141,7 +141,7 @@ struct UpdateSettings: View {
                     if let update = updater.available {
                         Text("アップデートが入手可能：\(update.version.description)")
                     } else {
-                        Text(updater.phase == .latest ? "最新です" : "新しいバージョン")
+                        Text(updater.phase == .latest ? "最新です" : "利用可能なアップデート")
                     }
                 }
             }

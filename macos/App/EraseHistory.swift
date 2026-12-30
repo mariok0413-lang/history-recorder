@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 設定の「履歴をまとめて削除」。アプリ・操作・期間を選び、件数を見てから消す。
+/// 設定の「履歴の一括削除」。アプリ・操作・期間を選び、件数を見てから消す。
 struct EraseHistory: View {
     let model: HistoryModel
     @State private var step = Step.closed
@@ -29,7 +29,7 @@ struct EraseHistory: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            LabeledContent("履歴をまとめて削除") {
+            LabeledContent("履歴の一括削除") {
                 if case .closed = step { Button("選択") { open() } }
                 if case .done = step { Button("選択") { open() } }
             }

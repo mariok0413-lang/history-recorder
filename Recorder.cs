@@ -80,7 +80,7 @@ public sealed class Recorder : IDisposable
 
     private const string OwnProcess = "HistoryRecorder";
 
-    /// <summary>「ボタン以外のクリックも記録」が切の時に記録する部品の種類。</summary>
+    /// <summary>「すべてのクリックを記録」が切の時に記録する部品の種類。</summary>
     private static readonly HashSet<string> ClickableTypes = new()
     {
         "Button", "Hyperlink", "ListItem", "MenuItem", "TabItem",

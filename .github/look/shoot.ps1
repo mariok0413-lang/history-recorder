@@ -136,7 +136,7 @@ Press '*クリック 200件*'; Start-Sleep 1; [Look]::Shot("$Out\32-200.png")
 1..60 | % { [Look]::Wheel(720); Start-Sleep -m 15 }; Start-Sleep 1; [Look]::Shot("$Out\35-top.png")
 Press "$($day.ToString('yyyy/MM/dd')) 00:00*"; Start-Sleep 1; Press "$($day.ToString('yyyy/MM/dd')) 00:30*"; Start-Sleep 1
 Press '前の日'; Start-Sleep 1; [Look]::Shot("$Out\36-empty-day.png"); Press '次の日'; Start-Sleep 1
-Press '固定'; [Look]::Click(120, 740); [Look]::Film("$Out\37-live.png", 18, 90); Start-Sleep 1; [Look]::Shot("$Out\38-live.png")
+Press 'ピン留め'; [Look]::Click(120, 740); [Look]::Film("$Out\37-live.png", 18, 90); Start-Sleep 1; [Look]::Shot("$Out\38-live.png")
 Press '*日時：すべて*'; Start-Sleep 1; [Look]::Shot("$Out\39-time.png"); Press '*日時：すべて*'; Start-Sleep 1
 Press '*操作：すべて*'; Start-Sleep 1; Press 'コピー'; Start-Sleep 1; [Look]::Shot("$Out\40-filtered.png"); Press '解除'; Start-Sleep 1; [Look]::Shot("$Out\41-cleared.png")
 Press '記録中*'; Start-Sleep 1; [Look]::Shot("$Out\42-paused.png")

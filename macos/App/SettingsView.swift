@@ -41,7 +41,7 @@ struct SettingsView: View {
                         ForEach(EdgeDelay.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     .disabled(controller.side == .off)
-                    Picker("まとめる時間", selection: $model.interval) {
+                    Picker("グループ化の間隔", selection: $model.interval) {
                         ForEach(GroupInterval.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     Picker("ショートカットキー", selection: $controller.hotKey) {
@@ -62,7 +62,7 @@ struct SettingsView: View {
                         }
                     }
                     Toggle("クリック", isOn: $options.clicks)
-                    Toggle("ボタン以外のクリックも記録", isOn: $options.allClicks).disabled(!options.clicks)
+                    Toggle("すべてのクリックを記録", isOn: $options.allClicks).disabled(!options.clicks)
                     Toggle("ドラッグ&ドロップ", isOn: $options.drags)
                     LabeledContent("除外するアプリ") {
                         Menu("追加") {

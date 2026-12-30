@@ -113,7 +113,7 @@ struct RowWidths {
     /// 1行で書いた時の長さ
     static func length(_ text: String) -> CGFloat { size(text, body) + 1 }
 
-    private static func window(_ event: HistoryEvent, _ title: String) -> String { MemberView.window(event, title).map { "ウインドウ：\($0)" } ?? "" }
+    private static func window(_ event: HistoryEvent, _ title: String) -> String { MemberView.window(event, title).map { "ウィンドウ：\($0)" } ?? "" }
 
     private static func size(_ text: String, _ font: NSFont) -> CGFloat {
         // 上限の幅を超える長さは測っても変わらないので、頭の方だけ見る
@@ -307,7 +307,7 @@ private struct MemberView: View {
                         Button(showsAll ? "一部を表示" : "すべて表示") { withAnimation(HistoryModel.spring) { showsAll.toggle() } }
                             .buttonStyle(.link)
                     }
-                    if let window = Self.window(event, window) { PlaceLine(label: "ウインドウ：", text: window, limit: 2) }
+                    if let window = Self.window(event, window) { PlaceLine(label: "ウィンドウ：", text: window, limit: 2) }
                     if let place = event.place { PlaceLine(label: place.label, text: place.text, limit: showsAll ? nil : 8) }
                 }
                 .textSelection(.enabled)

@@ -112,7 +112,7 @@ public partial class MainWindow : Window
         PinButtonEl.Click += (_, _) =>
         {
             _pinned = !_pinned;
-            ToolTip.SetTip(PinButtonEl, _pinned ? "固定を解除" : "固定");
+            ToolTip.SetTip(PinButtonEl, _pinned ? "ピン留めを外す" : "ピン留め");
             // 固定中は Windows の強調色。赤は「記録中」だけに使う
             PinIconEl.Text = _pinned ? "\uE841" : "\uE718";
             if (_pinned) PinIconEl.Foreground = AccentBrush();
@@ -935,7 +935,7 @@ public partial class MainWindow : Window
         }
     }
 
-    // ---------- 履歴をまとめて削除 ----------
+    // ---------- 履歴の一括削除 ----------
     private void InitEraseControls()
     {
         this.FindControl<Button>("EraseOpenButton")!.Click += async (_, _) =>
