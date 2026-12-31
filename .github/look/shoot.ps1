@@ -263,7 +263,7 @@ function Check($what, $ok) { if (-not $ok) { $script:reviewFailed++ }; "$(if ($o
 function Has($name) { $null -ne (Find-Part $name) }
 function Saved { Get-Content "$root\settings.json" -Raw }
 function Again { Stop-Process $app -Force; Start-Sleep 1; $script:app = Start-Process $Exe -PassThru; Start-Sleep 5 }
-Check '40日使うと案内が出る' (Has '使い始めて1か月が経ちました')
+Check '40日使うと案内が出る' (Has 'インストールから1か月が経過しました')
 Check '使い始めた日は、いちばん古い記録の日' ((Saved) -match "`"FirstUse`":\s*`"$($first.ToString('yyyy-MM-dd'))`"")
 Press 'レビュー' 0; [Look]::Film("$Out\r1-open.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\r2-empty.png")
 Check 'レビューの画面が開く' (Has '評価')
@@ -280,21 +280,21 @@ Check '200文字を超えると知らせる' ((Has '*200文字以内で入力し
 Press '送信'; Start-Sleep 2; [Look]::Shot("$Out\r6-refused.png")
 Check '断られた時は、書いた物を残して知らせる' ((Has '*送信できませんでした。あとでやり直してください') -and (Has '16／200文字'))
 Press '送信'; [Look]::Film("$Out\r7-sending.png", 12, 60); Start-Sleep 2; [Look]::Shot("$Out\r8-thanks.png")
-Check 'お礼が出て、案内は消える' ((Has 'ご協力ありがとうございました*') -and -not (Has '使い始めて1か月が経ちました'))
+Check 'お礼が出て、案内は消える' ((Has 'ご協力ありがとうございました*') -and -not (Has 'インストールから1か月が経過しました'))
 $sent = @(Get-Content "$Out\received.txt" -Encoding UTF8 | ConvertFrom-Json)
 Check '届いた中身' ($sent.Count -eq 2 -and $sent[1].app -eq 'History Recorder' -and $sent[1].stars -eq 4 -and $sent[1].kind -eq '要望' -and $sent[1].message -match "^色ごとに絞り込みたい`n2行目`na$" -and $sent[1].months -eq 1 -and @($sent[1].PSObject.Properties).Count -eq 5)
 Press 'レビュー'; Start-Sleep 1; Check '送った後は空に戻る' (Has '0／200文字'); Check 'お礼は開き直すと消える' (-not (Has 'ご協力ありがとうございました*'))
 Press '戻る'; Start-Sleep 1; Press '設定'; Start-Sleep 1; Check '設定も開ける' ((Has 'テーマ') -and -not (Has '評価')); Press '戻る'; Start-Sleep 1
-Again; Check '起動し直しても、案内はもう出ない' (-not (Has '使い始めて1か月が経ちました'))
+Again; Check '起動し直しても、案内はもう出ない' (-not (Has 'インストールから1か月が経過しました'))
 # 閉じた時
 Stop-Process $app -Force; Start-Sleep 1; [IO.File]::WriteAllText("$root\settings.json", '{"Theme":"Contrast","FirstRunNoticeShown":true}'); $app = Start-Process $Exe -PassThru; Start-Sleep 5
 [Look]::Shot("$Out\r9-contrast-notice.png"); Press 'レビュー'; Start-Sleep 1; Press '星5つ'; Press '感想'; Start-Sleep 1; [Look]::Shot("$Out\r10-contrast.png")
-Press '戻る' 0; Start-Sleep 1; Check '戻っただけなら、案内は残る' (Has '使い始めて1か月が経ちました')
-Press '閉じる'; Start-Sleep 1; [Look]::Shot("$Out\r11-dismissed.png"); Check '閉じると、今後表示しないと伝える' ((Has 'この案内は今後表示されません*') -and -not (Has '使い始めて1か月が経ちました'))
-Again; Check '閉じた後は、もう出ない' (-not (Has '使い始めて1か月が経ちました')); Check 'レビューはいつでも開ける' (Has 'レビュー')
+Press '戻る' 0; Start-Sleep 1; Check '戻っただけなら、案内は残る' (Has 'インストールから1か月が経過しました')
+Press '閉じる'; Start-Sleep 1; [Look]::Shot("$Out\r11-dismissed.png"); Check '閉じると、今後表示しないと伝える' ((Has 'この案内は今後表示されません*') -and -not (Has 'インストールから1か月が経過しました'))
+Again; Check '閉じた後は、もう出ない' (-not (Has 'インストールから1か月が経過しました')); Check 'レビューはいつでも開ける' (Has 'レビュー')
 # 使い始めて27日
 Stop-Process $app -Force; Start-Sleep 1; [IO.File]::WriteAllText("$root\settings.json", "{`"Theme`":`"Dark`",`"FirstRunNoticeShown`":true,`"FirstUse`":`"$($day.AddDays(-27).ToString('yyyy-MM-dd'))`"}"); $app = Start-Process $Exe -PassThru; Start-Sleep 5
-Check '1か月たつまでは出ない' (-not (Has '使い始めて1か月が経ちました')); Press 'レビュー'; Start-Sleep 1; Press '星3つ'; Start-Sleep 1; [Look]::Shot("$Out\r12-dark.png")
+Check '1か月たつまでは出ない' (-not (Has 'インストールから1か月が経過しました')); Press 'レビュー'; Start-Sleep 1; Press '星3つ'; Start-Sleep 1; [Look]::Shot("$Out\r12-dark.png")
 try { Invoke-WebRequest 'http://localhost:8765/quit' -UseBasicParsing | Out-Null } catch {} # 待っている途中は Stop-Job では止まらない
 } elseif ($Part -eq 'a') {
 Press 'explorer*'; Start-Sleep 1; Press 'explorer*'; [Look]::Film("$Out\04-open-branch.png", 12, 40); Start-Sleep 1

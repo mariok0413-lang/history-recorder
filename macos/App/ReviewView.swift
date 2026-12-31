@@ -97,7 +97,7 @@ struct ReviewNotice: View {
         Group {
             if desk.showsNotice {
                 VStack(alignment: .leading, spacing: 6) {
-                    Label("使い始めて1か月が経ちました", systemImage: "star.bubble.fill").fontWeight(.semibold)
+                    Label("インストールから1か月が経過しました", systemImage: "star.bubble.fill").fontWeight(.semibold)
                     HStack(spacing: 8) {
                         Text("1か月使った感想をお聞かせください。")
                         Spacer(minLength: 0)

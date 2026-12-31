@@ -128,7 +128,7 @@
               <local:Fold x:Name="ReviewBanner">
                 <Border Classes="well" Margin="16,0,16,10">
                   <StackPanel Spacing="4">
-                    <TextBlock Text="使い始めて1か月が経ちました" FontWeight="SemiBold" />
+                    <TextBlock Text="インストールから1か月が経過しました" FontWeight="SemiBold" />
                     <DockPanel>
                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
                         <Button x:Name="ReviewNoticeCloseButton" Content="閉じる" CornerRadius="6" />
