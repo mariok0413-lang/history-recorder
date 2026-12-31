@@ -51,6 +51,9 @@ public sealed record Review(int Stars, string Kind, string Message, int Months)
         return Math.Max(0, months);
     }
 
+    /// <summary>感想をお願いする案内を出す時期か（使い始めてから2週間。画面では「半月」と書く）。</summary>
+    public static bool IsNoticeDue(DateTime start, DateTime now) => (now.Date - start.Date).Days >= 14;
+
     /// <summary>使い始めた日。前からある記録の方が古ければ、そちらにする。</summary>
     public static DateTime FirstDay(DateTime? saved, DateTime? oldestLog, DateTime now) =>
         (saved ?? (oldestLog is { } old && old < now ? old : now)).Date;

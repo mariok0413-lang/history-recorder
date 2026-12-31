@@ -56,9 +56,9 @@ public static class AppSettings
     public static DateTime LastUpdateCheckUtc { get; private set; } = DateTime.MinValue;
 
     // レビュー
-    /// <summary>使い始めた日。1か月後の案内と、レビューに添える使用期間に使う。</summary>
+    /// <summary>使い始めた日。2週間後の案内と、レビューに添える使用期間に使う。</summary>
     public static DateTime? FirstUse { get; private set; }
-    /// <summary>1か月後の案内に答えたか。答えたら、二度と出さない。</summary>
+    /// <summary>2週間後の案内に答えたか。答えたら、二度と出さない。</summary>
     public static bool ReviewNoticeDone { get; private set; }
 
     // 記録する物

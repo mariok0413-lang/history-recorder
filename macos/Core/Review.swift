@@ -40,6 +40,11 @@ struct Review: Encodable, Equatable, Sendable {
         max(0, calendar.dateComponents([.month], from: start, to: now).month ?? 0)
     }
 
+    /// 感想をお願いする案内を出す時期か（使い始めてから2週間。画面では「半月」と書く）
+    static func isNoticeDue(from start: Date, to now: Date, calendar: Calendar = .current) -> Bool {
+        (calendar.dateComponents([.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: now)).day ?? 0) >= 14
+    }
+
     /// 使い始めた日。前からある記録の方が古ければ、そちらにする
     static func firstDay(saved: Date?, oldestLog: Date?, now: Date) -> Date { saved ?? min(oldestLog ?? now, now) }
 }

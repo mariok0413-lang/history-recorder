@@ -124,17 +124,17 @@
                   </DockPanel>
                 </Border>
               </local:Fold>
-              <!-- 使い始めて1か月の案内（一度だけ）と、その答え -->
+              <!-- 使い始めて2週間の案内（一度だけ）と、その答え -->
               <local:Fold x:Name="ReviewBanner">
                 <Border Classes="well" Margin="16,0,16,10">
                   <StackPanel Spacing="4">
-                    <TextBlock Text="インストールから1か月が経過しました" FontWeight="SemiBold" />
+                    <TextBlock Text="インストールから半月が経過しました" FontWeight="SemiBold" />
                     <DockPanel>
                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
                         <Button x:Name="ReviewNoticeCloseButton" Content="閉じる" CornerRadius="6" />
                         <Button x:Name="ReviewNoticeOpenButton" Classes="accent" Content="レビュー" CornerRadius="6" />
                       </StackPanel>
-                      <TextBlock Text="1か月使った感想をお聞かせください。" VerticalAlignment="Center" TextWrapping="Wrap" />
+                      <TextBlock Text="半月使った感想をお聞かせください。" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </DockPanel>
                   </StackPanel>
                 </Border>

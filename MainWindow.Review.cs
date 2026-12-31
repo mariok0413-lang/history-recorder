@@ -3,7 +3,7 @@ using Avalonia.Media;
 
 namespace HistoryRecorder;
 
-/// <summary>レビューの画面と、使い始めて1か月後に一度だけ出す案内（Mac版の ReviewView.swift と同じ）。</summary>
+/// <summary>レビューの画面と、使い始めて2週間後に一度だけ出す案内（Mac版の ReviewView.swift と同じ）。</summary>
 public partial class MainWindow
 {
     private int _stars;
@@ -85,7 +85,7 @@ public partial class MainWindow
             AppSettings.SetFirstUse(Review.FirstDay(null, oldest == null ? null
                 : DateTime.Parse(Path.GetFileNameWithoutExtension(oldest), System.Globalization.CultureInfo.InvariantCulture), DateTime.Now));
         }
-        if (Review.IsAvailable && !AppSettings.ReviewNoticeDone && MonthsUsed >= 1) ReviewBannerEl.IsOpen = true;
+        if (Review.IsAvailable && !AppSettings.ReviewNoticeDone && AppSettings.FirstUse is { } first && Review.IsNoticeDue(first, DateTime.Now)) ReviewBannerEl.IsOpen = true;
     }
 
     private static int MonthsUsed => AppSettings.FirstUse is { } first ? Review.MonthsBetween(first, DateTime.Now) : 0;

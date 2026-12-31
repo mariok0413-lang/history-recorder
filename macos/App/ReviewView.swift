@@ -1,7 +1,7 @@
 import Observation
 import SwiftUI
 
-/// レビューの下書きと、使い始めて1か月後に一度だけ出す案内。
+/// レビューの下書きと、使い始めて2週間後に一度だけ出す案内。
 @MainActor @Observable
 final class ReviewDesk {
     enum Phase: Equatable { case idle, sending, unrated, failed, sent, dismissed }
@@ -30,7 +30,7 @@ final class ReviewDesk {
         let first = Review.firstDay(saved: firstDay ?? defaults.object(forKey: Self.firstKey) as? Date, oldestLog: store.oldestDay(), now: .now)
         if firstDay == nil { defaults.set(first, forKey: Self.firstKey) }
         firstDay = first
-        guard isAvailable, !defaults.bool(forKey: Self.doneKey), months >= 1 else { return }
+        guard isAvailable, !defaults.bool(forKey: Self.doneKey), Review.isNoticeDue(from: first, to: .now) else { return }
         withAnimation(HistoryModel.spring) { showsNotice = true }
     }
 
@@ -88,7 +88,7 @@ final class ReviewDesk {
     #endif
 }
 
-/// 使い始めて1か月の案内と、その答え
+/// 使い始めて2週間の案内と、その答え
 struct ReviewNotice: View {
     let desk: ReviewDesk
     let open: () -> Void
@@ -97,9 +97,9 @@ struct ReviewNotice: View {
         Group {
             if desk.showsNotice {
                 VStack(alignment: .leading, spacing: 6) {
-                    Label("インストールから1か月が経過しました", systemImage: "star.bubble.fill").fontWeight(.semibold)
+                    Label("インストールから半月が経過しました", systemImage: "star.bubble.fill").fontWeight(.semibold)
                     HStack(spacing: 8) {
-                        Text("1か月使った感想をお聞かせください。")
+                        Text("半月使った感想をお聞かせください。")
                         Spacer(minLength: 0)
                         Button("閉じる") { desk.dismissNotice() }
                         Button("レビュー", action: open).prominent()

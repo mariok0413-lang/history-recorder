@@ -32,6 +32,12 @@ struct ReviewTests {
         #expect(Review.months(from: day("2027-01-31"), to: day("2026-12-31")) == 0) // 時計を戻した時
     }
 
+    @Test func noticeAfterTwoWeeks() {
+        #expect(!Review.isNoticeDue(from: day("2026-12-31"), to: day("2027-01-13")))
+        #expect(Review.isNoticeDue(from: day("2026-12-31"), to: day("2027-01-14")))
+        #expect(!Review.isNoticeDue(from: day("2027-01-31"), to: day("2026-12-31")))
+    }
+
     @Test func firstUse() throws {
         let (old, now) = (day("2026-11-01"), day("2026-12-31"))
         #expect(Review.firstDay(saved: nil, oldestLog: nil, now: now) == now)

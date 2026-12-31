@@ -44,6 +44,8 @@ var hundred = string.Concat(Enumerable.Repeat("😀", 100));
 Is("200文字まで", !Review.IsTooLong(hundred) && Review.IsTooLong(hundred + "あ") && !Review.IsTooLong(null));
 Is("返事", Review.Accepted("{\"ok\":true}") && !Review.Accepted("{\"ok\":false}") && !Review.Accepted("<html>") && !Review.Accepted("[]"));
 DateTime Day(string text) => DateTime.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+Is("案内は2週間後", !Review.IsNoticeDue(Day("2026-12-31"), Day("2027-01-13")) && Review.IsNoticeDue(Day("2026-12-31"), Day("2027-01-14"))
+    && !Review.IsNoticeDue(Day("2027-01-31"), Day("2026-12-31")));
 Is("使用期間", Review.MonthsBetween(Day("2026-12-31"), Day("2027-01-30")) == 0 && Review.MonthsBetween(Day("2026-12-31"), Day("2027-01-31")) == 1
     && Review.MonthsBetween(Day("2027-01-31"), Day("2027-02-27")) == 0 && Review.MonthsBetween(Day("2025-12-31"), Day("2026-12-31")) == 12
     && Review.MonthsBetween(Day("2027-01-31"), Day("2026-12-31")) == 0);
