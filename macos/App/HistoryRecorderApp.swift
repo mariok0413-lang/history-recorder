@@ -28,8 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guide = GuideWindow(model: model, edge: edge)
         edge.start()
         Task { await model.start() }
-        // Mac を付けて自動で始まった時は、パネルを出さずに記録だけ始める
-        if !model.needsFirstGuide, !openedAtLogin { edge.open() }
+        // Mac を付けて自動で始まった時と、静かに始めるよう頼まれた時（入れ替えの作業など）は、パネルを出さずに記録だけ始める
+        if !model.needsFirstGuide, !openedAtLogin, !CommandLine.arguments.contains("--quiet") { edge.open() }
     }
 
     private var openedAtLogin: Bool {
