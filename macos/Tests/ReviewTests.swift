@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-@testable import HistoryRecorder
 
 struct ReviewTests {
     private func day(_ text: String) -> Date { Timestamp.date(from: text + "T12:00:00")! }

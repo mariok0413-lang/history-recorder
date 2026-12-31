@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-@testable import HistoryRecorder
 
 struct CardsTests {
     private func event(_ minute: Int, _ kind: EventKind, _ app: String, _ text: String, window: String = "窓") -> HistoryEvent {
