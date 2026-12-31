@@ -21,9 +21,10 @@ struct Review: Encodable, Equatable, Sendable {
         try c.encode(kind?.rawValue ?? "", forKey: .kind)
         try c.encode(text, forKey: .message)
         try c.encode(months, forKey: .months)
+        try c.encode("Mac", forKey: .os)
     }
 
-    private enum CodingKeys: String, CodingKey { case app, stars, kind, message, months }
+    private enum CodingKeys: String, CodingKey { case app, stars, kind, message, months, os }
 
     private var text: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
     /// 受け取る側と同じ数え方（UTF-16）にする。変換の途中の文字を消さないよう、切らずに知らせる

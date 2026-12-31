@@ -452,7 +452,7 @@
                          VerticalContentAlignment="Top" AutomationProperties.Name="コメント（任意）"
                          Watermark="今後追加してほしい機能や、改善してほしい点、感想など" />
                 <TextBlock x:Name="ReviewCount" FontSize="12" HorizontalAlignment="Right" Margin="0,6,0,6" />
-                <TextBlock Classes="note" Text="評価とコメント、アプリの名前、使用期間だけが送信されます。記録した履歴は送信されません。個人情報は書かないでください。コメントは、紹介ページに掲載することがあります。" />
+                <TextBlock Classes="note" Text="評価とコメント、アプリの名前、OSの種類、使用期間だけが送信されます。記録した履歴は送信されません。個人情報は書かないでください。コメントは、紹介ページに掲載することがあります。" />
                 <Border Classes="well" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,18,0,0">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button x:Name="ReviewSendButton" Classes="accent" Content="送信" CornerRadius="6" />

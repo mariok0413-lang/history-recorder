@@ -28,7 +28,7 @@ public sealed record Review(int Stars, string Kind, string Message, int Months)
 
     public string ToJson() => JsonSerializer.Serialize(new
     {
-        app = "History Recorder", stars = Stars, kind = Kind, message = Normalize(Message).Trim(), months = Months
+        app = "History Recorder", stars = Stars, kind = Kind, message = Normalize(Message).Trim(), months = Months, os = "Windows"
     });
 
     /// <summary>受け取る側の返事が「成功」か。</summary>

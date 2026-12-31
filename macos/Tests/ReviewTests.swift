@@ -8,8 +8,8 @@ struct ReviewTests {
     @Test func payload() throws {
         var review = Review(stars: 4, kind: .bug, message: "  = 遅い 😀\n", months: 1)
         var sent = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(review)) as? [String: Any])
-        #expect(Set(sent.keys) == ["app", "stars", "kind", "message", "months"])
-        #expect(sent["app"] as? String == "History Recorder" && sent["stars"] as? Int == 4 && sent["months"] as? Int == 1)
+        #expect(Set(sent.keys) == ["app", "stars", "kind", "message", "months", "os"])
+        #expect(sent["app"] as? String == "History Recorder" && sent["stars"] as? Int == 4 && sent["months"] as? Int == 1 && sent["os"] as? String == "Mac")
         #expect(sent["kind"] as? String == "不具合" && sent["message"] as? String == "= 遅い 😀")
         review.kind = nil
         sent = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(review)) as? [String: Any])

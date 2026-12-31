@@ -282,7 +282,7 @@ Check '断られた時は、書いた物を残して知らせる' ((Has '*送信
 Press '送信'; [Look]::Film("$Out\r7-sending.png", 12, 60); Start-Sleep 2; [Look]::Shot("$Out\r8-thanks.png")
 Check 'お礼が出て、案内は消える' ((Has 'ご協力ありがとうございました*') -and -not (Has 'インストールから半月が経過しました'))
 $sent = @(Get-Content "$Out\received.txt" -Encoding UTF8 | ConvertFrom-Json)
-Check '届いた中身' ($sent.Count -eq 2 -and $sent[1].app -eq 'History Recorder' -and $sent[1].stars -eq 4 -and $sent[1].kind -eq '要望' -and $sent[1].message -match "^色ごとに絞り込みたい`n2行目`na$" -and $sent[1].months -eq 1 -and @($sent[1].PSObject.Properties).Count -eq 5)
+Check '届いた中身' ($sent.Count -eq 2 -and $sent[1].app -eq 'History Recorder' -and $sent[1].stars -eq 4 -and $sent[1].kind -eq '要望' -and $sent[1].message -match "^色ごとに絞り込みたい`n2行目`na$" -and $sent[1].months -eq 1 -and $sent[1].os -eq 'Windows' -and @($sent[1].PSObject.Properties).Count -eq 6)
 Press 'レビュー'; Start-Sleep 1; Check '送った後は空に戻る' (Has '0／200文字'); Check 'お礼は開き直すと消える' (-not (Has 'ご協力ありがとうございました*'))
 Press '戻る'; Start-Sleep 1; Press '設定'; Start-Sleep 1; Check '設定も開ける' ((Has 'テーマ') -and -not (Has '評価')); Press '戻る'; Start-Sleep 1
 Again; Check '起動し直しても、案内はもう出ない' (-not (Has 'インストールから半月が経過しました'))

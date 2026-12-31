@@ -248,7 +248,7 @@ struct ReviewView: View {
             Text("\(desk.draft.message.utf16.count)／\(Review.maxLength)文字").monospacedDigit()
                 .foregroundStyle(desk.draft.isTooLong ? AnyShapeStyle(Contrast.warning) : AnyShapeStyle(.secondary))
                 .frame(maxWidth: .infinity, alignment: .trailing)
-            Text("評価とコメント、アプリの名前、使用期間だけが送信されます。記録した履歴は送信されません。個人情報は書かないでください。コメントは、紹介ページに掲載することがあります。")
+            Text("評価とコメント、アプリの名前、OSの種類、使用期間だけが送信されます。記録した履歴は送信されません。個人情報は書かないでください。コメントは、紹介ページに掲載することがあります。")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .font(.callout)

@@ -36,9 +36,9 @@ void Is(string what, bool ok)
 using (var sent = JsonDocument.Parse(new Review(4, "不具合", "  = 遅い 😀\r\n2行目\n", 1).ToJson()))
 {
     var root = sent.RootElement;
-    Is("送るのは5つだけ", root.EnumerateObject().Select(p => p.Name).SequenceEqual(new[] { "app", "stars", "kind", "message", "months" }));
+    Is("送るのは6つだけ", root.EnumerateObject().Select(p => p.Name).SequenceEqual(new[] { "app", "stars", "kind", "message", "months", "os" }));
     Is("中身", root.GetProperty("app").GetString() == "History Recorder" && root.GetProperty("stars").GetInt32() == 4
-        && root.GetProperty("kind").GetString() == "不具合" && root.GetProperty("message").GetString() == "= 遅い 😀\n2行目" && root.GetProperty("months").GetInt32() == 1);
+        && root.GetProperty("kind").GetString() == "不具合" && root.GetProperty("message").GetString() == "= 遅い 😀\n2行目" && root.GetProperty("months").GetInt32() == 1 && root.GetProperty("os").GetString() == "Windows");
 }
 var hundred = string.Concat(Enumerable.Repeat("😀", 100));
 Is("200文字まで", !Review.IsTooLong(hundred) && Review.IsTooLong(hundred + "あ") && !Review.IsTooLong(null));
