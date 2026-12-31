@@ -29,6 +29,8 @@ jobs:
           [ "$app" = "$setup" ]
           [ -f "release-notes/v$app.md" ]
           case "$GITHUB_REF" in refs/tags/v*) [ "v$app" = "$GITHUB_REF_NAME" ] ;; esac
+      - name: 更新のファイルを正しく選ぶか
+        run: dotnet run --project .github/look/updates
       - name: アプリを作る
         run: dotnet publish HistoryRecorder.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish-app
       # 紹介ページとアプリ内の更新はこの名前で探すので、版が上がっても変えない
@@ -110,5 +112,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" HistoryRecorder-Setup.exe
+          cp HistoryRecorder-Setup.exe HistoryRecorder-Update.exe &&
+          gh release create "$GITHUB_REF_NAME" HistoryRecorder-Setup.exe HistoryRecorder-Update.exe
           --draft --verify-tag --title "History Recorder $GITHUB_REF_NAME" --notes-file "release-notes/$GITHUB_REF_NAME.md"

@@ -1,18 +1,7 @@
 using System.Net.Http;
 using System.Security.Cryptography;
-using System.Text.Json.Nodes;
 
 namespace HistoryRecorder;
-
-/// <summary>入手できるアップデートの情報。</summary>
-public sealed class UpdateInfo
-{
-    public required Version Version { get; init; }
-    public required string Tag { get; init; }
-    public required string SetupUrl { get; init; }
-    /// <summary>Setup の SHA-256（16進・小文字）。リリースの digest から取る。</summary>
-    public required string Sha256 { get; init; }
-}
 
 /// <summary>
 /// アップデートの確認と入れ替え。確認は GitHub のリリースを読むだけ
@@ -23,8 +12,6 @@ public static class Updater
 {
     private const string ReleasesApi =
         "https://api.github.com/repos/mariok0413-lang/history-recorder/releases?per_page=30";
-    private const string DownloadPrefix =
-        "https://github.com/mariok0413-lang/history-recorder/releases/download/";
 
     public static Version CurrentVersion =>
         typeof(Updater).Assembly.GetName().Version ?? new Version(0, 0, 0);
@@ -46,44 +33,7 @@ public static class Updater
         http.DefaultRequestHeaders.UserAgent.ParseAdd("HistoryRecorder");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         var json = await http.GetStringAsync(ReleasesApi);
-        var root = JsonNode.Parse(json) as JsonArray;
-        if (root == null) return null;
-
-        var current = CurrentVersion;
-        var stableOnly = current.Major >= 1; // 1.0 以降は正式版だけ知らせる
-        UpdateInfo? best = null;
-        foreach (var node in root)
-        {
-            if (node is not JsonObject rel) continue;
-            if (rel["draft"]?.GetValue<bool>() == true) continue;
-            var tag = rel["tag_name"]?.GetValue<string>() ?? "";
-            // Windows版は v で始まるタグだけ（mac-v は Mac版の物）
-            if (!tag.StartsWith("v") || tag.StartsWith("mac-")) continue;
-            if (!Version.TryParse(tag[1..], out var version)) continue;
-            if (version <= current) continue;
-            if (stableOnly && rel["prerelease"]?.GetValue<bool>() == true) continue;
-            if (best != null && version <= best.Version) continue;
-            if (rel["assets"] is not JsonArray assets) continue;
-            foreach (var a in assets)
-            {
-                if (a is not JsonObject asset) continue;
-                var name = asset["name"]?.GetValue<string>() ?? "";
-                if (!name.EndsWith("Setup.exe", StringComparison.OrdinalIgnoreCase)) continue;
-                var url = asset["browser_download_url"]?.GetValue<string>() ?? "";
-                if (!url.StartsWith(DownloadPrefix, StringComparison.Ordinal)) continue;
-                var digest = asset["digest"]?.GetValue<string>() ?? "";
-                // digest が無い物は入れ替えない（確かめようがないため）
-                if (!digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)) continue;
-                best = new UpdateInfo
-                {
-                    Version = version,
-                    Tag = tag,
-                    SetupUrl = url,
-                    Sha256 = digest["sha256:".Length..].ToLowerInvariant()
-                };
-            }
-        }
-        return best;
+        return UpdateList.Newest(json, CurrentVersion);
     }
 
     /// <summary>Setup を落として SHA-256 を確かめ、起動する。

@@ -34,6 +34,16 @@ struct UpdateListTests {
                             release("mac-v9.0.0", draft: true), release("mac-v9.0.0", name: "Other.dmg")]) == nil)
     }
 
+    @Test func prefersTheUpdateFile() throws {
+        func chosen(_ names: [String]) throws -> String? {
+            var item = release("mac-v0.2.0")
+            item["assets"] = names.flatMap { release("mac-v0.2.0", name: $0)["assets"] as! [[String: Any]] }
+            return try AppUpdate.newest(in: JSONSerialization.data(withJSONObject: [item]), after: #require(AppVersion("0.1.0")))?.url.lastPathComponent
+        }
+        #expect(try chosen(["HistoryRecorder.dmg", "HistoryRecorder-Update.dmg"]) == "HistoryRecorder-Update.dmg")
+        #expect(try chosen(["HistoryRecorder.dmg"]) == "HistoryRecorder.dmg") // 分ける前のリリース
+    }
+
     @Test func offersBetaOnlyBeforeOne() throws {
         #expect(try newest([release("mac-v0.2.0", beta: true)]) == "0.2.0")
         #expect(try newest([release("mac-v1.2.0", beta: true)], after: "1.0.0") == nil)

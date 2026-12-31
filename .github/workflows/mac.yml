@@ -83,5 +83,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" HistoryRecorder.dmg
+          cp HistoryRecorder.dmg HistoryRecorder-Update.dmg &&
+          gh release create "$GITHUB_REF_NAME" HistoryRecorder.dmg HistoryRecorder-Update.dmg
           --draft --verify-tag --title "History Recorder for Mac ${GITHUB_REF_NAME#mac-v}" --generate-notes

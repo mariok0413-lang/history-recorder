@@ -30,6 +30,9 @@ struct AppUpdate: Equatable, Sendable {
     static let feed = URL(string: "https://api.github.com/repos/mariok0413-lang/history-recorder/releases?per_page=100")!
     static let source = "https://github.com/mariok0413-lang/history-recorder/releases/download/"
 
+    /// 更新専用のファイルが先。中身は配布用と同じで、名前だけ分けて件数を区別する。付いていないリリースでは、配布用を使う
+    static let files = ["HistoryRecorder-Update.dmg", "HistoryRecorder.dmg"]
+
     private struct Release: Decodable {
         struct Asset: Decodable {
             let name: String
@@ -48,8 +51,8 @@ struct AppUpdate: Equatable, Sendable {
             guard !release.draft, !release.prerelease || current.isBeta,
                   release.tag_name.hasPrefix("mac-v"),
                   let version = AppVersion(String(release.tag_name.dropFirst(5))), version > current,
-                  let asset = release.assets.first(where: { $0.name == "HistoryRecorder.dmg" }),
-                  asset.browser_download_url == "\(source)\(release.tag_name)/HistoryRecorder.dmg",
+                  let asset = files.lazy.compactMap({ file in release.assets.first { $0.name == file } }).first,
+                  asset.browser_download_url == "\(source)\(release.tag_name)/\(asset.name)",
                   let url = URL(string: asset.browser_download_url),
                   let digest = asset.digest?.lowercased(), digest.wholeMatch(of: /sha256:[0-9a-f]{64}/) != nil
             else { return nil }
