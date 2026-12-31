@@ -114,7 +114,7 @@ public partial class MainWindow
         count.Foreground = Palette.Get(tooLong ? "WarningBrush" : "SecondaryBrush");
         this.FindControl<Button>("ReviewSendButton")!.IsEnabled = !tooLong && !_reviewSending;
         this.FindControl<Button>("ReviewCancelButton")!.IsEnabled = !_reviewSending;
-        this.FindControl<TextBlock>("ReviewWarning")!.Text = tooLong ? $"⚠ メッセージは{Review.MaxLength}文字以内で入力してください。"
+        this.FindControl<TextBlock>("ReviewWarning")!.Text = tooLong ? $"⚠ コメントは{Review.MaxLength}文字以内で入力してください。"
             : _unrated ? "⚠ 評価を選択してください。"
             : _reviewFailed ? "⚠ 送信できませんでした。あとでやり直してください"
             : "";

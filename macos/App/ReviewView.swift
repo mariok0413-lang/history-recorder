@@ -148,8 +148,8 @@ struct ReviewView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     field("評価", note: "必須") { stars }
-                    field("メッセージの種類（任意）") { kinds }
-                    field("メッセージ（任意）") { message }
+                    field("コメントの種類（任意）") { kinds }
+                    field("コメント（任意）") { message }
                     HStack(spacing: 8) {
                         Button("送信") { Task { if await desk.send() { close() } } }.prominent().disabled(desk.draft.isTooLong)
                         Button("戻る", action: close)
@@ -169,7 +169,7 @@ struct ReviewView: View {
 
     private var warning: String? {
         switch desk.phase {
-        case _ where desk.draft.isTooLong: "メッセージは\(Review.maxLength)文字以内で入力してください。"
+        case _ where desk.draft.isTooLong: "コメントは\(Review.maxLength)文字以内で入力してください。"
         case .unrated: "評価を選択してください。"
         case .failed: "送信できませんでした。あとでやり直してください"
         default: nil
@@ -234,11 +234,11 @@ struct ReviewView: View {
                     }
                 }
                 .surface(.quaternary.opacity(0.5), radius: 8, edge: isWriting ? Contrast.yellow : Contrast.thin)
-                .accessibilityLabel("メッセージ（任意）")
+                .accessibilityLabel("コメント（任意）")
             Text("\(desk.draft.message.utf16.count)／\(Review.maxLength)文字").monospacedDigit()
                 .foregroundStyle(desk.draft.isTooLong ? AnyShapeStyle(Contrast.warning) : AnyShapeStyle(.secondary))
                 .frame(maxWidth: .infinity, alignment: .trailing)
-            Text("評価とメッセージ、アプリの名前、使用期間だけが送信されます。記録した履歴は送信されません。個人情報は書かないでください。メッセージは、紹介ページに掲載することがあります。")
+            Text("評価とコメント、アプリの名前、使用期間だけが送信されます。記録した履歴は送信されません。個人情報は書かないでください。コメントは、紹介ページに掲載することがあります。")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .font(.callout)

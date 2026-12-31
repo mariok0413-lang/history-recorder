@@ -271,7 +271,7 @@ Press '送信'; Start-Sleep 1; [Look]::Shot("$Out\r3-unrated.png")
 Check '評価がない時は送らずに知らせる' ((Has '*評価を選択してください。') -and -not (Test-Path "$Out\received.txt"))
 Press '星4つ'; Start-Sleep -m 300; Check '選ぶと知らせが消える' (-not (Has '*評価を選択してください。'))
 Press '要望'; Press '不具合'; Press '不具合'; Press '要望'
-$r = Find-Part 'メッセージ（任意）' 1; if (-not $r) { $r = Find-Part 'メッセージ（任意）' }; [Look]::Click([int]($r.X + 100), [int]($r.Bottom - 20))
+$r = Find-Part 'コメント（任意）' 1; if (-not $r) { $r = Find-Part 'コメント（任意）' }; [Look]::Click([int]($r.X + 100), [int]($r.Bottom - 20))
 Set-Clipboard ('あ' * 201); [Look]::Keys(0x11, 0x56); Start-Sleep 1; [Look]::Shot("$Out\r4-long.png")
 Check '200文字を超えると知らせる' ((Has '*200文字以内で入力してください。') -and (Has '201／200文字'))
 [Look]::Keys(0x11, 0x41); Set-Clipboard "色ごとに絞り込みたい`r`n2行目"; [Look]::Keys(0x11, 0x56); Start-Sleep 1; [Look]::Keys(0x0D); [Look]::Keys(0x41); Start-Sleep 1
