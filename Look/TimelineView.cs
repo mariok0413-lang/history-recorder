@@ -177,7 +177,7 @@ public sealed class TimelineView : UserControl
     {
         if (_shown is not { } shown || _graph.TranslatePoint(default, _cards) is not { } at) return;
         var size = _graph.Bounds.Size;
-        var right = size.Width - _graph.Reach - 18;
+        var right = size.Width - _graph.Reach - 22;
         _cards.Place(new Rect(at, size), at.X + right, Math.Min(at.X + right - 7, 330), at.Y + (shown.Index + 0.5) * _graph.RowHeight);
     }
 
@@ -327,16 +327,19 @@ internal sealed class DayRow : Decorator
 /// <summary>10分ごとの棒。棒は右端にそろえて、件数の分だけ左へ伸ばす。</summary>
 internal sealed class SlotGraph : Control
 {
-    private readonly Motion _grow, _fade;
+    private readonly Motion _grow, _fade, _swell;
     private double[] _from = Array.Empty<double>(), _to = Array.Empty<double>();
     private int? _hover, _pinned;
     private int? _lit;
+    /// <summary>なぞっている高さ</summary>
+    private double _center;
 
     public SlotGraph()
     {
         Focusable = true;
         _grow = new Motion(this, 1, _ => InvalidateVisual());
         _fade = new Motion(this, 0, _ => InvalidateVisual());
+        _swell = new Motion(this, 0, _ => InvalidateVisual());
         FocusAdorner = null;
         AutomationProperties.SetName(this, "時刻ごとの記録");
     }
@@ -369,7 +372,11 @@ internal sealed class SlotGraph : Control
         var next = slots.Select(s => (double)s.Count / most).ToArray();
         var now = Enumerable.Range(0, _to.Length).Select(Length).ToArray();
         var same = Slots.Count == slots.Count;
-        if (Day != day) _hover = null;
+        if (Day != day)
+        {
+            _hover = null;
+            _swell.To(0, new Spring(0.2, 0));
+        }
         (Slots, Day) = (slots, day);
         var changed = !next.SequenceEqual(_to);
         (_from, _to) = (same ? now : new double[next.Length], next);
@@ -391,9 +398,23 @@ internal sealed class SlotGraph : Control
         InvalidateVisual();
     }
 
-    private void Hover(int? index)
+    /// <summary>なぞった所の棒を、波のように少し伸ばして太くする</summary>
+    private double Swell(int i)
+    {
+        // 固定した棒は、なぞっていなくても伸びたまま
+        if (i == _pinned && i != _hover) return 1;
+        return _swell.Value * Timeline.Swell((i + 0.5) * RowHeight - _center, RowHeight);
+    }
+
+    private void Hover(int? index, double y = 0)
     {
         if (index is < 0 || index >= Slots.Count) index = null;
+        if (index != null)
+        {
+            _center = y;
+            InvalidateVisual();
+        }
+        _swell.To(index == null ? 0 : 1, new Spring(0.2, 0));
         if (index == _hover) return;
         _hover = index;
         Light();
@@ -401,7 +422,12 @@ internal sealed class SlotGraph : Control
         HoverChanged?.Invoke();
     }
 
-    protected override void OnPointerMoved(PointerEventArgs e) => Hover((int)Math.Floor(e.GetPosition(this).Y / RowHeight));
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        var y = e.GetPosition(this).Y;
+        Hover((int)Math.Floor(y / RowHeight), y);
+    }
+
     protected override void OnPointerExited(PointerEventArgs e) => Hover(null);
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -423,7 +449,7 @@ internal sealed class SlotGraph : Control
             var by = e.Key == Key.Down ? 1 : -1;
             var i = (_hover ?? (by > 0 ? -1 : Slots.Count)) + by;
             while (i >= 0 && i < Slots.Count && Slots[i].Count == 0) i += by;
-            if (i >= 0 && i < Slots.Count) Hover(i);
+            if (i >= 0 && i < Slots.Count) Hover(i, (i + 0.5) * RowHeight);
         }
         else return;
         e.Handled = true;
@@ -454,8 +480,9 @@ internal sealed class SlotGraph : Control
         {
             var slot = Slots[i];
             var big = i == _hover || i == ShownIndex;
-            var length = slot.Count == 0 ? 5 : Math.Max(6, Length(i) * Reach);
-            var height = Math.Max(1.5, Math.Min(row - 1.5, slot.Count == 0 ? 2.5 : 5) + (big ? 1.5 : 0));
+            var swell = Swell(i);
+            var length = (slot.Count == 0 ? 5 : Math.Max(6, Length(i) * Reach)) + swell * (slot.Count == 0 ? 4 : 10);
+            var height = Math.Max(1.5, Math.Min(row - 1.5, slot.Count == 0 ? 2.5 : 5)) + swell * 2;
             var bar = new Rect(width - length, (i + 0.5) * row - height / 2, length, height);
             using var _ = context.PushOpacity(big || i == _lit && ShownIndex != null ? 1 : 1 - 0.55 * _fade.Value);
             if (slot.Count == 0)

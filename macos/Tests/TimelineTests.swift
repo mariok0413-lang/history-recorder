@@ -86,6 +86,13 @@ struct TimelineTests {
         #expect(event("2026-12-30 09:00:00", .drag).route == nil) // 場所を残していない古い記録
     }
 
+    @Test func barsSwellAroundThePointer() {
+        let near = (0...6).map { Timeline.swell(distance: Double($0) * 6, row: 6) }
+        #expect(near[0] == 1 && zip(near, near.dropFirst()).allSatisfy { $0 > $1 } && near[6] < 0.01) // 離れるほど小さく、遠くは動かない
+        #expect(Timeline.swell(distance: -9, row: 6) == Timeline.swell(distance: 9, row: 6))
+        #expect(Timeline.swell(distance: 13, row: 26) > 0.7) // 棒の端に重ねても、その棒が一番大きい
+    }
+
     @Test func groupsAppsAndKinds() {
         let slot = TimeSlot(start: 545 / 10 * 10, events: [event("2026-12-30 09:08:00", .paste), event("2026-12-30 09:07:00", .copy, "Safari"), event("2026-12-30 09:06:00", .paste)])
         #expect(slot.apps.map(\.name) == ["メモ", "Safari"] && slot.apps[0].events.count == 2)

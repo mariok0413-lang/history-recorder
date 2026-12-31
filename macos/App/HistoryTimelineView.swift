@@ -132,6 +132,7 @@ private struct DayGraph: View {
     let listWidth: CGFloat
     /// なぞっている棒
     @State private var hovered: Int?
+    @State private var wave = Wave()
     @FocusState private var isFocused: Bool
 
     private static let gap: CGFloat = 16
@@ -150,7 +151,7 @@ private struct DayGraph: View {
         }
         .padding(.top, 12).padding(.bottom, 14)
         .padding(.horizontal, Self.gap)
-        .onChange(of: model.dayID) { hovered = nil }
+        .onChange(of: model.dayID) { (hovered, wave.center) = (nil, nil) }
     }
 
     private func graph(_ size: CGSize) -> some View {
@@ -171,38 +172,26 @@ private struct DayGraph: View {
                 .overlay(alignment: .top) { Rectangle().fill(.primary.opacity(0.08)).frame(height: 1) }
                 .offset(y: CGFloat(item.first) * step)
             }
-            ForEach(Array(slots.enumerated()), id: \.element.id) { i, slot in
-                Bar(slot: slot)
-                    .frame(width: slot.events.isEmpty ? 5 : max(6, CGFloat(slot.events.count) / most * reach),
-                           height: max(1.5, min(step - 1.5, slot.events.isEmpty ? 2.5 : 5) + (i == hovered || i == shown ? 1.5 : 0)))
-                    .opacity(shown == nil || i == shown || i == hovered ? 1 : 0.45)
-                    .frame(width: size.width, height: step, alignment: .trailing)
-                    .offset(y: CGFloat(i) * step)
-                    .accessibilityElement()
-                    .accessibilityHidden(slot.events.isEmpty)
-                    .accessibilityLabel("\(slot.label)、\(slot.events.count)件")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { model.pinnedSlot = slot.start }
-            }
+            Bars(slots: slots, wave: wave, size: size, step: step, reach: reach, most: most, hovered: hovered, shown: shown) { model.pinnedSlot = $0 }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .contentShape(.rect)
         .onContinuousHover { phase in
             switch phase {
-            case .active(let point): set(Int(point.y / step), slots)
-            case .ended: set(nil, slots)
+            case .active(let point): set(Int(point.y / step), slots, at: point.y)
+            case .ended: set(nil, slots, at: nil)
             }
         }
         .onTapGesture(coordinateSpace: .local) { pin(Int($0.y / step), slots) }
         .focusable().focused($isFocused).focusEffectDisabled()
-        .onKeyPress(.downArrow) { move(1, slots) }
-        .onKeyPress(.upArrow) { move(-1, slots) }
+        .onKeyPress(.downArrow) { move(1, slots, step) }
+        .onKeyPress(.upArrow) { move(-1, slots, step) }
         .onKeyPress(.return) { hovered.map { pin($0, slots) }; return .handled }
         .overlay(alignment: .topLeading) {
             if let shown {
                 // 棒を隠さないよう、左側の日付の一覧にかかる位置に出す
-                let width = max(250, size.width - reach + listWidth + Self.gap - 24)
-                CardPlacement(target: (CGFloat(shown) + 0.5) * step, trailing: size.width - reach - 18, width: width) {
+                let width = max(250, size.width - reach + listWidth + Self.gap - 28)
+                CardPlacement(target: (CGFloat(shown) + 0.5) * step, trailing: size.width - reach - 22, width: width) {
                     SlotCard(model: model, slot: slots[shown], isPinned: model.pinnedSlot != nil, room: size.height)
                     Pointer()
                 }
@@ -218,7 +207,8 @@ private struct DayGraph: View {
         }
     }
 
-    private func set(_ index: Int?, _ slots: [TimeSlot]) {
+    private func set(_ index: Int?, _ slots: [TimeSlot], at y: CGFloat?) {
+        if y != wave.center { withAnimation(.smooth(duration: 0.2)) { wave.center = y } }
         let next = index.flatMap { slots.indices.contains($0) ? $0 : nil }
         guard next != hovered else { return }
         withAnimation(.smooth(duration: 0.12)) { hovered = next }
@@ -231,12 +221,52 @@ private struct DayGraph: View {
         }
     }
 
-    private func move(_ by: Int, _ slots: [TimeSlot]) -> KeyPress.Result {
+    private func move(_ by: Int, _ slots: [TimeSlot], _ step: CGFloat) -> KeyPress.Result {
         // 記録のある棒だけを順に選ぶ
         var i = (hovered ?? (by > 0 ? -1 : slots.count)) + by
         while slots.indices.contains(i), slots[i].events.isEmpty { i += by }
-        if slots.indices.contains(i) { set(i, slots) }
+        if slots.indices.contains(i) { set(i, slots, at: (CGFloat(i) + 0.5) * step) }
         return .handled
+    }
+}
+
+/// なぞっている高さ。動くたびに棒だけを描き直すよう、棒の画面だけが見る
+@Observable private final class Wave {
+    var center: CGFloat?
+}
+
+/// なぞった所の棒が波のように少し伸びて太くなる
+private struct Bars: View {
+    let slots: [TimeSlot]
+    let wave: Wave
+    let size: CGSize
+    let step: CGFloat
+    let reach: CGFloat
+    let most: CGFloat
+    let hovered: Int?
+    let shown: Int?
+    let pin: (Int) -> Void
+
+    var body: some View {
+        ForEach(Array(slots.enumerated()), id: \.element.id) { i, slot in
+            let swell = swell(i), isEmpty = slot.events.isEmpty
+            Bar(slot: slot)
+                .frame(width: (isEmpty ? 5 : max(6, CGFloat(slot.events.count) / most * reach)) + swell * (isEmpty ? 4 : 10),
+                       height: max(1.5, min(step - 1.5, isEmpty ? 2.5 : 5)) + swell * 2)
+                .opacity(shown == nil || i == shown || i == hovered ? 1 : 0.45)
+                .frame(width: size.width, height: step, alignment: .trailing)
+                .offset(y: CGFloat(i) * step)
+                .accessibilityElement()
+                .accessibilityHidden(isEmpty)
+                .accessibilityLabel("\(slot.label)、\(slot.events.count)件")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { pin(slot.start) }
+        }
+    }
+
+    private func swell(_ i: Int) -> CGFloat {
+        // 固定した棒は、なぞっていなくても伸びたまま
+        i == shown && i != hovered ? 1 : wave.center.map { Timeline.swell(distance: (CGFloat(i) + 0.5) * step - $0, row: step) } ?? 0
     }
 }
 

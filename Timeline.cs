@@ -41,6 +41,13 @@ public static class Timeline
     public static readonly EventKind[] Kinds =
         { EventKind.Copy, EventKind.Paste, EventKind.Cut, EventKind.Click, EventKind.DragDrop, EventKind.AppSwitch };
 
+    /// <summary>なぞった所からの距離に応じた、棒の伸び具合（0〜1）</summary>
+    public static double Swell(double distance, double row)
+    {
+        var x = distance / Math.Max(14, row * 0.9);
+        return Math.Exp(-x * x);
+    }
+
     /// <summary>新しい時刻から順に、記録のない時間も含めて並べる。時間の範囲はどの日も同じにして、
     /// 日付を変えても同じ時刻が同じ高さに出るようにする。</summary>
     public static List<TimeSlot> Slots(IEnumerable<HistoryEvent> events, TreeBuildOptions filter, (int First, int Last) hours)

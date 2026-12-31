@@ -51,6 +51,12 @@ enum Timeline {
     static let step = 10
     static let kinds: [EventKind] = [.copy, .paste, .cut, .click, .drag, .appSwitch]
 
+    /// なぞった所からの距離に応じた、棒の伸び具合（0〜1）
+    static func swell(distance: Double, row: Double) -> Double {
+        let x = distance / max(14, row * 0.9)
+        return exp(-x * x)
+    }
+
     /// 新しい時刻から順に、記録のない時間も含めて並べる。
     /// 時間の範囲はどの日も同じにして、日付を変えても同じ時刻が同じ高さに出るようにする
     static func slots(_ events: [HistoryEvent], filter: TreeFilter = TreeFilter(), in span: TimeSpan = TimeSpan(), hours: ClosedRange<Int>) -> [TimeSlot] {
