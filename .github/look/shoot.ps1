@@ -160,7 +160,7 @@ if ($Part -eq 'review') {
     param($file)
     $l = New-Object Net.HttpListener; $l.Prefixes.Add('http://localhost:8765/'); $l.Start(); $n = 0
     while ($true) {
-      $c = $l.GetContext(); $text = '{"ok":true}'
+      $c = $l.GetContext(); $text = '{"ok":true}'; if ($c.Request.Url.AbsolutePath -eq '/quit') { $c.Response.Close(); $l.Stop(); break }
       if ($c.Request.HttpMethod -eq 'POST') {
         $n++; $r = New-Object IO.StreamReader $c.Request.InputStream, ([Text.Encoding]::UTF8); [IO.File]::AppendAllText($file, $r.ReadToEnd() + "`n")
         if ($n -eq 1) { $text = '{"ok":false}' } else { $c.Response.Redirect('http://localhost:8765/echo'); $text = '' } # 本物と同じく、別の場所へ案内してから返事をする
@@ -295,7 +295,7 @@ Again; Check '閉じた後は、もう出ない' (-not (Has '使い始めて1か
 # 使い始めて27日
 Stop-Process $app -Force; Start-Sleep 1; [IO.File]::WriteAllText("$root\settings.json", "{`"Theme`":`"Dark`",`"FirstRunNoticeShown`":true,`"FirstUse`":`"$($day.AddDays(-27).ToString('yyyy-MM-dd'))`"}"); $app = Start-Process $Exe -PassThru; Start-Sleep 5
 Check '1か月たつまでは出ない' (-not (Has '使い始めて1か月が経ちました')); Press 'レビュー'; Start-Sleep 1; Press '星3つ'; Start-Sleep 1; [Look]::Shot("$Out\r12-dark.png")
-Stop-Job $box
+try { Invoke-WebRequest 'http://localhost:8765/quit' -UseBasicParsing | Out-Null } catch {} # 待っている途中は Stop-Job では止まらない
 } elseif ($Part -eq 'a') {
 Press 'explorer*'; Start-Sleep 1; Press 'explorer*'; [Look]::Film("$Out\04-open-branch.png", 12, 40); Start-Sleep 1
 Press '*クリック 2件*'; Start-Sleep 1; [Look]::Shot("$Out\05-opened.png")
