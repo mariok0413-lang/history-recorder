@@ -133,6 +133,8 @@ struct ReviewView: View {
     @Bindable var desk: ReviewDesk
     let close: () -> Void
     @FocusState private var isWriting: Bool
+    /// 日本語などの変換中で、まだ確定していない文字がある
+    @State private var isComposing = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -228,13 +230,21 @@ struct ReviewView: View {
                 .padding(.horizontal, 5).padding(.vertical, 8)
                 .frame(height: 120)
                 .overlay(alignment: .topLeading) {
-                    if desk.draft.message.isEmpty {
+                    if desk.draft.message.isEmpty, !isComposing {
                         Text("今後追加してほしい機能や、改善してほしい点、感想など")
                             .foregroundStyle(.secondary).padding(.horizontal, 10).padding(.vertical, 8).allowsHitTesting(false)
                     }
                 }
                 .surface(.quaternary.opacity(0.5), radius: 8, edge: isWriting ? Contrast.yellow : Contrast.thin)
                 .accessibilityLabel("コメント（任意）")
+                // 変換中の文字は確定するまで message に入らないので、入力欄の中身を直接見る
+                .onReceive(NotificationCenter.default.publisher(for: NSTextStorage.didProcessEditingNotification)) { note in
+                    guard isWriting, let text = note.object as? NSTextStorage,
+                          (NSApp.keyWindow?.firstResponder as? NSTextView)?.textStorage === text else { return }
+                    isComposing = desk.draft.message.isEmpty && text.length > 0
+                }
+                .onChange(of: desk.draft.message) { isComposing = false }
+                .onChange(of: isWriting) { isComposing = false }
             Text("\(desk.draft.message.utf16.count)／\(Review.maxLength)文字").monospacedDigit()
                 .foregroundStyle(desk.draft.isTooLong ? AnyShapeStyle(Contrast.warning) : AnyShapeStyle(.secondary))
                 .frame(maxWidth: .infinity, alignment: .trailing)
