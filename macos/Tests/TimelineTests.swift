@@ -15,6 +15,20 @@ private func tally(_ events: [HistoryEvent]) -> Tally {
 }
 
 struct TimelineTests {
+    /// パネルが出る途中など、高さが0や極端に小さい時でも、割り算で落ちない
+    @Test func surviveNoHeight() {
+        for height in [-10, 0, 0.001, 5, 700, 100_000] as [Double] {
+            for count in [0, 6, 144] {
+                let row = Timeline.rowHeight(count: count, in: height)
+                #expect(row >= 1 && row <= 26)
+                #expect((1...3).contains(Timeline.hoursPerLabel(row: row)))
+            }
+        }
+        #expect(Timeline.rowHeight(count: 144, in: 720) == 5) // 普段の高さは今までと同じ
+        #expect(Timeline.hoursPerLabel(row: 5) == 1)
+        #expect(Timeline.hoursPerLabel(row: 0) == 3)
+    }
+
     @Test func putsEveryEventInItsTenMinutes() {
         let events = [event("2026-12-30 09:00:00"), event("2026-12-30 09:09:59", .copy), event("2026-12-30 09:10:00"), event("2026-12-30 10:59:59", .paste, "Safari")]
         let slots = Timeline.slots(events, hours: 9...10)

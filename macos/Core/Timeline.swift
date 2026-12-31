@@ -57,6 +57,16 @@ enum Timeline {
         return exp(-x * x)
     }
 
+    /// 棒1本分の高さ。パネルが出る途中は画面の高さが0のことがあり、そのまま割り算に使うと落ちるので、0にはしない
+    static func rowHeight(count: Int, in height: Double) -> Double {
+        count == 0 ? 1 : min(26, max(1, height / Double(count)))
+    }
+
+    /// 1時間分が狭くて文字が入らない時に、何時間おきに時刻を出すか
+    static func hoursPerLabel(row: Double) -> Int {
+        max(1, Int((17 / (max(1, row) * 6)).rounded(.up)))
+    }
+
     /// 新しい時刻から順に、記録のない時間も含めて並べる。
     /// 時間の範囲はどの日も同じにして、日付を変えても同じ時刻が同じ高さに出るようにする
     static func slots(_ events: [HistoryEvent], filter: TreeFilter = TreeFilter(), in span: TimeSpan = TimeSpan(), hours: ClosedRange<Int>) -> [TimeSlot] {

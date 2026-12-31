@@ -156,10 +156,10 @@ private struct DayGraph: View {
 
     private func graph(_ size: CGSize) -> some View {
         let slots = model.slots, most = CGFloat(max(slots.map(\.events.count).max() ?? 0, 1))
-        let step = slots.isEmpty ? 1 : min(26, size.height / CGFloat(slots.count)), reach = size.width * 0.58
+        let step = Timeline.rowHeight(count: slots.count, in: size.height), reach = size.width * 0.58
         let shown = model.pinnedSlot.flatMap { pin in slots.firstIndex { $0.start == pin } } ?? hovered.flatMap { slots.indices.contains($0) && !slots[$0].events.isEmpty ? $0 : nil }
         // 1時間分が狭くて文字が入らない時は、時刻を飛ばし飛ばしに出す
-        let every = max(1, Int((17 / (step * 6)).rounded(.up)))
+        let every = Timeline.hoursPerLabel(row: step)
         return ZStack(alignment: .topLeading) {
             ForEach(hours(slots).filter { $0.hour % every == 0 }, id: \.hour) { item in
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
