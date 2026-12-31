@@ -156,10 +156,13 @@
     <!-- タイムラインの日付の一覧。選んだ所の色は DayRow が付ける -->
     <Style Selector="Button.card">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Template">
-        <ControlTemplate><ContentPresenter Background="Transparent" Content="{TemplateBinding Content}" /></ControlTemplate>
+        <ControlTemplate><ContentPresenter Background="{TemplateBinding Background}" Content="{TemplateBinding Content}" /></ControlTemplate>
       </Setter>
     </Style>
+    <Style Selector="Button.card:pointerover"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
     <Style Selector="local|CardsView ListBoxItem">
       <Setter Property="Padding" Value="0" />
       <Setter Property="Template">

@@ -173,17 +173,42 @@ private struct CardView: View {
     let isOpen: Bool
     let imageURL: (String) -> URL?
     let toggle: () -> Void
+    @State private var hovering = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             if card.kind == .appSwitch {
-                header
+                front
             } else {
-                Button(action: toggle) { header.contentShape(.rect) }
+                // 開いた後の詳細は、文を選んだり画像を拡大したりするので、押しても閉じない
+                Button(action: toggle) { front.background(.primary.opacity(hovering ? 0.06 : 0)).contentShape(.rect) }
                     .buttonStyle(.plain)
+                    .pointerStyle(.link)
+                    .onHover { inside in withAnimation(.smooth(duration: 0.15)) { hovering = inside } }
                     .help(isOpen ? "詳細を閉じる" : "詳細を表示")
                     .accessibilityValue(isOpen ? "開いています" : "閉じています")
             }
+            if isOpen {
+                VStack(alignment: .leading, spacing: 10) {
+                    Divider()
+                    ForEach(Array(card.events.enumerated()), id: \.offset) { _, event in
+                        MemberView(event: event, showsKind: true, window: event.windowTitle, imageURL: event.imageFile.flatMap(imageURL))
+                    }
+                }
+                .font(.callout)
+                .padding(.horizontal, 13).padding(.bottom, 11)
+                .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surface(.primary.opacity(0.055), radius: 14, edge: Contrast.frame)
+        .clipShape(.rect(cornerRadius: Contrast.radius(14)))
+    }
+
+    /// いつも見えている所。どこを押しても開閉する
+    private var front: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header
             if !card.text.isEmpty { Text(card.text).font(.system(size: 15, weight: .semibold)).lineLimit(3).help(card.text) }
             HStack(spacing: 6) {
                 SpotView(spot: card.from)
@@ -196,21 +221,9 @@ private struct CardView: View {
                     }
                 }
             }
-            if isOpen {
-                Divider()
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array(card.events.enumerated()), id: \.offset) { _, event in
-                        MemberView(event: event, showsKind: true, window: event.windowTitle, imageURL: event.imageFile.flatMap(imageURL))
-                    }
-                }
-                .font(.callout)
-                .transition(.opacity)
-            }
         }
         .padding(.horizontal, 13).padding(.vertical, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(.primary.opacity(0.055), radius: 14, edge: Contrast.frame)
-        .clipShape(.rect(cornerRadius: Contrast.radius(14)))
     }
 
     private var header: some View {
@@ -223,6 +236,7 @@ private struct CardView: View {
             if card.kind != .appSwitch {
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    .frame(width: 22, height: 22).background(.primary.opacity(0.08), in: .circle)
             }
         }
         .monospacedDigit()

@@ -233,16 +233,19 @@ internal sealed class CardView : Border
     {
         Count = card.Events.Count;
         CornerRadius = new CornerRadius(App.IsContrast ? 4 : 14);
-        Padding = new Thickness(12, 9, 12, 11);
         Background = Palette.Get("RecordCardBrush");
         (BorderBrush, BorderThickness) = (Palette.Get("RecordCardEdgeBrush"), new Thickness(1));
         ClipToBounds = true;
-        var body = new StackPanel { Spacing = 7 };
+        var body = new StackPanel();
         Child = body;
+        // いつも見えている所。どこを押しても開閉する。
+        // 開いた後の詳細は、画像を拡大したりするので、押しても閉じない
+        var front = new StackPanel { Spacing = 7, Margin = new Thickness(12, 9, 12, 11) };
 
         var expands = card.Kind != EventKind.AppSwitch;
         var brush = KindLook.Brush(card.Kind);
-        var chevron = new Chevron { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 0, 0), IsVisible = expands, IsOpen = opened.Contains(card.Id) };
+        var chevron = new Chevron { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, IsOpen = opened.Contains(card.Id) };
+        var round = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = Palette.Get("HoverBrush"), Margin = new Thickness(7, 0, 0, 0), IsVisible = expands, Child = chevron };
         var head = new DockPanel { Background = Brushes.Transparent, MinHeight = 22 };
         void Add(Control control, Dock dock)
         {
@@ -251,7 +254,7 @@ internal sealed class CardView : Border
         }
         TextBlock Words(string text, IBrush color, FontWeight weight = FontWeight.Normal) =>
             new() { Text = text, Foreground = color, FontWeight = weight, VerticalAlignment = VerticalAlignment.Center };
-        Add(chevron, Dock.Right);
+        Add(round, Dock.Right);
         Add(Words(card.Time, Palette.Secondary), Dock.Right);
         var icon = KindLook.Icon(card.Kind);
         icon.Margin = new Thickness(0, 0, 6, 0);
@@ -270,7 +273,7 @@ internal sealed class CardView : Border
         var place = new Decorator { Child = way };
         if (expands)
         {
-            var button = new Button { Content = head, Classes = { "card" } };
+            var button = new Button { Content = front, Classes = { "card" } };
             void Name()
             {
                 ToolTip.SetTip(button, details.IsOpen ? "詳細を閉じる" : "詳細を表示");
@@ -291,7 +294,8 @@ internal sealed class CardView : Border
             Open(opened.Contains(card.Id));
             body.Children.Add(button);
         }
-        else body.Children.Add(head);
+        else body.Children.Add(front);
+        front.Children.Add(head);
 
         if (card.Text.Length > 0)
         {
@@ -300,15 +304,15 @@ internal sealed class CardView : Border
                 Text = card.Text.Length > 600 ? card.Text[..600] : card.Text, FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = Palette.Text,
                 TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis
             };
-            body.Children.Add(text);
+            front.Children.Add(text);
         }
-        body.Children.Add(place);
+        front.Children.Add(place);
         body.Children.Add(details);
     }
 
     private static Control Details(HistoryCard card, HashSet<string> zoomed, HashSet<string> whole)
     {
-        var list = new StackPanel { Spacing = 9, Margin = new Thickness(0, 3, 0, 0) };
+        var list = new StackPanel { Spacing = 9, Margin = new Thickness(12, 0, 12, 11) };
         list.Children.Add(new Border { Height = 1, Background = Palette.Get("LineBrush") });
         for (var i = 0; i < card.Events.Count; i++)
             list.Children.Add(new MemberView(new MemberNode { Event = card.Events[i], ShowsKind = true, WindowText = card.Events[i].WindowTitle }, $"{card.Id}/{i}", zoomed, whole));

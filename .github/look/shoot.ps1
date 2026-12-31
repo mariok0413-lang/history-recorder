@@ -324,6 +324,10 @@ $r = Find-Part '日付の一覧の幅'; [Look]::Click([int]($r.X + 6), 400); [Lo
 # カード
 Press 'ツリー'; Start-Sleep 1; Press 'カード'; [Look]::Film("$Out\70-to-cards.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\71-cards.png")
 Press 'クリック 00:*閉じています'; [Look]::Film("$Out\73-open-card.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\74-opened-card.png")
+# カードの一番下の隅を押しても、開閉するか
+$c = Find-Part 'クリック 00:*開いています'; $script:cardFailed = 1
+if ($c) { [Look]::Click([int]($c.X + 6), [int]($c.Bottom - 5)); Start-Sleep 1; [Look]::Shot("$Out\74b-corner.png"); $d = Find-Part 'クリック 00:*閉じています'; if ($d -and [Math]::Abs($d.Y - $c.Y) -lt 3) { $script:cardFailed = 0 } }
+"$(if ($script:cardFailed) { 'NG' } else { 'OK' }) カードの隅を押して閉じる（$c → $d）" | Tee-Object "$Out\log-c.txt" -Append | Out-Host
 Press $name; Start-Sleep 1; [Look]::Shot("$Out\72-cards-day.png")
 [Look]::Move($right - 250, 500); 1..40 | % { [Look]::Wheel(-600); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\75-cards-scrolled.png"); $all = Find-Part '*貼り付け 2*'; if ($all) { Press '*→ 貼り付け 2*閉じています'; Start-Sleep 1; [Look]::Shot("$Out\75b-carried.png") }
 $r = Find-Part $name; [Look]::Move($right - 250, [int]($r.Y + 20)); 1..60 | % { [Look]::Wheel(-240); Start-Sleep -m 40 }; Start-Sleep 1; [Look]::Shot("$Out\76-tabs-scrolled.png")
@@ -345,4 +349,5 @@ $r = Find-Part 'パネルの幅'; [Look]::Drag([int]($r.X + 6), 400, $right - 96
 if ($app.HasExited) { throw '途中で落ちた' }
 if ($script:placeFailed) { throw '表示位置の確認に失敗' }
 if ($script:swipeFailed) { throw 'スワイプの確認に失敗' }
+if ($script:cardFailed) { throw 'カードの開閉の確認に失敗' }
 Stop-Process -Id $app.Id
