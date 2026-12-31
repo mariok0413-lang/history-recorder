@@ -11,12 +11,12 @@ public sealed record Review(int Stars, string Kind, string Message, int Months)
     public const int MaxLength = 200;
     public static readonly string[] Kinds = { "要望", "不具合", "感想" };
 
-    /// <summary>レビューを受け取る場所。空の間は、アプリの中に入口を出さない。</summary>
+    /// <summary>レビューを受け取る場所（Google の表に1行足すだけの受け取り口）。Mac 版と同じ。</summary>
     public static string Endpoint { get; } =
 #if REVIEW_TEST
         Environment.GetEnvironmentVariable("HISTORY_RECORDER_REVIEW_URL") ?? "";
 #else
-        "";
+        "https://script.google.com/macros/s/AKfycbxxl5CUVODM65e2LZ6TKWd0Hg0KOlqve-z6Emlxt-QGobzWw3TdB3dC2tHnJgns4XeH/exec";
 #endif
 
     public static bool IsAvailable => Endpoint.Length > 0;

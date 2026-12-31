@@ -6,12 +6,12 @@ import SwiftUI
 final class ReviewDesk {
     enum Phase: Equatable { case idle, sending, unrated, failed, sent, dismissed }
 
-    /// レビューを受け取る場所。決まるまでは、アプリの中に入口を出さない
+    /// レビューを受け取る場所（Google の表に1行足すだけの受け取り口）。Windows 版と同じ
     static let endpoint: URL? = {
         #if DEBUG
         if let test = ProcessInfo.processInfo.environment["HISTORY_RECORDER_REVIEW_URL"] { return URL(string: test) }
         #endif
-        return nil
+        return URL(string: "https://script.google.com/macros/s/AKfycbxxl5CUVODM65e2LZ6TKWd0Hg0KOlqve-z6Emlxt-QGobzWw3TdB3dC2tHnJgns4XeH/exec")
     }()
 
     var draft = Review() { didSet { if phase == .unrated, draft.canSend { phase = .idle } } }

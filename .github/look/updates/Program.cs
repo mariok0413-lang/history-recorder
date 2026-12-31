@@ -49,4 +49,12 @@ Is("使用期間", Review.MonthsBetween(Day("2026-12-31"), Day("2027-01-30")) ==
     && Review.MonthsBetween(Day("2027-01-31"), Day("2026-12-31")) == 0);
 Is("使い始めた日", Review.FirstDay(null, null, Day("2026-12-31")) == Day("2026-12-31") && Review.FirstDay(null, Day("2026-11-01"), Day("2026-12-31")) == Day("2026-11-01")
     && Review.FirstDay(Day("2026-11-01"), Day("2026-12-31"), Day("2026-12-31")) == Day("2026-11-01"));
+// 手で頼んだ時だけ：本物の受け取り口に、わざと受け取れない物（星0）を送り、断る返事が届くか。表には何も増えない
+if (args.Contains("live"))
+{
+    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+    using var body = new StringContent(new Review(0, "", "", 0).ToJson(), System.Text.Encoding.UTF8, "application/json");
+    var reply = await (await http.PostAsync(Review.Endpoint, body)).Content.ReadAsStringAsync();
+    Is($"本物の受け取り口の返事：{reply[..Math.Min(60, reply.Length)]}", reply == "{\"ok\":false}");
+}
 return failed;

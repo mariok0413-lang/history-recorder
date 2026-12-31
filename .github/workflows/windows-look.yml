@@ -28,6 +28,9 @@ jobs:
         if: matrix.part == 'hidden'
         shell: powershell
         run: .\.github\look\hidden.ps1 -Exe "$PWD\out\HistoryRecorder.exe" -Out "$PWD\shots"
+      - name: 本物の受け取り口から返事が来るか
+        if: matrix.part == 'review'
+        run: dotnet run --project .github/look/updates -- live
       - name: 動かして写す
         if: matrix.part != 'hidden'
         shell: powershell
