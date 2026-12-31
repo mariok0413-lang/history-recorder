@@ -26,7 +26,7 @@ public partial class MainWindow
         this.FindControl<Button>("ReviewNoticeCloseButton")!.Click += (_, _) =>
         {
             FinishReviewNotice();
-            ShowReviewMessage("ご感想は、パネル上部の「レビュー」からいつでもお送りいただけます。");
+            ShowReviewMessage("本案内は今回限りとなりますが、上部の「レビュー」からいつでも送信可能です。");
         };
         this.FindControl<Button>("ReviewBackButton")!.Click += (_, _) => CloseSettings();
         this.FindControl<Button>("ReviewCancelButton")!.Click += (_, _) => CloseSettings();

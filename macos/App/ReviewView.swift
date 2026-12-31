@@ -49,7 +49,7 @@ final class ReviewDesk {
         if !isPreview { UserDefaults.standard.set(true, forKey: Self.doneKey) }
     }
 
-    /// お礼や「今後表示されません」は、画面を変えるか閉じるまで出す
+    /// お礼や「今回限り」の文は、画面を変えるか閉じるまで出す
     func clearMessage() { if phase != .sending { phase = .idle } }
 
     /// 送れたら true
@@ -122,7 +122,7 @@ struct ReviewNotice: View {
     private var message: String? {
         switch desk.phase {
         case .sent: "ご協力ありがとうございました。レビューを送信しました。"
-        case .dismissed: "ご感想は、パネル上部の「レビュー」からいつでもお送りいただけます。"
+        case .dismissed: "本案内は今回限りとなりますが、上部の「レビュー」からいつでも送信可能です。"
         default: nil
         }
     }
