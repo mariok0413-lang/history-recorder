@@ -67,8 +67,8 @@ struct UpdateListTests {
     }
 }
 
-/// 小さな作り物のアプリと DMG で、入れ替えを最後まで通す
-struct UpdateInstallTests {
+/// 小さな作り物のアプリと DMG で、入れ替えを最後まで通す。実際の更新は1つずつなので、ここも1つずつ動かす
+@Suite(.serialized) struct UpdateInstallTests {
     private let root: URL
     private let app: URL
 

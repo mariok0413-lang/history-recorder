@@ -124,11 +124,11 @@ enum UpdateInstaller {
         return whole?["dev-entry"] as? String ?? volume.path
     }
 
-    /// Mac が忙しくて一度断られることがあるので、少し待って3回まで試す
+    /// Mac が忙しいと断られることがあるので、待つ時間を延ばしながら6回まで試す（待つのは合わせて約10秒）
     private static func retry<T>(_ work: () throws -> T) throws -> T {
-        for _ in 0..<2 {
+        for wait in [0.5, 1, 2, 3, 4] {
             if let result = try? work() { return result }
-            Thread.sleep(forTimeInterval: 0.5)
+            Thread.sleep(forTimeInterval: wait)
         }
         return try work()
     }
