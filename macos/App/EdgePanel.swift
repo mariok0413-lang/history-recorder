@@ -49,7 +49,9 @@ final class EdgePanelController {
     @ObservationIgnored var iconFrame: () -> CGRect? = { nil }
     /// 固定中は、外を押しても、マウスが離れても引っ込めない
     var isPinned = false
-    var showsSettings = false
+    /// 記録の代わりに、パネルの中で開いている画面
+    enum Page { case settings, review }
+    var page: Page?
     /// パネルの幅。中身が横にはみ出さないよう、開いている枝に合わせて広げる
     private(set) var width = EdgeGeometry.minWidth
 
@@ -112,8 +114,10 @@ final class EdgePanelController {
         if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             let isEscape = event.keyCode == 53
             let closed = MainActor.assumeIsolated {
-                guard isEscape, let self, self.isOpen, self.panel?.isKeyWindow == true else { return false }
-                if self.model.pinnedSlot != nil, !self.showsSettings { self.model.pinnedSlot = nil; return true }
+                guard isEscape, let self, self.isOpen, let panel = self.panel, panel.isKeyWindow,
+                      // 日本語の変換を取り消す Esc では閉じない
+                      (panel.firstResponder as? any NSTextInputClient)?.hasMarkedText() != true else { return false }
+                if self.model.pinnedSlot != nil, self.page == nil { self.model.pinnedSlot = nil; return true }
                 self.hide()
                 return true
             }
@@ -159,7 +163,7 @@ final class EdgePanelController {
     }
 
     func openSettings() {
-        showsSettings = true
+        page = .settings
         open()
     }
 
@@ -219,7 +223,7 @@ final class EdgePanelController {
             if EdgeGeometry.keepsOpen(mouse: NSEvent.mouseLocation, panel: panel.frame) {
                 closing?.cancel()
                 closing = nil
-            } else if closing == nil, openedByEdge, !isPinned, !showsSettings {
+            } else if closing == nil, openedByEdge, !isPinned, page == nil {
                 closing = Task {
                     try? await Task.sleep(for: .milliseconds(280))
                     guard !Task.isCancelled else { return }
@@ -343,7 +347,8 @@ final class EdgePanelController {
         withAnimation(.smooth(duration: 0.34)) { isOpen = false } completion: { [weak self] in
             guard let self, !isOpen else { return } // 引っ込む途中でまた出した時は、そのまま残す
             panel?.orderOut(nil)
-            showsSettings = false
+            page = nil
+            model.review.clearMessage()
         }
     }
 
@@ -393,10 +398,14 @@ private struct EdgePanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if controller.showsSettings {
+            switch controller.page {
+            case .settings:
                 SettingsView(model: model, controller: controller)
                     .transition(reduceMotion ? .opacity : .offset(x: 30).combined(with: .opacity))
-            } else {
+            case .review:
+                ReviewView(desk: model.review) { go(nil) }
+                    .transition(reduceMotion ? .opacity : .offset(x: 30).combined(with: .opacity))
+            case nil:
                 history.transition(reduceMotion ? .opacity : .offset(x: -30).combined(with: .opacity))
             }
             if let message = model.errorMessage {
@@ -421,6 +430,11 @@ private struct EdgePanelView: View {
         .onChange(of: model.look) { controller.widenIfNeeded() }
     }
 
+    private func go(_ page: EdgePanelController.Page?) {
+        if page == .review { model.review.clearMessage() }
+        withAnimation(HistoryModel.spring) { controller.page = page }
+    }
+
     private var history: some View {
         VStack(spacing: 0) {
             header
@@ -429,6 +443,7 @@ private struct EdgePanelView: View {
             FilterBar(filter: $model.filter, apps: model.appNames, history: model)
                 .padding(.horizontal, 16).padding(.vertical, 8)
             UpdateNotice(updater: model.updater)
+            ReviewNotice(desk: model.review) { go(.review) }
             Divider().opacity(0.5)
             if model.look == .tree, model.focus != nil { focusBar.transition(.opacity) }
             ZStack {
@@ -486,7 +501,10 @@ private struct EdgePanelView: View {
                 .foregroundStyle(controller.isPinned || Contrast.shared.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 .help(controller.isPinned ? "ピン留めを外す" : "ピン留め")
                 .accessibilityValue(controller.isPinned ? "ピン留め中" : "")
-            Button("設定", systemImage: "gearshape") { withAnimation(HistoryModel.spring) { controller.showsSettings = true } }
+            if model.review.isAvailable {
+                Button("レビュー", systemImage: "star.bubble") { go(.review) }.labelStyle(.titleOnly).bandIcon().help("レビューを送信")
+            }
+            Button("設定", systemImage: "gearshape") { go(.settings) }
                 .bandIcon().help("設定")
         }
         .labelStyle(.iconOnly)

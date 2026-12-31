@@ -55,6 +55,12 @@ public static class AppSettings
     /// <summary>最後にアップデートを確認した時刻（UTC）。1日1回の判定に使う。</summary>
     public static DateTime LastUpdateCheckUtc { get; private set; } = DateTime.MinValue;
 
+    // レビュー
+    /// <summary>使い始めた日。1か月後の案内と、レビューに添える使用期間に使う。</summary>
+    public static DateTime? FirstUse { get; private set; }
+    /// <summary>1か月後の案内に答えたか。答えたら、二度と出さない。</summary>
+    public static bool ReviewNoticeDone { get; private set; }
+
     // 記録する物
     public static bool RecordCopy { get; private set; } = true;
     public static bool RecordCut { get; private set; } = true;
@@ -96,6 +102,9 @@ public static class AppSettings
                 && DateTime.TryParse(luc, System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.RoundtripKind, out var lucDt))
                 LastUpdateCheckUtc = lucDt;
+            if (DateTime.TryParseExact(root["FirstUse"]?.GetValue<string>(), "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var first)) FirstUse = first;
+            ReviewNoticeDone = Bool(root, "ReviewNoticeDone", false);
             RecordCopy = Bool(root, "RecordCopy", true);
             RecordCut = Bool(root, "RecordCut", true);
             RecordDragDrop = Bool(root, "RecordDragDrop", true);
@@ -137,6 +146,8 @@ public static class AppSettings
                 ["PanelWidth"] = (int)Math.Round(PanelWidth),
                 ["AutoUpdateCheck"] = AutoUpdateCheck,
                 ["LastUpdateCheckUtc"] = LastUpdateCheckUtc.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
+                ["FirstUse"] = FirstUse?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                ["ReviewNoticeDone"] = ReviewNoticeDone,
                 ["RecordCopy"] = RecordCopy,
                 ["RecordCut"] = RecordCut,
                 ["RecordDragDrop"] = RecordDragDrop,
@@ -169,6 +180,8 @@ public static class AppSettings
     public static void SetPanelWidth(double v) { PanelWidth = v; Save(); }
     public static void SetAutoUpdateCheck(bool v) { AutoUpdateCheck = v; Save(); }
     public static void SetLastUpdateCheckUtc(DateTime v) { LastUpdateCheckUtc = v; Save(); }
+    public static void SetFirstUse(DateTime v) { FirstUse = v; Save(); }
+    public static void SetReviewNoticeDone() { ReviewNoticeDone = true; Save(); }
     public static void SetRecordCopy(bool v) { RecordCopy = v; Save(); }
     public static void SetRecordCut(bool v) { RecordCut = v; Save(); }
     public static void SetRecordDragDrop(bool v) { RecordDragDrop = v; Save(); }

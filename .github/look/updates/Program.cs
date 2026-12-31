@@ -26,4 +26,27 @@ Check("同じ版と古い版", null, Release("v1.2.1", [Setup, Update]), Release
 Check("Mac版・下書き・β版", null, Release("mac-v2.0.0", [Update]), Release("v2.0.0", [Update], draft: true), Release("v2.0.0", [Update], beta: true));
 Check("確かめられない物", null, Release("v2.0.0", [Setup, Update], digest: null), Release("v2.0.1", [Setup, Update], prefix: "https://example.com/"));
 Check("空の一覧", null);
+
+// レビュー：送る項目・文字数・使用期間（Mac版の ReviewTests.swift と同じ組み合わせ）
+void Is(string what, bool ok)
+{
+    if (!ok) failed++;
+    Console.WriteLine($"{(ok ? "OK" : "NG")} {what}");
+}
+using (var sent = JsonDocument.Parse(new Review(4, "不具合", "  = 遅い 😀\r\n2行目\n", 1).ToJson()))
+{
+    var root = sent.RootElement;
+    Is("送るのは5つだけ", root.EnumerateObject().Select(p => p.Name).SequenceEqual(new[] { "app", "stars", "kind", "message", "months" }));
+    Is("中身", root.GetProperty("app").GetString() == "History Recorder" && root.GetProperty("stars").GetInt32() == 4
+        && root.GetProperty("kind").GetString() == "不具合" && root.GetProperty("message").GetString() == "= 遅い 😀\n2行目" && root.GetProperty("months").GetInt32() == 1);
+}
+var hundred = string.Concat(Enumerable.Repeat("😀", 100));
+Is("200文字まで", !Review.IsTooLong(hundred) && Review.IsTooLong(hundred + "あ") && !Review.IsTooLong(null));
+Is("返事", Review.Accepted("{\"ok\":true}") && !Review.Accepted("{\"ok\":false}") && !Review.Accepted("<html>") && !Review.Accepted("[]"));
+DateTime Day(string text) => DateTime.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+Is("使用期間", Review.MonthsBetween(Day("2026-12-31"), Day("2027-01-30")) == 0 && Review.MonthsBetween(Day("2026-12-31"), Day("2027-01-31")) == 1
+    && Review.MonthsBetween(Day("2027-01-31"), Day("2027-02-27")) == 0 && Review.MonthsBetween(Day("2025-12-31"), Day("2026-12-31")) == 12
+    && Review.MonthsBetween(Day("2027-01-31"), Day("2026-12-31")) == 0);
+Is("使い始めた日", Review.FirstDay(null, null, Day("2026-12-31")) == Day("2026-12-31") && Review.FirstDay(null, Day("2026-11-01"), Day("2026-12-31")) == Day("2026-11-01")
+    && Review.FirstDay(Day("2026-11-01"), Day("2026-12-31"), Day("2026-12-31")) == Day("2026-11-01"));
 return failed;

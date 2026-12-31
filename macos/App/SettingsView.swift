@@ -16,7 +16,7 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Button("戻る", systemImage: "chevron.left") {
-                    withAnimation(HistoryModel.spring) { controller.showsSettings = false }
+                    withAnimation(HistoryModel.spring) { controller.page = nil }
                 }
                 .labelStyle(.iconOnly).buttonStyle(.borderless).bandIcon().help("戻る")
                 Text("設定").font(.headline).title()

@@ -24,6 +24,7 @@ final class Contrast {
     static var raised: Color { shared.isOn ? panel : Color(nsColor: .windowBackgroundColor) }
 
     static var danger: Color { shared.isOn ? recording : .red }
+    static var star: Color { shared.isOn ? yellow : .orange }
     static var warning: Color { shared.isOn ? color(.click) : .orange }
 
     /// 操作の色。同じ系統のまま、暗い画面で読みやすいように明るくする

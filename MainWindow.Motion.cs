@@ -18,7 +18,9 @@ public partial class MainWindow
     private const double FrameMargin = 12;
     private const double MinFrameWidth = 480;
 
-    private readonly TranslateTransform _slideBy = new(), _mainBy = new(), _settingsBy = new();
+    private readonly TranslateTransform _slideBy = new(), _mainBy = new(), _sideBy = new();
+    /// <summary>記録の代わりに出す画面（設定かレビュー）</summary>
+    private Control _side = null!;
     private Motion _slide = null!, _frameWidth = null!, _page = null!, _look = null!;
     private readonly TranslateTransform _thumbBy = new();
     /// <summary>タスクトレイの近くに出しているか（画面の端から出している時は false）</summary>
@@ -34,7 +36,8 @@ public partial class MainWindow
     {
         FrameEl.RenderTransform = _slideBy;
         MainViewEl.RenderTransform = _mainBy;
-        SettingsViewEl.RenderTransform = _settingsBy;
+        SettingsViewEl.RenderTransform = ReviewViewEl.RenderTransform = _sideBy;
+        _side = SettingsViewEl;
         _frameWidth = new Motion(FrameEl, MinFrameWidth, w => FrameEl.Width = w);
         _slide = new Motion(this, 0, v =>
         {
@@ -46,15 +49,15 @@ public partial class MainWindow
         {
             var at = Math.Clamp(p, 0, 1);
             _mainBy.X = -30 * at;
-            _settingsBy.X = 30 * (1 - at);
+            _sideBy.X = 30 * (1 - at);
             // 2つの画面の文字が重なって見えないよう、前の画面を先に消す
             // （0.01 は、見えないまま先に描いておくため。0 だと描くのが後回しになる）
             MainViewEl.Opacity = Math.Clamp(1 - at / 0.5, 0.01, 1);
-            SettingsViewEl.Opacity = Math.Clamp((at - 0.35) / 0.65, 0.01, 1);
+            _side.Opacity = Math.Clamp((at - 0.35) / 0.65, 0.01, 1);
             MainViewEl.IsVisible = at < 1 || _page.Target == 0;
-            SettingsViewEl.IsVisible = at > 0 || _page.Target == 1;
+            _side.IsVisible = at > 0 || _page.Target == 1;
             MainViewEl.IsHitTestVisible = _page.Target == 0;
-            SettingsViewEl.IsHitTestVisible = _page.Target == 1;
+            _side.IsHitTestVisible = _page.Target == 1;
         });
         // ツリー（0）・タイムライン（1）・カード（2）の切り替え
         LookThumbEl.RenderTransform = _thumbBy;
@@ -84,13 +87,25 @@ public partial class MainWindow
         };
     }
 
+    /// <summary>この後に出す画面を選ぶ。もう片方が出ていたら、その場で入れ替える。</summary>
+    private void ShowSide(Control view)
+    {
+        if (_side == view) return;
+        _side.IsVisible = _side.IsHitTestVisible = false;
+        _side = view;
+        if (!_page.Running && _page.Target == 1) _page.Jump(1);
+    }
+
     /// <summary>設定の部品は初めて並べる時に時間がかかるので、起動した時に見えないまま済ませておく
     /// （最初に設定を開いた時、動きが飛ばないように）。</summary>
     private void WarmUpSettings()
     {
-        SettingsViewEl.IsVisible = true;
-        SettingsViewEl.Measure(new Size(MinFrameWidth, 800));
-        SettingsViewEl.IsVisible = false;
+        foreach (var view in new[] { SettingsViewEl, ReviewViewEl })
+        {
+            view.IsVisible = true;
+            view.Measure(new Size(MinFrameWidth, 800));
+            view.IsVisible = false;
+        }
     }
 
     /// <summary>パネルを画面の右端へ滑り込ませる。Show() の後に呼ぶ。</summary>

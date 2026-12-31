@@ -12,6 +12,10 @@
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
+  <!-- 自動の確認の時だけ、レビューの送り先を作り物に変えられるようにする -->
+  <PropertyGroup Condition="'$(ReviewTest)' == 'true'">
+    <DefineConstants>$(DefineConstants);REVIEW_TEST</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <!-- setup/ は別プロジェクト（インストーラー）。こちらのプロジェクトの
          対象に含めると、生成ファイルまで拾って二重定義になるため外す。 -->

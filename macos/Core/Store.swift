@@ -72,6 +72,11 @@ struct Store: Sendable {
         }
     }
 
+    /// 残っている中で、いちばん古い記録の日
+    func oldestDay() -> Date? {
+        logs().map { $0.deletingPathExtension().lastPathComponent }.min().flatMap { Timestamp.date(from: $0 + "T00:00:00") }
+    }
+
     /// 保存してある全部の日の記録が、どのアプリのどの操作で、いつあったか。
     func tally() -> Tally {
         var times: [Tally.Key: [Date]] = [:]

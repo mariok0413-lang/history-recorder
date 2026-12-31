@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../UpdateList.cs" />
+    <Compile Include="../../../Review.cs" />
   </ItemGroup>
 </Project>

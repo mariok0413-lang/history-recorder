@@ -24,6 +24,7 @@
           <SolidColorBrush x:Key="ActiveBrush" Color="#6155F5" />
           <SolidColorBrush x:Key="RecordingBrush" Color="#FF383C" />
           <SolidColorBrush x:Key="WarningBrush" Color="#C25A00" />
+          <SolidColorBrush x:Key="StarBrush" Color="#F08A00" />
           <SolidColorBrush x:Key="DangerBrush" Color="#D70015" />
           <SolidColorBrush x:Key="BandTextBrush" Color="#1D1D1F" />
           <SolidColorBrush x:Key="BandButtonBrush" Color="#707076" />
@@ -49,6 +50,7 @@
           <SolidColorBrush x:Key="ActiveBrush" Color="#7D7AFF" />
           <SolidColorBrush x:Key="RecordingBrush" Color="#FF4245" />
           <SolidColorBrush x:Key="WarningBrush" Color="#FF9230" />
+          <SolidColorBrush x:Key="StarBrush" Color="#FF9F1A" />
           <SolidColorBrush x:Key="DangerBrush" Color="#FF6961" />
           <SolidColorBrush x:Key="BandTextBrush" Color="#F2F2F4" />
           <SolidColorBrush x:Key="BandButtonBrush" Color="#A0A0A6" />
@@ -74,6 +76,7 @@
           <SolidColorBrush x:Key="SecondaryBrush" Color="#A3A9B0" />
           <SolidColorBrush x:Key="ActiveBrush" Color="#ABA8DD" />
           <SolidColorBrush x:Key="WarningBrush" Color="#DCAB76" />
+          <SolidColorBrush x:Key="StarBrush" Color="#E3D08A" />
           <SolidColorBrush x:Key="DangerBrush" Color="#E58A86" />
           <SolidColorBrush x:Key="BandTextBrush" Color="#E3D08A" />
           <SolidColorBrush x:Key="BandButtonBrush" Color="#E3D08A" />

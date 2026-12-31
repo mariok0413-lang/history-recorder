@@ -15,6 +15,7 @@ final class HistoryModel {
     var showsGuide = false
     let options = RecordingOptions()
     let updater = Updater()
+    let review = ReviewDesk()
     /// ツリーに出す物の絞り込み。日付を変えても続き、開き直すと「すべて」に戻る
     var filter = TreeFilter() {
         didSet { if isLoaded, filter != oldValue { rebuild(followNewest: false) } }
@@ -130,6 +131,7 @@ final class HistoryModel {
             let today = Timestamp.dayName(.now)
             if cleaned != today { // 起動した時と、日付が変わった時
                 cleaned = today
+                review.refresh(store: store) // 古い記録を消す前に、使い始めた日を決める
                 deleteOldLogs()
             }
             updater.checkIfDue()

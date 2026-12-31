@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private bool _pinned;
     private bool _allowClose;
     private OpenMode _openMode = OpenMode.Manual;
+    /// <summary>設定かレビューの画面を開いているか</summary>
     private bool _settingsOpen;
 
     // ツリーと絞り込み
@@ -180,6 +181,7 @@ public partial class MainWindow : Window
         };
         PaintBand();
         InitSettingsControls();
+        InitReview();
         InstallUiHooks();
         FilterClearButtonEl.Foreground = AccentBrush();
         // パネルを押したら、入力を奪わない形は終わりにする（文字入力などのため）。
@@ -197,7 +199,7 @@ public partial class MainWindow : Window
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
         // 日付が変わった時の掃除は、パネルを開かなくても効くよう、別に見る
         _cleanupTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-        _cleanupTimer.Tick += (_, _) => MaybeCleanupOldRecords();
+        _cleanupTimer.Tick += (_, _) => { CheckReviewNotice(); MaybeCleanupOldRecords(); };
         _cleanupTimer.Start();
 
         // 外を押したら閉じる（固定中は閉じない）。
@@ -249,6 +251,7 @@ public partial class MainWindow : Window
         if (Clipboard == null) return false; // 取れない環境では、最初に開いた時に始める
         _recorder = new Recorder(Clipboard);
         _recorder.OnEvent += OnRecorded;
+        CheckReviewNotice(); // 古い記録を消す前に、使い始めた日を決める
         _recorder.Start();
         Reload();
         RecordingStateChanged?.Invoke();
@@ -309,6 +312,7 @@ public partial class MainWindow : Window
         _shownDay = DateTime.Today;
         CloseSettingsViewOnly();
         _page.Jump(0);
+        ReviewMessageBarEl.IsOpen = false;
         Reload();
         AdjustWidth();
         // 引っ込む途中で出し直した時は、場所を変えずにそのまま戻す
@@ -345,6 +349,7 @@ public partial class MainWindow : Window
         var wasOpen = _isOpen;
         if (!wasOpen) ShowPanel(OpenMode.Manual);
         _settingsOpen = true;
+        ShowSide(SettingsViewEl);
         LoadSettingsControls();
         // 開くキーの競合の知らせは、登録が終わってから確かめる
         // （起動直後は、まだ登録の途中かもしれないため）
@@ -518,17 +523,23 @@ public partial class MainWindow : Window
     /// <summary>絞り込んでいる項目のボタンは、Windows の強調色にする。</summary>
     private static void Paint(Button button, Chevron arrow, bool active)
     {
+        PaintChip(button, active);
+        if (active) arrow.Brush = AccentBrush();
+        else arrow.ClearValue(Chevron.BrushProperty);
+    }
+
+    private static void PaintChip(Button button, bool active)
+    {
         if (!active)
         {
             button.ClearValue(BackgroundProperty);
             button.ClearValue(ForegroundProperty);
             button.ClearValue(BorderBrushProperty);
-            arrow.ClearValue(Chevron.BrushProperty);
             return;
         }
         // ハイコントラストでは、面は黒いままで、枠と文字を黄色にする
         button.Background = App.IsContrast ? Palette.Get("ChipBrush") : AccentTintBrush();
-        button.BorderBrush = button.Foreground = arrow.Brush = AccentBrush();
+        button.BorderBrush = button.Foreground = AccentBrush();
     }
 
     /// <summary>開いている選択リストのボタンの矢印を、上向きにする。</summary>

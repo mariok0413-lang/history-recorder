@@ -35,6 +35,9 @@
                   <Button x:Name="PinButton" Classes="plain" ToolTip.Tip="ピン留め" AutomationProperties.Name="ピン留め">
                     <TextBlock x:Name="PinIcon" Classes="icon" Text="&#xE718;" FontSize="15" />
                   </Button>
+                  <Button x:Name="ReviewButton" Classes="plain" ToolTip.Tip="レビューを送信" AutomationProperties.Name="レビュー">
+                    <TextBlock Text="レビュー" />
+                  </Button>
                   <Button x:Name="SettingsButton" Classes="plain" ToolTip.Tip="設定" AutomationProperties.Name="設定">
                     <TextBlock Classes="icon" Text="&#xE713;" FontSize="15" />
                   </Button>
@@ -119,6 +122,26 @@
                     </StackPanel>
                     <TextBlock x:Name="UpdateBannerText" VerticalAlignment="Center" TextWrapping="Wrap" />
                   </DockPanel>
+                </Border>
+              </local:Fold>
+              <!-- 使い始めて1か月の案内（一度だけ）と、その答え -->
+              <local:Fold x:Name="ReviewBanner">
+                <Border Classes="well" Margin="16,0,16,10">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="使い始めて1か月が経ちました" FontWeight="SemiBold" />
+                    <DockPanel>
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                        <Button x:Name="ReviewNoticeCloseButton" Content="閉じる" CornerRadius="6" />
+                        <Button x:Name="ReviewNoticeOpenButton" Classes="accent" Content="レビュー" CornerRadius="6" />
+                      </StackPanel>
+                      <TextBlock Text="1か月使った感想をお聞かせください。" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </DockPanel>
+                  </StackPanel>
+                </Border>
+              </local:Fold>
+              <local:Fold x:Name="ReviewMessageBar">
+                <Border Classes="well" Margin="16,0,16,10">
+                  <TextBlock x:Name="ReviewMessageText" TextWrapping="Wrap" />
                 </Border>
               </local:Fold>
               <Border Height="1" Background="{DynamicResource LineBrush}" />
@@ -398,6 +421,45 @@
                   </Border>
                   <TextBlock x:Name="UpdateStatusText" Classes="note" IsVisible="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0,0,0,10" />
                 </StackPanel></Border>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
+
+          <!-- ===== レビュー（パネルの中で切り替わる） ===== -->
+          <DockPanel x:Name="ReviewView" IsVisible="False">
+            <StackPanel DockPanel.Dock="Top">
+              <Border Classes="band">
+              <StackPanel Orientation="Horizontal" Spacing="3" Margin="10,10">
+                <Button x:Name="ReviewBackButton" Classes="plain" ToolTip.Tip="戻る" AutomationProperties.Name="前の画面へ戻る">
+                  <local:Chevron StartAngle="180" />
+                </Button>
+                <TextBlock Classes="title" Text="レビュー" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+              </StackPanel>
+              </Border>
+              <Border Height="1" Background="{DynamicResource LineBrush}" />
+            </StackPanel>
+            <ScrollViewer>
+              <StackPanel Margin="20,0,20,24">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Classes="section" Text="評価" Margin="0,20,0,4" />
+                  <TextBlock Text="必須" FontSize="12" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Bottom" Margin="0,0,0,5" />
+                </StackPanel>
+                <StackPanel x:Name="ReviewStars" Orientation="Horizontal" Spacing="2" Margin="-7,0,0,0" />
+                <TextBlock Classes="section" Text="メッセージの種類（任意）" Margin="0,20,0,7" />
+                <StackPanel x:Name="ReviewKinds" Orientation="Horizontal" Spacing="8" />
+                <TextBlock Classes="section" Text="メッセージ（任意）" Margin="0,20,0,7" />
+                <TextBox x:Name="ReviewText" Height="120" AcceptsReturn="True" NewLine="&#10;" TextWrapping="Wrap" CornerRadius="8"
+                         VerticalContentAlignment="Top" AutomationProperties.Name="メッセージ（任意）"
+                         Watermark="今後追加してほしい機能や、改善してほしい点、感想など" />
+                <TextBlock x:Name="ReviewCount" FontSize="12" HorizontalAlignment="Right" Margin="0,6,0,6" />
+                <TextBlock Classes="note" Text="評価とメッセージ、アプリの名前、使用期間だけが送信されます。記録した履歴は送信されません。個人情報は書かないでください。メッセージは、紹介ページに掲載することがあります。" />
+                <Border Classes="well" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,18,0,0">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="ReviewSendButton" Classes="accent" Content="送信" CornerRadius="6" />
+                    <Button x:Name="ReviewCancelButton" Content="戻る" CornerRadius="6" />
+                  </StackPanel>
+                </Border>
+                <TextBlock x:Name="ReviewWarning" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,12,0,0" />
               </StackPanel>
             </ScrollViewer>
           </DockPanel>
