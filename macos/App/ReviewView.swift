@@ -122,7 +122,7 @@ struct ReviewNotice: View {
     private var message: String? {
         switch desk.phase {
         case .sent: "ご協力ありがとうございました。レビューを送信しました。"
-        case .dismissed: "この案内は今後表示されません。上の「レビュー」からいつでも送信できます。"
+        case .dismissed: "ご感想は、パネル上部の「レビュー」からいつでもお送りいただけます。"
         default: nil
         }
     }

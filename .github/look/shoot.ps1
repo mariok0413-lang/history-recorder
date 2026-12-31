@@ -290,7 +290,7 @@ Again; Check '起動し直しても、案内はもう出ない' (-not (Has 'イ�
 Stop-Process $app -Force; Start-Sleep 1; [IO.File]::WriteAllText("$root\settings.json", '{"Theme":"Contrast","FirstRunNoticeShown":true}'); $app = Start-Process $Exe -PassThru; Start-Sleep 5
 [Look]::Shot("$Out\r9-contrast-notice.png"); Press 'レビュー'; Start-Sleep 1; Press '星5つ'; Press '感想'; Start-Sleep 1; [Look]::Shot("$Out\r10-contrast.png")
 Press '戻る' 0; Start-Sleep 1; Check '戻っただけなら、案内は残る' (Has 'インストールから1か月が経過しました')
-Press '閉じる'; Start-Sleep 1; [Look]::Shot("$Out\r11-dismissed.png"); Check '閉じると、今後表示しないと伝える' ((Has 'この案内は今後表示されません*') -and -not (Has 'インストールから1か月が経過しました'))
+Press '閉じる'; Start-Sleep 1; [Look]::Shot("$Out\r11-dismissed.png"); Check '閉じると、後から送る方法を伝える' ((Has 'ご感想は、パネル上部の*') -and -not (Has 'インストールから1か月が経過しました'))
 Again; Check '閉じた後は、もう出ない' (-not (Has 'インストールから1か月が経過しました')); Check 'レビューはいつでも開ける' (Has 'レビュー')
 # 使い始めて27日
 Stop-Process $app -Force; Start-Sleep 1; [IO.File]::WriteAllText("$root\settings.json", "{`"Theme`":`"Dark`",`"FirstRunNoticeShown`":true,`"FirstUse`":`"$($day.AddDays(-27).ToString('yyyy-MM-dd'))`"}"); $app = Start-Process $Exe -PassThru; Start-Sleep 5
