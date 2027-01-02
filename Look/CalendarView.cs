@@ -20,7 +20,7 @@ public sealed class CalendarView : UserControl
     private readonly TextBlock _total = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(7, 0, 0, 0) };
     private readonly Button _previous, _next;
     private readonly MonthGrid _month = new();
-    private readonly UniformGrid _week = new() { Rows = 1, Margin = new Thickness(0, 1, 0, 4) };
+    private readonly UniformGrid _week = new() { Rows = 1, Margin = new Thickness(0, -2, 0, 2) };
     private readonly TextBlock _day = new() { FontWeight = FontWeight.SemiBold }, _count = new() { HorizontalAlignment = HorizontalAlignment.Right };
     private readonly StackPanel _list = new() { Margin = new Thickness(12, 0, 12, 16) };
     private readonly ScrollViewer _scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
@@ -66,7 +66,7 @@ public sealed class CalendarView : UserControl
             _shift.X = 60 * _side * (1 - at);
             _month.Opacity = Math.Clamp(at, 0, 1);
         });
-        var top = new DockPanel { Margin = new Thickness(12, 5, 12, 10), ClipToBounds = true };
+        var top = new DockPanel { Margin = new Thickness(12, 3, 12, 8), ClipToBounds = true };
         DockPanel.SetDock(head, Dock.Top);
         DockPanel.SetDock(_week, Dock.Top);
         top.Children.AddRange(new Control[] { head, _week, _month });
@@ -244,6 +244,8 @@ public sealed class CalendarView : UserControl
 internal sealed class MonthGrid : Panel
 {
     private const double Gap = 4;
+    /// <summary>Windows の文字は行が高いので、低い時は縦の隙間を詰めて、文字が切れないようにする</summary>
+    private static double Between(double height) => height < 150 ? 1 : Gap;
     private readonly List<DayCell> _cells = new();
     private CalendarMonth? _month;
 
@@ -269,7 +271,7 @@ internal sealed class MonthGrid : Panel
     }
 
     private Size Cell(Size all) => _month is not { } month ? default
-        : new Size(Math.Max(1, (all.Width - Gap * 6) / 7), Math.Max(1, (all.Height - Gap * (month.Weeks - 1)) / month.Weeks));
+        : new Size(Math.Max(1, (all.Width - Gap * 6) / 7), Math.Max(1, (all.Height - Between(all.Height) * (month.Weeks - 1)) / month.Weeks));
 
     protected override Size MeasureOverride(Size available)
     {
@@ -285,7 +287,7 @@ internal sealed class MonthGrid : Panel
         {
             var at = (_month?.Blanks ?? 0) + i;
             _cells[i].SetLow(cell.Height < 34);
-            _cells[i].Arrange(new Rect(at % 7 * (cell.Width + Gap), at / 7 * (cell.Height + Gap), cell.Width, cell.Height));
+            _cells[i].Arrange(new Rect(at % 7 * (cell.Width + Gap), at / 7 * (cell.Height + Between(size.Height)), cell.Width, cell.Height));
         }
         return size;
     }
@@ -298,7 +300,7 @@ internal sealed class DayCell : Button
     private readonly TextBlock _count = new() { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _today = new() { CornerRadius = new CornerRadius(9), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _words = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Border _back = new();
+    private readonly Border _back = new(), _edge = new() { IsHitTestVisible = false };
     private bool _selected, _low;
 
     protected override Type StyleKeyOverride => typeof(Button);
@@ -309,8 +311,8 @@ internal sealed class DayCell : Button
         Classes.Add("day");
         _today.Child = _number;
         _words.Children.AddRange(new Control[] { _today, _count });
-        _back.Child = _words;
-        Content = _back;
+        // 枠は上に重ねる。中に入れると、その分だけ文字の場所が狭くなる
+        Content = new Panel { Children = { _back, _words, _edge } };
         PointerEntered += (_, _) => Paint();
         PointerExited += (_, _) => Paint();
         GotFocus += (_, _) => Paint();
@@ -344,17 +346,18 @@ internal sealed class DayCell : Button
     {
         _words.Orientation = _low ? Orientation.Horizontal : Orientation.Vertical;
         _words.Spacing = _low ? 3 : 0;
-        _number.FontSize = _low ? 12 : 14;
+        (_number.FontSize, _number.LineHeight) = _low ? (11, 13) : (14, 18);
+        (_count.FontSize, _count.LineHeight) = _low ? (10, 13) : (11, 14);
         _count.Text = Day.Count == 0 ? "−" : _low ? $"{Day.Count}" : $"{Day.Count:#,0}件";
     }
 
     private void Paint()
     {
         var accent = (MainWindow.AccentBrush() as ISolidColorBrush)?.Color ?? Colors.SteelBlue;
-        _back.CornerRadius = new CornerRadius(App.IsContrast ? 4 : 9);
+        _back.CornerRadius = _edge.CornerRadius = new CornerRadius(App.IsContrast ? 4 : 9);
         _back.Background = Day.Level == 0 ? Brushes.Transparent : new SolidColorBrush(accent, Day.Level * (App.IsContrast ? 0.07 : 0.11));
-        _back.BorderThickness = new Thickness(_selected ? 2 : 1);
-        _back.BorderBrush = _selected ? Palette.Text : IsPointerOver || IsKeyboardFocusWithin ? Palette.Get("GuideBrush") : Brushes.Transparent;
+        _edge.BorderThickness = new Thickness(_selected ? 2 : 1);
+        _edge.BorderBrush = _selected ? Palette.Text : IsPointerOver || IsKeyboardFocusWithin ? Palette.Get("GuideBrush") : Brushes.Transparent;
     }
 }
 

@@ -168,6 +168,8 @@
     <Style Selector="Button.card:pointerover"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
     <!-- カレンダーのマス。色と枠は中で描く -->
     <Style Selector="Button.day">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Template">
         <ControlTemplate><ContentPresenter Background="Transparent" Content="{TemplateBinding Content}" /></ControlTemplate>

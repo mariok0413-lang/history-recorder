@@ -338,6 +338,7 @@ function DragDown($x, $y, $to) { [Look]::Move($x, $y); Start-Sleep -m 80; [Look]
 function Chosen($d) { $null -ne (Find-Part "カレンダー $($d.ToString('M月d日'))、*選択中") }
 Press 'カレンダー'; [Look]::Film("$Out\90-to-calendar.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\91-calendar.png")
 Cal '今日が選ばれている' (Chosen $day)
+$c = Find-Part "カレンダー $($day.ToString('M月d日'))、*"; Cal 'マスが横いっぱいに広がる' ($c.Width -ge 50 -and $c.Height -ge 30) "$($c.Width)x$($c.Height)"
 # 行を押すと詳細が開き、もう一度押すと閉じる
 Press '切り取り 00:*閉じています'; Start-Sleep 1; [Look]::Shot("$Out\92-open.png"); Cal '詳細が開く' ($null -ne (Find-Part '切り取り 00:*開いています'))
 Press '切り取り 00:*開いています'; Start-Sleep 1; Cal '詳細が閉じる' ($null -ne (Find-Part '切り取り 00:*閉じています'))
