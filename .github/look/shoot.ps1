@@ -21,6 +21,7 @@ public static class Look {
   public static int Owner(int x, int y) { uint pid; GetWindowThreadProcessId(WindowFromPoint(new P { X = x, Y = y }), out pid); return (int)pid; }
   public static void Told() { IntPtr r; SendMessageTimeoutW((IntPtr)0xffff, 0x1A, IntPtr.Zero, "ImmersiveColorSet", 2, 500, out r); }
   public static void Click(int x, int y) { Move(x, y); Thread.Sleep(60); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
+  public static void Hold(bool down) { mouse_event(down ? 2u : 4u, 0, 0, 0, IntPtr.Zero); }
   public static void Drag(int x, int y, int to) { Move(x, y); Thread.Sleep(80); mouse_event(2, 0, 0, 0, IntPtr.Zero); for (var i = 1; i <= 12; i++) { Move(x + (to - x) * i / 12, y); Thread.Sleep(15); } mouse_event(4, 0, 0, 0, IntPtr.Zero); }
   // トラックパッドの2本指スワイプの代わり。細かい横の動きを続けて送り、最後は勢いが弱まる形にする（向きは右が正）
   public static void Swipe(int way, int down) { foreach (var d in new[] { 6, 14, 24, 34, 38, 36, 30, 26, 22, 18, 15, 12, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1 }) { if (down != 0) mouse_event(0x800, 0, 0, -d * down, IntPtr.Zero); if (way != 0) mouse_event(0x1000, 0, 0, d * way / (down == 0 ? 1 : 4), IntPtr.Zero); Thread.Sleep(14); } }
@@ -79,7 +80,7 @@ Add-Event $t.AddSeconds(280) 3 'chrome' '天気' '「閉じる」をクリック
 Add-Event $t.AddSeconds(340) 7 'explorer' 'ドキュメント' 'ファイル：写真.png（デスクトップ → ドキュメント）' "写真.png`n`nどこから：explorer「デスクトップ」`nどこへ：explorer「ドキュメント」`n移した先：C:\Users\sample\Documents\写真.png" $null
 [IO.File]::WriteAllLines("$root\logs\$($day.ToString('yyyy-MM-dd')).jsonl", $lines)
 
-if ($Part -eq 'docs') {
+if ($Part -in 'docs', 'calendar') {
   # ドキュメントに載せる写真用。それらしい内容の作り物を、前の日までの5日分に置く
   $files = '見積書.pdf', '会議メモ.txt', '写真.png', '売上表.xlsx', '案内文.docx', '予定表.xlsx'
   $texts = '次の打ち合わせは金曜日の15時からです', 'ご確認をお願いします', 'https://example.com/guide', '合計 128,000円', '資料を共有フォルダーに置きました'
@@ -329,6 +330,36 @@ Press 'ピン留め'; [Look]::Click(120, 740); [Look]::Film("$Out\37-live.png", 
 Press '*日時：すべて*'; Start-Sleep 1; [Look]::Shot("$Out\39-time.png"); Press '*日時：すべて*'; Start-Sleep 1
 Press '*操作：すべて*'; Start-Sleep 1; Press 'コピー'; Start-Sleep 1; [Look]::Shot("$Out\40-filtered.png"); Press '解除'; Start-Sleep 1; [Look]::Shot("$Out\41-cleared.png")
 Press '記録中*'; Start-Sleep 1; [Look]::Shot("$Out\42-paused.png")
+} elseif ($Part -eq 'calendar') {
+$script:calFailed = 0
+function Cal($what, $ok, $more = '') { if (-not $ok) { $script:calFailed++ }; "$(if ($ok) { 'OK' } else { 'NG' }) $what $more" | Tee-Object "$Out\log-calendar.txt" -Append | Out-Host }
+function Saved-Height { (Get-Content "$root\settings.json" -Raw | ConvertFrom-Json).CalendarHeight }
+function DragDown($x, $y, $to) { [Look]::Move($x, $y); Start-Sleep -m 80; [Look]::Hold($true); foreach ($i in 1..12) { [Look]::Move($x, [int]($y + ($to - $y) * $i / 12)); Start-Sleep -m 15 }; [Look]::Hold($false); Start-Sleep 1 }
+function Chosen($d) { $null -ne (Find-Part "カレンダー $($d.ToString('M月d日'))、*選択中") }
+Press 'カレンダー'; [Look]::Film("$Out\90-to-calendar.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\91-calendar.png")
+Cal '今日が選ばれている' (Chosen $day)
+# 行を押すと詳細が開き、もう一度押すと閉じる
+Press '切り取り 00:*閉じています'; Start-Sleep 1; [Look]::Shot("$Out\92-open.png"); Cal '詳細が開く' ($null -ne (Find-Part '切り取り 00:*開いています'))
+Press '切り取り 00:*開いています'; Start-Sleep 1; Cal '詳細が閉じる' ($null -ne (Find-Part '切り取り 00:*閉じています'))
+# 高さ：下へ、上へ、行き過ぎ、ダブルクリック
+function Handle-At { $r = Find-Part 'カレンダーの高さ'; [pscustomobject]@{ X = [int]($r.X + $r.Width / 2); Y = [int]($r.Y + 6) } }
+$h0 = Handle-At; DragDown $h0.X $h0.Y ($h0.Y + 60); $h1 = Handle-At; [Look]::Shot("$Out\93-taller.png"); Cal '下へ60広げる' ([Math]::Abs($h1.Y - $h0.Y - 60) -le 2) "$($h1.Y - $h0.Y) 保存 $(Saved-Height)"
+DragDown $h1.X $h1.Y ($h1.Y - 130); $h2 = Handle-At; [Look]::Shot("$Out\94-shorter.png"); Cal '上へ130縮める' ([Math]::Abs($h1.Y - $h2.Y - 130) -le 2) "$($h1.Y - $h2.Y) 保存 $(Saved-Height)"
+DragDown $h2.X $h2.Y 60; Cal '狭くし過ぎても150で止まる' ((Saved-Height) -eq 150) "保存 $(Saved-Height)"; [Look]::Shot("$Out\95-lowest.png")
+[Look]::Keys(0x1B); Start-Sleep 1; Panel-Open; Start-Sleep 2; $low = Handle-At; Cal '開き直しても同じ高さ' ([Math]::Abs($h0.Y - $low.Y - 140) -le 2) "$($h0.Y - $low.Y)"
+DragDown $low.X $low.Y ($screen.Height - 5); $big = Handle-At; [Look]::Shot("$Out\96-tallest.png"); Cal '広げ過ぎても記録が残る' ($big.Y -lt $screen.Height - 100) "$($screen.Height - $big.Y)"
+[Look]::Click($big.X, $big.Y); [Look]::Click($big.X, $big.Y); Start-Sleep 1; $back = Handle-At; Cal 'ダブルクリックで戻る' ([Math]::Abs($back.Y - $h0.Y) -le 2 -and (Saved-Height) -eq 0) "$($back.Y - $h0.Y)"
+# 日付と月
+1..3 | % { Press '前の日'; Start-Sleep 1 }; Cal '上の矢印で日付を変えると、その日が出る' (Chosen $day.AddDays(-3)); [Look]::Shot("$Out\97-past.png")
+Press '今日'; Start-Sleep 1; Cal '今日へ戻る' (Chosen $day)
+$other = $day.AddDays(-1); if ($other.Month -ne $day.Month) { Press '前の月'; Start-Sleep 1 }
+Press "カレンダー $($other.ToString('M月d日'))、*"; Start-Sleep 1; Cal 'カレンダーで日付を選ぶ' ($null -ne (Find-Part $other.ToString('yyyy/MM/dd'))); [Look]::Shot("$Out\98-day.png")
+[Look]::Move($right - 250, [int]($h0.Y + 120)); 1..60 | % { [Look]::Wheel(-600); Start-Sleep -m 30 }; Start-Sleep 1; [Look]::Shot("$Out\98b-scrolled.png")
+Press '今日'; Start-Sleep 1
+if ($day.Day -le 5) { Press '前の月'; [Look]::Film("$Out\99-month.png", 12, 40); Start-Sleep 1; [Look]::Shot("$Out\99b-month.png"); Cal '前の月が出る' ($null -ne (Find-Part "カレンダー $($day.AddMonths(-1).Month)月1日、*")); Press '今日'; Start-Sleep 1 }
+Press '*操作：すべて*'; Start-Sleep 1; Press 'コピー'; Start-Sleep 1; [Look]::Shot("$Out\100-filtered.png"); Press '解除'; Start-Sleep 1; Press '*操作：すべて*'; Start-Sleep 1
+Set-Dark $true; Start-Sleep 1; [Look]::Shot("$Out\101-dark.png")
+Press 'ツリー'; Start-Sleep 1; [Look]::Shot("$Out\102-tree.png")
 } elseif ($Part -eq 'docs') {
 $name = "$($day.AddDays(-1).ToString('M月d日'))、*"
 Press 'タイムライン'; Start-Sleep 1; Press $name; Start-Sleep 1
@@ -406,5 +437,6 @@ if ($app.HasExited) { throw '途中で落ちた' }
 if ($script:reviewFailed) { throw 'レビューの確認に失敗' }
 if ($script:placeFailed) { throw '表示位置の確認に失敗' }
 if ($script:swipeFailed) { throw 'スワイプの確認に失敗' }
+if ($script:calFailed) { throw 'カレンダーの確認に失敗' }
 if ($script:cardFailed) { throw 'カードの開閉の確認に失敗' }
 Stop-Process -Id $app.Id

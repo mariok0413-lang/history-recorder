@@ -2,7 +2,7 @@ using Avalonia.Controls;
 
 namespace HistoryRecorder;
 
-/// <summary>ツリー・タイムライン・カードの切り替えと、タイムラインとカードに出す物の用意。</summary>
+/// <summary>ツリー・タイムライン・カード・カレンダーの切り替えと、それぞれに出す物の用意。</summary>
 public partial class MainWindow
 {
     /// <summary>日付の一覧のための集計。タイムラインを初めて出した時に読み、後は記録のたびに足す</summary>
@@ -14,7 +14,7 @@ public partial class MainWindow
 
     private void InitTimeline()
     {
-        var buttons = new[] { TreeLookButtonEl, TimelineLookButtonEl, this.FindControl<RadioButton>("CardsLookButton")! };
+        var buttons = new[] { TreeLookButtonEl, TimelineLookButtonEl, this.FindControl<RadioButton>("CardsLookButton")!, this.FindControl<RadioButton>("CalendarLookButton")! };
         _lookFrom = (int)AppSettings.Look;
         buttons[_lookFrom].IsChecked = true;
         _look.Jump(_lookFrom);
@@ -30,6 +30,7 @@ public partial class MainWindow
         }
         TimelineEl.DayChosen += Choose;
         CardsEl.DayChosen += Choose;
+        CalendarEl.DayChosen += Choose;
         TimelineEl.TreeAsked += ev =>
         {
             // 詳細に出ていた記録だけを、全部開いて見せる
@@ -140,8 +141,9 @@ public partial class MainWindow
         foreach (var day in new[] { DateTime.Today, _shownDay.Date })
             if (days.All(d => d.Day != day)) days.Add(new DayCount(day, 0));
         days = days.OrderByDescending(d => d.Day).ToList();
-        if (AppSettings.Look == HistoryLook.Cards)
-            CardsEl.Show(days, Cards.Build(_dayEvents, filter), _shownDay, FilterIsActive ? "該当する記録はありません" : "この日の記録はありません");
+        var empty = FilterIsActive ? "該当する記録はありません" : "この日の記録はありません";
+        if (AppSettings.Look == HistoryLook.Cards) CardsEl.Show(days, Cards.Build(_dayEvents, filter), _shownDay, empty);
+        else if (AppSettings.Look == HistoryLook.Calendar) CalendarEl.Show(days, _dayEvents, filter, _shownDay, empty);
         else TimelineEl.Show(days, Timeline.Slots(_dayEvents, filter, _tally.Hours ?? (9, 18)), _shownDay);
     }
 }

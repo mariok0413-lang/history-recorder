@@ -2,13 +2,14 @@ import Foundation
 
 /// 記録の一覧の見せ方。最初はツリー
 enum HistoryLook: String, CaseIterable, Sendable {
-    case tree, timeline, cards
+    case tree, timeline, cards, calendar
 
     var label: String {
         switch self {
         case .tree: "ツリー"
         case .timeline: "タイムライン"
         case .cards: "カード"
+        case .calendar: "カレンダー"
         }
     }
 }

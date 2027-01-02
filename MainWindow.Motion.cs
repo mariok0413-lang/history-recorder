@@ -59,12 +59,12 @@ public partial class MainWindow
             MainViewEl.IsHitTestVisible = _page.Target == 0;
             _side.IsHitTestVisible = _page.Target == 1;
         });
-        // ツリー（0）・タイムライン（1）・カード（2）の切り替え
+        // ツリー（0）・タイムライン（1）・カード（2）・カレンダー（3）の切り替え
         LookThumbEl.RenderTransform = _thumbBy;
         _look = new Motion(this, 0, p =>
         {
             _thumbBy.X = p * LookThumbEl.Width;
-            var pages = new Control[] { TreeLookEl, TimelineEl, CardsEl };
+            var pages = new Control[] { TreeLookEl, TimelineEl, CardsEl, CalendarEl };
             var next = (int)Math.Round(_look.Target);
             // 切り替わった割合。間に画面があっても同じ速さで入れ替え、間の画面は出さない
             var done = next == _lookFrom ? 1 : Math.Clamp((p - _lookFrom) / (next - _lookFrom), 0, 1);

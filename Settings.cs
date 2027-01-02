@@ -41,6 +41,8 @@ public static class AppSettings
 
     /// <summary>記録の見せ方（最初はツリー）。次に開いた時も同じにする。</summary>
     public static HistoryLook Look { get; private set; } = HistoryLook.Tree;
+    /// <summary>カレンダーの高さ。0 は最初の高さ</summary>
+    public static double CalendarHeight { get; private set; }
     public static bool ShowTimeline => Look == HistoryLook.Timeline;
 
     /// <summary>縁をドラッグして決めたパネルの幅。0 は、中身に合わせて自動で変える（最初の値）。</summary>
@@ -95,6 +97,7 @@ public static class AppSettings
             var gm = Int(root, "GroupMinutes", 10);
             if (gm is 1 or 5 or 10 or 30) GroupMinutes = gm;
             Look = Enum.TryParse<HistoryLook>(root["Look"]?.GetValue<string>(), out var look) && Enum.IsDefined(look) ? look : HistoryLook.Tree;
+            CalendarHeight = Math.Clamp(Int(root, "CalendarHeight", 0), 0, 5000);
             DayListWidth = Math.Clamp(Int(root, "DayListWidth", 0), 0, 5000);
             PanelWidth = Math.Clamp(Int(root, "PanelWidth", 0), 0, 5000);
             AutoUpdateCheck = Bool(root, "AutoUpdateCheck", true);
@@ -142,6 +145,7 @@ public static class AppSettings
                 ["HotkeyLetter"] = HotkeyLetter,
                 ["GroupMinutes"] = GroupMinutes,
                 ["Look"] = Look.ToString(),
+                ["CalendarHeight"] = (int)Math.Round(CalendarHeight),
                 ["DayListWidth"] = (int)Math.Round(DayListWidth),
                 ["PanelWidth"] = (int)Math.Round(PanelWidth),
                 ["AutoUpdateCheck"] = AutoUpdateCheck,
@@ -176,6 +180,7 @@ public static class AppSettings
     public static void SetHotkeyLetter(string v) { HotkeyLetter = v; Save(); }
     public static void SetGroupMinutes(int v) { GroupMinutes = v; Save(); }
     public static void SetLook(HistoryLook v) { Look = v; Save(); }
+    public static void SetCalendarHeight(double v) { CalendarHeight = v; Save(); }
     public static void SetDayListWidth(double v) { DayListWidth = v; Save(); }
     public static void SetPanelWidth(double v) { PanelWidth = v; Save(); }
     public static void SetAutoUpdateCheck(bool v) { AutoUpdateCheck = v; Save(); }

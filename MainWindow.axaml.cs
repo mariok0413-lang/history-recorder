@@ -75,6 +75,7 @@ public partial class MainWindow : Window
     private HistoryList HistoryTreeEl => this.FindControl<HistoryList>("HistoryTree")!;
     private Control TreeLookEl => this.FindControl<Control>("TreeLook")!;
     private CardsView CardsEl => this.FindControl<CardsView>("CardsLook")!;
+    private CalendarView CalendarEl => this.FindControl<CalendarView>("CalendarLook")!;
     private TimelineView TimelineEl => this.FindControl<TimelineView>("TimelineLook")!;
     private Border LookThumbEl => this.FindControl<Border>("LookThumb")!;
     private RadioButton TreeLookButtonEl => this.FindControl<RadioButton>("TreeLookButton")!;

@@ -166,6 +166,14 @@
       </Setter>
     </Style>
     <Style Selector="Button.card:pointerover"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
+    <!-- カレンダーのマス。色と枠は中で描く -->
+    <Style Selector="Button.day">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Template">
+        <ControlTemplate><ContentPresenter Background="Transparent" Content="{TemplateBinding Content}" /></ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.day:disabled"><Setter Property="Opacity" Value="0.6" /></Style>
     <Style Selector="local|CardsView ListBoxItem">
       <Setter Property="Padding" Value="0" />
       <Setter Property="Template">

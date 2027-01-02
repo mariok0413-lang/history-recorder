@@ -45,7 +45,7 @@ final class HistoryModel {
     private(set) var dayApps: Set<String> = []
     var appNames: [String] { dayApps.union(filter.apps).sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
 
-    /// ツリー・タイムライン・カードのどれで見せるか。次に開いた時も同じにする
+    /// ツリー・タイムライン・カード・カレンダーのどれで見せるか。次に開いた時も同じにする
     var look = HistoryLook(rawValue: UserDefaults.standard.string(forKey: lookKey) ?? "") ?? .tree {
         didSet {
             guard look != oldValue else { return }
@@ -63,6 +63,10 @@ final class HistoryModel {
     private(set) var cards: [HistoryCard] = []
     /// 今出ているカードの日付。読み終わるまでは前の日付のまま
     private(set) var cardsDay = ""
+    /// カレンダーの下に並べる、表示中の日の記録
+    private(set) var hours: [HourRecords] = []
+    /// 今並んでいる記録の日付。読み終わるまでは前の日付のまま
+    private(set) var hoursDay = ""
     /// 棒を押して、開いたままにしている時間
     var pinnedSlot: Int?
     /// ツリーで見せたい見出し
@@ -378,6 +382,10 @@ final class HistoryModel {
                 if look == .cards {
                     cards = Cards.build(events, filter: filter, in: span)
                     cardsDay = dayID
+                }
+                if look == .calendar {
+                    hours = CalendarMonth.hours(events, filter: filter, in: span)
+                    hoursDay = dayID
                 }
             }
         }

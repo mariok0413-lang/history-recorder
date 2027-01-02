@@ -130,7 +130,7 @@ struct Choice<Value: Hashable>: View {
     }
 }
 
-/// ツリー／タイムライン／カードの切り替え
+/// ツリー／タイムライン／カード／カレンダーの切り替え
 struct LookPicker: View {
     @Binding var look: HistoryLook
     @Namespace private var space

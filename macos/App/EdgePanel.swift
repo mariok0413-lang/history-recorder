@@ -451,6 +451,8 @@ private struct EdgePanelView: View {
                     HistoryTimelineView(model: model).transition(.opacity)
                 } else if model.look == .cards {
                     HistoryCardsView(model: model).transition(.opacity)
+                } else if model.look == .calendar {
+                    HistoryCalendarView(model: model).transition(.opacity)
                 } else if !model.rows.isEmpty {
                     HistoryTreeView(model: model).id("\(model.dayID)/\(model.focus ?? -1)").transition(.opacity)
                 } else if model.isLoaded {

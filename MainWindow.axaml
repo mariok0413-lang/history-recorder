@@ -58,10 +58,11 @@
                 <Panel>
                   <Border x:Name="LookThumb" Width="96" CornerRadius="6" HorizontalAlignment="Left"
                           Background="{DynamicResource SegmentBrush}" BoxShadow="0 1 3 0 #28000000" />
-                  <UniformGrid Rows="1" Width="288" Height="24">
+                  <UniformGrid Rows="1" Width="384" Height="24">
                     <RadioButton x:Name="TreeLookButton" Classes="segment" GroupName="look" Content="ツリー" />
                     <RadioButton x:Name="TimelineLookButton" Classes="segment" GroupName="look" Content="タイムライン" />
                     <RadioButton x:Name="CardsLookButton" Classes="segment" GroupName="look" Content="カード" />
+                    <RadioButton x:Name="CalendarLookButton" Classes="segment" GroupName="look" Content="カレンダー" />
                   </UniformGrid>
                 </Panel>
               </Border>
@@ -164,6 +165,7 @@
               </Panel>
               <local:TimelineView x:Name="TimelineLook" IsVisible="False" />
               <local:CardsView x:Name="CardsLook" IsVisible="False" />
+              <local:CalendarView x:Name="CalendarLook" IsVisible="False" />
             </Panel>
           </DockPanel>
 
